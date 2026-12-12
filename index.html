@@ -2511,6 +2511,7 @@ async function analyzeYouTubeSong() {
           + `<button class="auth-btn primary" type="button" style="margin-top:6px;" onclick="openAuthModal('login')">지금 로그인</button>`;
       }
       renderTrainingCards();
+      renderAuthBar();
     }
   } catch (e) {
     status.textContent = "네트워크 연결을 확인해 주세요.";
@@ -2548,6 +2549,7 @@ async function saveCardCustomLyrics(sIdx) {
         if (st) st.innerHTML = `<b style="color:var(--gold);">${data.notice || "로그인하면 이 가사가 계정에 저장돼요."}</b> <button class="auth-btn primary" type="button" onclick="openAuthModal('login')">지금 로그인</button>`;
       }
       renderTrainingCards();
+      renderAuthBar();
     }
   } catch (e) {}
   if (btn) { btn.disabled = false; btn.textContent = "가사 등록 & 번역하기"; }
@@ -2974,6 +2976,9 @@ async function deleteTrainSong(sIdx) {
         renderAuthBar();
         const st = document.getElementById("train-status");
         if (st) st.textContent = (d && d.error) || "삭제하지 못했어요. 잠시 뒤 다시 시도해 줘!";
+      } else {
+        const st2 = document.getElementById("train-status");
+        if (st2) st2.textContent = "🗑️ 곡을 지웠어. 계정에서도 지워져서 다시 로그인해도 나타나지 않아.";
       }
     } catch (e) {
       trainSongs.splice(sIdx, 0, song);
