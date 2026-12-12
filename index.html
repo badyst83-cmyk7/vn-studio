@@ -2749,9 +2749,29 @@ function startAivMic() {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
 
+  // 4) 홈 화면 바로가기(#chart · #training)로 열어도 그 탭이 열리게
+  function applyTabHash() {
+    const h = (location.hash || "").replace("#", "");
+    if (!h) return;
+    const btn = document.querySelector('.tab-btn[data-tab="' + h + '"]');
+    if (btn) btn.click();
+  }
+  function followTabHash() {
+    if (!IS_STATIC_BUILD) return;
+    document.querySelectorAll(".tab-btn").forEach(b => {
+      if (b.dataset.staticHash === "1") return;
+      b.dataset.staticHash = "1";
+      b.addEventListener("click", () => {
+        try { history.replaceState(null, "", "#" + b.dataset.tab); } catch (e) {}
+      });
+    });
+  }
+
   function boot() {
     hardenLinks();
     try { new MutationObserver(scheduleHarden).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+    followTabHash();
+    applyTabHash();
     addInstallTip();
     registerSW();
   }
