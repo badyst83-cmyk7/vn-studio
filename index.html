@@ -941,6 +941,28 @@ const IS_STATIC_BUILD = (function () {
 })();
 const TTS_MAX_LEN = 190;   // 구글 음성 엔드포인트가 받아 주는 문장 길이 한도
 
+/* ── 무료 백엔드(Vercel) 연결 ───────────────────────────────────────────────
+   GitHub Pages는 정적 호스팅이라 서버가 없다. 가사 자동 분석·AI 프리토킹·유튜브 검색·
+   서버 음성은 무료 백엔드(vn-studio-api)가 맡고, 그 서버가 응답하지 않으면
+   아래 대체 동작(구글 음성·기기 음성·준비된 회화 문장)으로 그대로 이어진다. */
+const API_BASE = "https://vn-studio-api.vercel.app/";
+let API_READY = null;           // null=확인 중, true=백엔드 연결됨, false=대체 동작
+function apiUrl(p) { return API_BASE + String(p).replace(/^\/+/, ""); }
+function API_OK() { return API_READY === true; }
+(function probeBackend() {
+  let done = false;
+  const finish = (v) => { if (!done) { done = true; API_READY = v; } };
+  try {
+    const ctrl = ("AbortController" in window) ? new AbortController() : null;
+    const timer = setTimeout(() => { finish(false); try { ctrl && ctrl.abort(); } catch (e) {} }, 9000);
+    fetch(apiUrl("api/health"), { cache: "no-store", signal: ctrl ? ctrl.signal : undefined })
+      .then(r => r.json().catch(() => null))
+      .then(j => finish(!!(j && j.ok)))
+      .catch(() => finish(false))
+      .finally(() => clearTimeout(timer));
+  } catch (e) { finish(false); }
+})();
+
 const PHRASES = [
   { id: "p1", cat: "입장/인사", vi: "Xin chào mọi người! Mình là Kay, ca sĩ Hàn Quốc.", ko: "씬 짜오 머이 응어이! 밍 라 케이, 까 시 한 꾸옥.", mean: "여러분 안녕하세요! 저는 한국 가수 케이입니다.",
     tip: "‘Xin chào’는 부드럽게 올려 주고, ‘mọi người(모두)’는 ‘머이 응어이’처럼 아래로 살짝 눌러 발음하세요.",
@@ -1953,16 +1975,23 @@ function cycleTrainSpeed() { cycleLineSpeed(); }
 function playTrainTTS(text, lang = "vi", onDone = null, customRate = null) {
   if (!text) return;
   const spd = customRate || getLineSpeed();
-  if (IS_STATIC_BUILD) {
-    // 서버 api/tts 대신 구글 음성 → 기기 음성으로 이어 읽는다
+  if (IS_STATIC_BUILD && !API_OK()) {
+    // 백엔드가 없거나 응답하지 않을 때: 구글 음성 → 기기 음성으로 이어 읽는다
     playStaticTTS(text, lang, spd, onDone);
     return;
   }
-  const url = `api/tts?lang=${encodeURIComponent(lang)}&q=${encodeURIComponent(text)}`;
+  const url = `${API_BASE}api/tts?lang=${encodeURIComponent(lang)}&q=${encodeURIComponent(text)}`;
   try {
     viAudioEl.pause();
     viAudioEl.onended = null;
+    viAudioEl.onerror = null;
     viAudioEl.src = url;
+    if (IS_STATIC_BUILD) {
+      viAudioEl.onerror = () => {
+        viAudioEl.onerror = null;
+        playStaticTTS(text, lang, spd, onDone);
+      };
+    }
     viAudioEl.playbackRate = spd;
     if (onDone) {
       viAudioEl.onended = () => {
@@ -2030,9 +2059,9 @@ async function playTrainTitleWithMeaning(sIdx) {
     if (!isNaN(idx)) { playChartTitleWithMeaning(idx); return; }
   }
   let ko = song.title_ko || "";
-  if (!ko && !IS_STATIC_BUILD) {
+  if (!ko && (!IS_STATIC_BUILD || API_OK())) {
     try {
-      const r = await fetch(`api/title_ko?q=${encodeURIComponent(song.title || "")}`);
+      const r = await fetch(`${API_BASE}api/title_ko?q=${encodeURIComponent(song.title || "")}`);
       const d = await r.json();
       if (d.ok && d.ko) { ko = d.ko; song.title_ko = ko; }
     } catch (e) {}
@@ -2133,7 +2162,7 @@ async function analyzeYouTubeSong() {
     status.textContent = "유튜브 링크나 곡명을 먼저 입력해 줘!";
     return;
   }
-  if (IS_STATIC_BUILD) {
+  if (IS_STATIC_BUILD && !API_OK()) {
     const yq = q;
     status.innerHTML = `🔎 웹 버전에는 새 곡의 가사를 자동으로 모아 오는 서버 기능이 없어요. 대신 아래 <b>프리셋 14곡</b>은 가사·단어·발음이 모두 준비돼 있어요. 다른 곡은 유튜브에서 찾아 들으며 연습해 보세요.`
       + `<div style="margin-top:8px;"><a class="btn jade" href="https://www.youtube.com/results?search_query=${encodeURIComponent(yq)}" target="_blank" rel="noopener" style="font-size:11.5px;padding:6px 10px;">🔎 유튜브에서 "{{Q}}" 찾기 ↗</a></div>`.replace("{{Q}}", yq.replace(/[<>&"]/g, ""));
@@ -2143,7 +2172,7 @@ async function analyzeYouTubeSong() {
   btn.textContent = "분석 중...";
   status.textContent = "곡 정보와 가사·중복 표현을 분석하고 있어요...";
   try {
-    const res = await fetch("api/analyze", {
+    const res = await fetch(`${API_BASE}api/analyze`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ query: q })
@@ -2181,7 +2210,7 @@ async function saveCardCustomLyrics(sIdx) {
   const btn = document.getElementById(`card-paste-btn-${sIdx}`);
   if (btn) { btn.disabled = true; btn.textContent = "번역·분석 중..."; }
   try {
-    const res = await fetch("api/update_lyrics", {
+    const res = await fetch(`${API_BASE}api/update_lyrics`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: song.id, custom_lyrics: raw })
@@ -2477,10 +2506,10 @@ async function openCardPlayer(btn, songKey, kind) {
   }
 
   let vid = extractYtId(url);
-  if (!vid && !IS_STATIC_BUILD) {
+  if (!vid && (!IS_STATIC_BUILD || API_OK())) {
     try {
       const qParam = kind === "kar" ? `${title} ${artist} karaoke` : `${title} ${artist} lyrics`;
-      const r = await fetch(`api/yt_resolve?q=${encodeURIComponent(qParam)}`);
+      const r = await fetch(`${API_BASE}api/yt_resolve?q=${encodeURIComponent(qParam)}`);
       const d = await r.json();
       if (d.ok && d.videoId) {
         vid = d.videoId;
@@ -2604,7 +2633,7 @@ async function deleteTrainSong(sIdx) {
   renderTrainingCards();
   if (typeof song.id === "number") {
     try {
-      await fetch("api/delete", {
+      await fetch(`${API_BASE}api/delete`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: song.id })
@@ -2754,9 +2783,9 @@ async function sendAivText(txt, isInit = false) {
   if (!isInit) {
     appendAivBubble(`<div style="align-self:flex-end;margin-left:auto;max-width:88%;padding:9px 12px;border-radius:12px;background:rgba(255,107,107,0.16);border:1px solid rgba(255,107,107,0.35);font-size:13.5px;color:var(--text);">${txt}</div>`);
   }
-  if (IS_STATIC_BUILD) { localAivTurn(txt, isInit); return; }
+  if (IS_STATIC_BUILD && !API_OK()) { localAivTurn(txt, isInit); return; }
   try {
-    const res = await fetch("api/ai_chat", {
+    const res = await fetch(`${API_BASE}api/ai_chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
