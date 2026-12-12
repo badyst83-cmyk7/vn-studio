@@ -32,6 +32,9 @@
     --jade: #0f766e;
     --jade-soft: #ccfbf1;
     --shadow: 0 2px 10px rgba(28, 25, 23, 0.06);
+    --ok: #047857;
+    --bad: #b91c1c;
+    --warn: #b45309;
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -48,6 +51,9 @@
       --jade: #2dd4bf;
       --jade-soft: rgba(45, 212, 191, 0.14);
       --shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+      --ok: #34d399;
+      --bad: #f87171;
+      --warn: #fbbf24;
     }
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -477,6 +483,14 @@
   }
   .btn-inline-speak:active { transform: scale(0.95); }
   .yt-player-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(15, 23, 42, 0.96);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 11px;
+  }
+  .yt-player-bar.floating {
     position: fixed;
     top: calc(env(safe-area-inset-top, 0px) + 8px);
     left: 10px;
@@ -484,14 +498,9 @@
     max-width: 940px;
     margin: 0 auto;
     z-index: 999;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    background: rgba(15, 23, 42, 0.96);
     backdrop-filter: blur(10px);
     border: 1px solid rgba(255, 107, 107, 0.45);
     border-radius: 12px;
-    padding: 8px 11px;
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.72);
   }
 </style>
@@ -1267,8 +1276,8 @@ function gradePronunciation(targetVi, heard, attempt, feedbackEl, phraseId, tipT
     if (ok) matched += 1;
     const label = origWords[i] || tw;
     return ok
-      ? `<span style="color:#34d399;font-weight:700;">${label}</span>`
-      : `<span style="color:#f87171;text-decoration:underline;font-weight:700;">${label}</span>`;
+      ? `<span style="color:var(--ok);font-weight:700;">${label}</span>`
+      : `<span style="color:var(--bad);text-decoration:underline;font-weight:700;">${label}</span>`;
   }).join(" ");
 
   const pct = targetWords.length ? Math.round((matched / targetWords.length) * 100) : 0;
@@ -1279,14 +1288,14 @@ function gradePronunciation(targetVi, heard, attempt, feedbackEl, phraseId, tipT
   const resultEl = feedbackEl.querySelector(".pron-result") || feedbackEl;
   resultEl.innerHTML = `
     <div style="margin-top:8px;padding:10px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid ${passed ? '#10b981' : '#f59e0b'};">
-      <div style="font-weight:800;font-size:13px;color:${passed ? '#34d399' : '#fbbf24'};">
+      <div style="font-weight:800;font-size:13px;color:${passed ? 'var(--ok)' : 'var(--warn)'};">
         ${passed ? `🎉 PASS! (${pct}% 일치 · ${attempt}차 도전 성공!)` : `🔄 ${attempt}차 도전: ${pct}% 일치 (80% 이상 통과!)`}
       </div>
       <div style="margin-top:6px;font-size:12.5px;line-height:1.5;">
         <div><b>인식된 말:</b> "${heard}"</div>
         <div style="margin-top:4px;"><b>단어별 피드백:</b> ${wordHtml}</div>
       </div>
-      ${!passed ? `<div style="margin-top:6px;font-size:12px;color:#fca5a5;">💡 빨간 밑줄 단어의 성조를 <b>0.75x 천천히</b>로 다시 듣고 될 때까지 도전해 봐! (${tipText || ''})</div>` : `<div style="margin-top:6px;font-size:12px;color:#a7f3d0;">완벽해! 다음 문장도 도전해 보자 💪</div>`}
+      ${!passed ? `<div style="margin-top:6px;font-size:12px;color:var(--warn);">💡 빨간 밑줄 단어의 성조를 <b>0.75x 천천히</b>로 다시 듣고 될 때까지 도전해 봐! (${tipText || ''})</div>` : `<div style="margin-top:6px;font-size:12px;color:var(--ok);">완벽해! 다음 문장도 도전해 보자 💪</div>`}
     </div>
   `;
 }
@@ -1598,7 +1607,7 @@ function renderConvSentences(scrollTop = false) {
       </div>
       <div class="conv-tap-play" data-idx="${idx}" style="cursor:pointer;padding:8px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);">
         <div style="font-size:15px;font-weight:800;color:var(--text);line-height:1.4;">🔊 ${item.vi}</div>
-        <div style="font-size:12.5px;color:#c9d1d9;margin-top:3px;">${item.ko}</div>
+        <div style="font-size:12.5px;color:var(--muted);margin-top:3px;">${item.ko}</div>
       </div>
       ${idiomsHtml ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;">${idiomsHtml}</div>` : ""}
       <div class="speech-feedback"></div>
@@ -1684,7 +1693,7 @@ function renderReplyQuiz() {
     <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--jade);background:rgba(45,212,191,0.08);margin-bottom:10px;cursor:pointer;" onclick="playTrainTTS('${vTurn.vi.replace(/'/g, "\\'")}','vi',null,1.0)">
       <div style="font-size:11px;font-weight:800;color:var(--jade);">💬 시청자 댓글 (눌러서 듣기)</div>
       <div style="font-size:15px;font-weight:800;color:var(--text);margin-top:3px;">🔊 ${vTurn.vi}</div>
-      <div style="font-size:12.5px;color:#c9d1d9;margin-top:2px;">${vTurn.ko}</div>
+      <div style="font-size:12.5px;color:var(--muted);margin-top:2px;">${vTurn.ko}</div>
     </div>
     <div id="reply-opts" style="display:flex;flex-direction:column;gap:8px;"></div>
     <div id="reply-fb" style="margin-top:10px;font-size:13px;font-weight:700;"></div>
@@ -2443,16 +2452,29 @@ async function openCardPlayer(btn, songKey, kind) {
   const artist = (card.querySelector(".song-artist")?.textContent || "").replace(/^가수:\s*/, "").trim();
   wrap.classList.add("open");
   wrap.innerHTML = `
-    <div class="yt-player-bar" style="flex-wrap:wrap;gap:6px;">
-      <span style="font-size:12px;font-weight:700;color:var(--text);">${kind === "mv" ? "▶ 가사·뮤비" : "🎤 가라오케(MR)"}</span>
-      <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
-        <a class="btn primary yt-open-ext" href="${url}" style="padding:5px 9px;font-size:11px;">유튜브 열기 ↗</a>
-        <button class="btn" type="button" onclick="openCardYtEdit(this, '${songKey}', '${kind}')" style="padding:5px 9px;font-size:11px;">🔧 경로 수정</button>
-        <button class="btn" type="button" onclick="this.closest('.yt-player-wrap').classList.remove('open');this.closest('.yt-player-wrap').innerHTML='';" style="padding:5px 9px;font-size:11px;">✕</button>
-      </div>
+    <div class="yt-bar-anchor" style="height:1px;"></div>
+    <div class="yt-player-bar" style="gap:8px;flex-wrap:nowrap;">
+      <button class="btn primary yt-play-toggle" type="button" onclick="toggleYtPlay(this)" style="padding:5px 10px;font-size:12px;min-width:56px;">⏸ 정지</button>
+      <input class="yt-seek-bar" type="range" min="0" max="100" value="0" oninput="seekYtBar(this)" style="flex:1;min-width:0;accent-color:var(--accent);height:6px;cursor:pointer;">
+      <button class="btn yt-spd-btn" type="button" onclick="cycleYtSpeed(this)" style="padding:5px 8px;font-size:11px;white-space:nowrap;">1x</button>
+      <button class="btn" type="button" onclick="this.closest('.yt-player-wrap').classList.remove('open');this.closest('.yt-player-wrap').innerHTML='';" style="padding:5px 8px;font-size:11px;">✕</button>
     </div>
     <div class="yt-iframe-box"><div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ccc;font-size:13px;">🎬 영상 불러오는 중...</div></div>
   `;
+  if (!window._ytBarScrollBound) {
+    window._ytBarScrollBound = true;
+    window.addEventListener("scroll", () => {
+      document.querySelectorAll(".yt-player-wrap.open").forEach(w => {
+        const anc = w.querySelector(".yt-bar-anchor");
+        const bar = w.querySelector(".yt-player-bar");
+        if (!anc || !bar) return;
+        const top = anc.getBoundingClientRect().top;
+        const bot = w.getBoundingClientRect().bottom;
+        const cardBot = (w.closest(".card")?.getBoundingClientRect().bottom) || bot;
+        bar.classList.toggle("floating", top < 8 && cardBot > 60);
+      });
+    }, { passive: true });
+  }
 
   let vid = extractYtId(url);
   if (!vid && !IS_STATIC_BUILD) {
@@ -2474,23 +2496,65 @@ async function openCardPlayer(btn, songKey, kind) {
   const box = wrap.querySelector(".yt-iframe-box");
   const targetUrl = vid ? `https://www.youtube.com/watch?v=${vid}` : `https://www.youtube.com/results?search_query=${encodeURIComponent(kind === "kar" ? `${title} ${artist} karaoke` : `${title} ${artist} lyrics`)}`;
   const isWebViewBrowser = (location.protocol === "http:" || location.protocol === "https:") && !/pickle/i.test(navigator.userAgent);
+  const ytWhy = vid
+    ? (IS_STATIC_BUILD
+        ? "이 브라우저에서는 화면 안 재생이 막혀 있어요.<br>아래 버튼을 누르면 <b>유튜브에서 바로</b> 열려요!"
+        : "피클 앱 보안상 화면 안 직접 재생은 차단되어 있어요.<br>아래 버튼을 누르면 <b>유튜브 앱 첫 번째 영상</b>으로 바로 열려요!")
+    : (IS_STATIC_BUILD
+        ? "이 곡은 등록된 영상 ID가 없어 <b>유튜브 검색</b>으로 이어져요.<br>검색 결과 첫 영상이 이 곡이에요!"
+        : "이 곡은 등록된 영상 ID가 없어 <b>유튜브 검색</b>으로 이어져요.");
   if (vid && isWebViewBrowser) {
     // 일반 브라우저(크롬·삼성인터넷)에서는 화면 안에서 바로 재생
-    box.innerHTML = `<iframe src="https://www.youtube.com/embed/${vid}?autoplay=1&playsinline=1&rel=0" referrerpolicy="origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+    // - enablejsapi: 재생/정지·구간 이동·속도 버튼이 iframe에 명령을 보낼 수 있게
+    // - origin: 유튜브가 명령을 받아 주려면 페이지 출처를 알아야 한다
+    // - referrerpolicy: 문서 전체는 구글 음성(TTS)을 위해 referrer를 끄지만, 이 iframe만은 출처를 보낸다(오류 153 방지)
+    box.innerHTML = `<iframe src="https://www.youtube.com/embed/${vid}?autoplay=1&playsinline=1&enablejsapi=1&rel=0&origin=${encodeURIComponent(location.origin)}" referrerpolicy="origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
   } else {
-    const why = vid
-      ? (IS_STATIC_BUILD
-          ? "이 브라우저에서는 화면 안 재생이 막혀 있어요.<br>아래 버튼을 누르면 <b>유튜브에서 바로</b> 열려요!"
-          : "피클 앱 보안상 화면 안 직접 재생은 차단되어 있어요.<br>아래 버튼을 누르면 <b>유튜브 앱 첫 번째 영상</b>으로 바로 열려요!")
-      : (IS_STATIC_BUILD
-          ? "이 곡은 등록된 영상 ID가 없어 <b>유튜브 검색</b>으로 이어져요.<br>검색 결과 첫 영상이 이 곡이에요!"
-          : "이 곡은 등록된 영상 ID가 없어 <b>유튜브 검색</b>으로 이어져요.");
     box.innerHTML = `<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;text-align:center;color:#e5e7eb;font-size:12.5px;gap:8px;">
       <div style="font-weight:700;color:#fff;">🎬 ${title} (${kind === "kar" ? "가라오케 MR" : "가사·뮤비"})</div>
-      <div style="color:#a1a1aa;font-size:11.5px;line-height:1.45;">${why}</div>
-      <a class="btn primary" href="${targetUrl}" target="_blank" rel="noopener" style="padding:8px 14px;font-size:12.5px;">▶ 유튜브에서 바로 열기 ↗</a>
+      <div style="color:#a1a1aa;font-size:11.5px;line-height:1.45;">${ytWhy}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
+        <a class="btn primary" href="${targetUrl}" target="_blank" rel="noopener" style="padding:8px 12px;font-size:12px;">▶ 유튜브에서 열기 ↗</a>
+        <button class="btn" type="button" onclick="openCardYtEdit(this, '${songKey}', '${kind}')" style="padding:8px 10px;font-size:12px;">🔧 경로 수정</button>
+      </div>
     </div>`;
   }
+}
+
+const YT_SPEEDS = [1, 0.75, 0.5];
+function postYtCmd(wrap, func, args = []) {
+  const ifr = wrap?.querySelector("iframe");
+  if (!ifr || !ifr.contentWindow) return false;
+  try {
+    ifr.contentWindow.postMessage(JSON.stringify({ event: "command", func, args }), "*");
+    return true;
+  } catch (e) { return false; }
+}
+function toggleYtPlay(btn) {
+  const wrap = btn.closest(".yt-player-wrap");
+  const isPlaying = btn.dataset.state !== "paused";
+  if (isPlaying) {
+    postYtCmd(wrap, "pauseVideo");
+    btn.dataset.state = "paused";
+    btn.textContent = "▶ 재생";
+  } else {
+    postYtCmd(wrap, "playVideo");
+    btn.dataset.state = "playing";
+    btn.textContent = "⏸ 정지";
+  }
+}
+function seekYtBar(inp) {
+  const wrap = inp.closest(".yt-player-wrap");
+  const sec = Math.round((parseFloat(inp.value || "0") / 100) * 240);
+  postYtCmd(wrap, "seekTo", [sec, true]);
+}
+function cycleYtSpeed(btn) {
+  const wrap = btn.closest(".yt-player-wrap");
+  const idx = (parseInt(btn.dataset.sidx || "0", 10) + 1) % YT_SPEEDS.length;
+  btn.dataset.sidx = String(idx);
+  const spd = YT_SPEEDS[idx];
+  btn.textContent = `${spd}x`;
+  postYtCmd(wrap, "setPlaybackRate", [spd]);
 }
 
 let ytEditCtx = null;
@@ -2720,7 +2784,7 @@ async function sendAivText(txt, isInit = false) {
       appendAivBubble(`<div style="padding:10px 12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);cursor:pointer;" onclick="playTrainTTS('${safeReply}','vi',null,getAivSpeed())">
         <div style="font-size:11px;color:var(--jade);font-weight:800;margin-bottom:3px;">🤖 ${document.getElementById("aiv-ai").value} (눌러서 듣기)</div>
         <div style="font-size:14.5px;font-weight:800;color:var(--text);">🔊 ${d.reply_vi}</div>
-        <div style="font-size:12px;color:#c9d1d9;margin-top:2px;">${d.reply_ko}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px;">${d.reply_ko}</div>
       </div>`);
       playTrainTTS(d.reply_vi, "vi", null, getAivSpeed());
     }
