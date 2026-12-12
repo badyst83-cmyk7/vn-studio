@@ -2164,7 +2164,7 @@ async function analyzeYouTubeSong() {
   }
   if (IS_STATIC_BUILD && !API_OK()) {
     const yq = q;
-    status.innerHTML = `🔎 웹 버전에는 새 곡의 가사를 자동으로 모아 오는 서버 기능이 없어요. 대신 아래 <b>프리셋 14곡</b>은 가사·단어·발음이 모두 준비돼 있어요. 다른 곡은 유튜브에서 찾아 들으며 연습해 보세요.`
+    status.innerHTML = `🔎 지금은 자동 분석 서버에 연결하지 못했어요. 잠시 뒤 다시 눌러 보거나, 아래 <b>프리셋 14곡</b>으로 연습해 보세요.`
       + `<div style="margin-top:8px;"><a class="btn jade" href="https://www.youtube.com/results?search_query=${encodeURIComponent(yq)}" target="_blank" rel="noopener" style="font-size:11.5px;padding:6px 10px;">🔎 유튜브에서 "{{Q}}" 찾기 ↗</a></div>`.replace("{{Q}}", yq.replace(/[<>&"]/g, ""));
     return;
   }
