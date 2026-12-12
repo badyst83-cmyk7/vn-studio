@@ -1,0 +1,2763 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>베트남 방송 회화 노래 트레이닝</title>
+<meta name="description" content="베트남 방송 멘트와 회화 문장을 원어민 음성으로 듣고, 마이크로 따라 말해 발음을 채점받고, V-POP 인기곡의 뮤비·가라오케를 바로 보는 트레이닝 웹앱">
+<meta name="theme-color" content="#991b1b">
+<meta name="color-scheme" content="light dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="베트남 트레이닝">
+<!-- 구글 음성(TTS)은 Referer 헤더가 붙으면 404를 준다. 같은 출처 요청에만 Referer를 보낸다. -->
+<meta name="referrer" content="same-origin">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script>window.__STATIC_BUILD__ = true;</script>
+<style>
+  :root {
+    --bg: #f6f3ed;
+    --surface: #ffffff;
+    --surface-2: #efeae0;
+    --text: #1c1917;
+    --muted: #6b645c;
+    --border: #e2dacd;
+    --accent: #c82820;
+    --accent-soft: #fdecea;
+    --gold: #b45309;
+    --gold-soft: #fef3c7;
+    --jade: #0f766e;
+    --jade-soft: #ccfbf1;
+    --shadow: 0 2px 10px rgba(28, 25, 23, 0.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141312;
+      --surface: #1e1c1a;
+      --surface-2: #292623;
+      --text: #f5f2eb;
+      --muted: #a8a095;
+      --border: #332f2a;
+      --accent: #ef5350;
+      --accent-soft: rgba(239, 83, 80, 0.16);
+      --gold: #fbbf24;
+      --gold-soft: rgba(251, 191, 36, 0.14);
+      --jade: #2dd4bf;
+      --jade-soft: rgba(45, 212, 191, 0.14);
+      --shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.48;
+    overflow-x: hidden;
+  }
+  .app {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 14px 14px calc(28px + env(safe-area-inset-bottom));
+  }
+  .hero {
+    background: linear-gradient(135deg, #991b1b 0%, #c82820 55%, #b45309 100%);
+    color: #fff;
+    border-radius: 18px;
+    padding: 16px 18px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow);
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::after {
+    content: "";
+    position: absolute;
+    right: -24px;
+    top: -24px;
+    width: 110px;
+    height: 110px;
+    border-radius: 50%;
+    background: rgba(255, 215, 0, 0.14);
+    pointer-events: none;
+  }
+  .hero-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .hero-badge {
+    font-size: 11px;
+    font-weight: 700;
+    background: rgba(255,255,255,0.18);
+    padding: 3px 9px;
+    border-radius: 999px;
+    letter-spacing: 0.2px;
+  }
+  .hero h1 {
+    font-family: "Do Hyeon", "Pretendard", sans-serif;
+    font-size: 22px;
+    margin: 8px 0 4px;
+    font-weight: 400;
+    letter-spacing: -0.2px;
+  }
+  .hero p {
+    margin: 0;
+    font-size: 12.5px;
+    opacity: 0.92;
+  }
+  .tabs {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    margin-bottom: 12px;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab-btn {
+    flex: 0 0 auto;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 8px 13px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s ease;
+  }
+  .tab-btn.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .pill-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .filter-pill {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .filter-pill.active {
+    background: var(--gold-soft);
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+
+  .notice-bar {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 9px 12px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .notice-bar b { color: var(--text); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  @media (min-width: 720px) {
+    .grid { grid-template-columns: 1fr 1fr; }
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 14px;
+    box-shadow: var(--shadow);
+    min-width: 0;
+  }
+  .card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .tag {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .tag.jade { background: var(--jade-soft); color: var(--jade); }
+  .tag.gold { background: var(--gold-soft); color: var(--gold); }
+
+  .vi-text {
+    font-size: 17px;
+    font-weight: 800;
+    margin: 4px 0 3px;
+    word-break: keep-all;
+  }
+  .ko-pron {
+    font-size: 13px;
+    color: var(--gold);
+    font-weight: 700;
+    margin-bottom: 3px;
+  }
+  .ko-mean {
+    font-size: 13.5px;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  .btn-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .btn.jade {
+    background: var(--jade-soft);
+    border-color: var(--jade);
+    color: var(--jade);
+  }
+  .speech-feedback {
+    font-size: 12px;
+    background: var(--surface-2);
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin-top: 6px;
+    display: none;
+  }
+  .speech-feedback.show { display: block; }
+  .vocab-box {
+    border-top: 1px dashed var(--border);
+    margin-top: 8px;
+    padding-top: 8px;
+    display: none;
+    font-size: 12.2px;
+  }
+  .vocab-box.open { display: block; }
+  .vocab-item {
+    margin-bottom: 4px;
+  }
+  .vocab-item b { color: var(--accent); }
+  .tone-tip {
+    margin-top: 6px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    background: var(--gold-soft);
+    color: var(--text);
+    font-size: 11.8px;
+  }
+
+  /* Game */
+  .game-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .stat-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px;
+    text-align: center;
+  }
+  .stat-label { font-size: 10.5px; color: var(--muted); font-weight: 700; }
+  .stat-val {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--accent);
+    margin-top: 2px;
+  }
+  .match-board {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .match-col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .word-tile {
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 12px;
+    padding: 12px 10px;
+    font-size: 13.5px;
+    font-weight: 700;
+    text-align: center;
+    cursor: pointer;
+    font-family: inherit;
+    min-height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    transition: transform 0.1s, border-color 0.15s, background 0.15s;
+  }
+  .word-tile small {
+    font-size: 10.5px;
+    color: var(--muted);
+    font-weight: 500;
+    margin-top: 2px;
+  }
+  .word-tile.selected {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    transform: scale(1.02);
+  }
+  .word-tile.matched {
+    border-color: var(--jade);
+    background: var(--jade-soft);
+    color: var(--jade);
+    opacity: 0.65;
+    cursor: default;
+  }
+  .word-tile.wrong {
+    border-color: #dc2626;
+    background: #fee2e2;
+    color: #991b1b;
+  }
+
+  /* Charts */
+  .chart-rank {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--accent);
+  }
+  .song-title {
+    font-size: 16px;
+    font-weight: 800;
+    margin: 2px 0;
+  }
+  .song-artist {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--jade);
+    margin-bottom: 5px;
+  }
+  .song-desc {
+    font-size: 12.5px;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 110px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    padding: 10px;
+    font-family: inherit;
+    font-size: 13px;
+    resize: vertical;
+  }
+  .check-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 0;
+    border-bottom: 1px dashed var(--border);
+    font-size: 13.5px;
+  }
+  .check-row input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+    .lyrics-box {
+      display: none;
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+    }
+    .lyrics-box.open { display: block; }
+    .lyrics-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border);
+      font-size: 12px; color: var(--gold); font-weight: 700;
+    }
+    .lyrics-sec {
+      margin: 12px 0 6px; font-size: 11px; font-weight: 800;
+      color: var(--jade); letter-spacing: 0.4px;
+    }
+    .lyrics-pair { margin-bottom: 9px; }
+    .lyrics-vi { font-size: 13.5px; font-weight: 600; color: var(--text); line-height: 1.45; }
+    .lyrics-ko { font-size: 12.5px; color: #9ec5ff; line-height: 1.45; margin-top: 1px; }
+
+    .yt-player-wrap {
+      display: none;
+      margin-top: 10px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #000;
+    }
+    .yt-player-wrap.open { display: block; }
+    .yt-iframe-box { position: relative; width: 100%; padding-top: 56.25%; background: #000; }
+  /* 라이트 모드에서도 다크 차트 카드 위 글씨가 읽히도록 */
+  .yt-iframe-box, .yt-iframe-box div { color: #fff; }
+    .yt-iframe-box iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    .yt-player-bar {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      padding: 8px 10px; background: var(--surface-2); font-size: 11.5px; color: var(--muted);
+    }
+    .yt-modal-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 9999;
+      background: rgba(0,0,0,0.72); align-items: center; justify-content: center; padding: 16px;
+    }
+    .yt-modal-backdrop.open { display: flex; }
+    .yt-modal {
+      width: 100%; max-width: 420px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 16px; box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    }
+
+    .song-title, .song-artist { font-size: 15px !important; font-weight: 800 !important; color: #ffffff !important; line-height: 1.35; margin-bottom: 0 !important; }
+  .song-title-row, .song-artist-row { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; }
+  .song-artist-row { margin-bottom: 8px; }
+  .btn-inline-speak {
+    appearance: none;
+    border: 1px solid rgba(255,255,255,0.28);
+    background: rgba(255,255,255,0.08);
+    color: #ffffff;
+    border-radius: 8px;
+    padding: 4px 8px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .btn-inline-speak:active { transform: scale(0.95); }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="hero">
+    <h1>베트남 방송 회화 노래 트레이닝</h1>
+    <p>방송 멘트 듣고 말하기 · 단어·숙어 분해 · 매일 20단어 매칭 · 장르/연령별 최신 차트</p>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="talk">🎙️ V라이브 회화 트레이닝</button>
+    <button class="tab-btn" data-tab="chart">🔥 V-POP 인기차트</button>
+    <button class="tab-btn" data-tab="training">🎓 V-POP 트레이닝</button>
+  </div>
+
+  <!-- TAB 1: V-LIVE CONVERSATION TRAINING (with sub-boards: 회화 / 미니게임 / AI회화) -->
+  <section class="panel active" id="panel-talk">
+    <div class="card" style="padding:10px 12px;margin-bottom:10px;">
+      <div class="pill-row" id="talk-subtabs" style="margin-bottom:0;">
+        <button class="filter-pill active" type="button" onclick="switchTalkSub('conv', this)">📚 단계별 회화</button>
+        <button class="filter-pill" type="button" onclick="switchTalkSub('game', this)">🎮 미니게임</button>
+        <button class="filter-pill" type="button" onclick="switchTalkSub('aiv', this)">🤖 AI V트레이닝</button>
+      </div>
+    </div>
+
+    <div id="talk-sub-conv">
+
+      <div class="card" style="padding:12px 14px;">
+        <div class="card-head" style="margin-bottom:6px;">
+          <span class="tag gold" id="conv-step-badge">STEP 1 · 상황 선택</span>
+          <button class="btn" id="vlive-speed-btn" type="button" onclick="cycleVliveSpeed()" style="padding:5px 10px;font-size:11px;">⚡ 속도: 1x</button>
+        </div>
+        <div id="conv-step-title" style="font-size:15.5px;font-weight:800;color:var(--text);margin-bottom:4px;">어떤 라이브 상황을 연습할까?</div>
+        <div id="conv-step-sub" style="font-size:12px;color:var(--muted);">상황을 고르면 단계별 맞춤 랜덤 문장을 뽑아 줄게!</div>
+      </div>
+
+      <!-- STEP 1: SITUATION GRID -->
+      <div id="conv-view-cats"></div>
+
+      <!-- STEP 2: LEVEL SELECT -->
+      <div id="conv-view-levels" style="display:none;"></div>
+
+      <!-- STEP 3: RANDOM SENTENCES LIST -->
+      <div id="conv-view-sentences" style="display:none;"></div>
+
+    </div>
+
+    <div id="talk-sub-game" style="display:none;">
+      
+    <div class="card" style="padding:10px 12px;margin-bottom:10px;">
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:7px;">🎮 베트남어 미니게임 게시판</div>
+      <div class="pill-row" id="game-subtabs" style="margin-bottom:0;">
+        <button class="filter-pill active" type="button" onclick="switchGameBoard('match', this)">🧩 매일 20단어 짝짓기</button>
+        <button class="filter-pill" type="button" onclick="switchGameBoard('reply', this)">⚡ 라이브 댓글 순발력</button>
+        <button class="filter-pill" type="button" onclick="switchGameBoard('tone', this)">👂 원어민 성조·듣기 퀴즈</button>
+      </div>
+    </div>
+
+    <div id="gboard-match">
+      <div class="game-stats">
+        <div class="stat-box"><div class="stat-num" id="g-round">1 / 4</div><div class="stat-label">라운드</div></div>
+        <div class="stat-box"><div class="stat-num" id="g-done">0 / 20</div><div class="stat-label">완료 단어</div></div>
+        <div class="stat-box"><div class="stat-num" id="g-miss">0</div><div class="stat-label">오답</div></div>
+        <div class="stat-box"><div class="stat-num" id="g-streak">0일</div><div class="stat-label">연속 달성</div></div>
+      </div>
+      <div class="notice-bar" id="g-status">왼쪽 베트남어 누르면 <b>원어민 발음이 나와요</b>! 뜻에 맞는 오른쪽 카드를 눌러 짝을 맞춰 보세요.</div>
+      <div class="game-board">
+        <div class="game-col" id="col-vi"></div>
+        <div class="game-col" id="col-ko"></div>
+      </div>
+      <div style="margin-top:12px;text-align:center;">
+        <button class="btn primary" onclick="startNewGame()">🎲 새 20단어 무작위 뽑기</button>
+      </div>
+    </div>
+
+    <div id="gboard-reply" style="display:none;">
+      <div class="card" id="reply-quiz-card"></div>
+    </div>
+
+    <div id="gboard-tone" style="display:none;">
+      <div class="card" id="tone-quiz-card"></div>
+    </div>
+  
+    </div>
+
+    <div id="talk-sub-aiv" style="display:none;">
+      
+    <div class="card" id="aiv-setup-card">
+      <div class="card-head">
+        <span class="tag gold">🤖 AI V트레이닝 설정</span>
+        <button class="btn" id="aiv-speed-btn" type="button" onclick="cycleAivSpeed()" style="padding:5px 10px;font-size:11px;">⚡ 속도: 1x</button>
+      </div>
+      <div style="font-size:14.5px;font-weight:800;color:var(--text);margin-bottom:4px;">어떤 관계와 상황에서 연습해 볼까?</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">프리셋을 누르거나 직접 적고 시작하면 AI가 역할에 맞춰 대화를 이끌고 발음·표현을 교정해 줘!</div>
+      <div class="pill-row" style="margin-bottom:10px;">
+        <button class="filter-pill active" type="button" onclick="pickAivPreset('틱톡 팬 ↔ 한국인 진행자','틱톡 라이브 Q&A','한국인 진행자','베트남 시청자',this)">🎤 틱톡 라이브 소통</button>
+        <button class="filter-pill" type="button" onclick="pickAivPreset('현지 공연 기획자 ↔ 뮤지션','베트남 무대 미팅','한국 뮤지션','공연 기획자',this)">🤝 공연 섭외 미팅</button>
+        <button class="filter-pill" type="button" onclick="pickAivPreset('카페 직원 ↔ 손님','호치민 카페 주문하기','손님','카페 직원',this)">☕ 카페·식당 주문</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:3px;">1) 관계</div>
+          <input id="aiv-rel" type="text" value="틱톡 팬 ↔ 한국인 진행자" style="width:100%;padding:8px 10px;border-radius:9px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:12.5px;">
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:3px;">2) 상황</div>
+          <input id="aiv-sit" type="text" value="틱톡 라이브 Q&A" style="width:100%;padding:8px 10px;border-radius:9px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:12.5px;">
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:3px;">3) 내 역할</div>
+          <input id="aiv-my" type="text" value="한국인 진행자" style="width:100%;padding:8px 10px;border-radius:9px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:12.5px;">
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:3px;">4) AI 역할</div>
+          <input id="aiv-ai" type="text" value="베트남 시청자" style="width:100%;padding:8px 10px;border-radius:9px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:12.5px;">
+        </div>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn primary" type="button" onclick="startAivChat()" style="flex:1;">🚀 앱 안에서 바로 AI 프리토킹 시작!</button>
+      </div>
+      <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
+        <a class="btn jade" href="https://chatgpt.com/" onclick="copyAivPrompt()" style="flex:1;font-size:11.5px;">🤖 ChatGPT 바로 열기 (프롬프트 복사) ↗</a>
+        <a class="btn" href="https://gemini.google.com/" onclick="copyAivPrompt()" style="flex:1;font-size:11.5px;">✨ Gemini 바로 열기 (프롬프트 복사) ↗</a>
+      </div>
+      <div id="aiv-copy-msg" style="display:none;margin-top:6px;font-size:11.5px;color:var(--jade);"></div>
+    </div>
+
+    <div class="card" id="aiv-chat-card" style="display:none;">
+      <div class="card-head">
+        <span class="tag jade" id="aiv-badge">🎭 롤플레이 진행 중</span>
+        <button class="btn" type="button" onclick="resetAivChat()" style="padding:4px 9px;font-size:11px;">⚙️ 설정 바꾸기</button>
+      </div>
+      <div id="aiv-messages" style="display:flex;flex-direction:column;gap:8px;max-height:380px;overflow-y:auto;padding-right:2px;margin-bottom:10px;"></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+        <button class="btn" type="button" onclick="sendAivText('모르겠어요 힌트 주세요')" style="font-size:11.5px;padding:6px 10px;">🙋 모르겠어요 (추천 답변 보기)</button>
+        <button class="btn jade" type="button" onclick="startAivMic()" style="font-size:11.5px;padding:6px 10px;">🎤 마이크로 말하기</button>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <input id="aiv-input" type="text" placeholder="베트남어나 한국어로 편하게 대답해 봐! (키보드 마이크도 OK)" style="flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:13px;" onkeydown="if(event.key==='Enter')sendAivInput()">
+        <button class="btn primary" id="aiv-send-btn" type="button" onclick="sendAivInput()">전송</button>
+      </div>
+    </div>
+  
+    </div>
+  </section>
+
+  
+
+  
+
+  <!-- TAB 3: VIETNAM CHARTS -->
+  <section class="panel" id="panel-chart">
+    <div class="notice-bar">
+      <b>📊 2026년 12월 13일 기준 베트남 인기차트</b> (Spotify·Apple Music·YouTube·Zing MP3·TikTok 종합 · 매주 일요일 밤 지은이가 최신 차트로 자동 업데이트!)
+    </div>
+    <div style="font-size:12px; font-weight:700; color:var(--muted); margin-bottom:4px;">장르별</div>
+    <div class="pill-row" id="genre-filters"></div>
+    <div style="font-size:12px; font-weight:700; color:var(--muted); margin-bottom:4px;">연령대별</div>
+    <div class="pill-row" id="age-filters"></div>
+    <div class="grid" id="chart-list">
+      <div class="card chart-card" data-genre="V-POP/차트" data-age="1020 Gen Z">
+        <div class="card-head"><span class="chart-rank">#1 V-POP</span><div style="display:flex;gap:4px;flex-wrap:wrap;"><span class="tag gold">V-POP/차트</span><span class="tag jade">1020 Gen Z</span></div></div>
+        <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(0)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Như Một Người Dưng (Như Một Người Rưng)</div></div>
+        <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca0', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: OSAD &amp; Hà An Huy</div></div>
+        <div class="song-desc">2026년 12월 현재 애플뮤직 베트남 1위권 화제곡. 세련된 멜로디와 감성적인 보컬 조합으로 젊은 층 반응이 폭발적이에요.</div>
+        <div class="btn-row">
+          <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-0', 'mv')">▶ 가사·뮤비 바로보기</button>
+          <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-0', 'kar')">🎤 가라오케 바로보기</button>
+          <a class="btn act-mv-link" href="https://www.youtube.com/results?search_query=Nhu+Mot+Nguoi+Rung+OSAD+Ha+An+Huy" style="display:none;"></a>
+          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Nhu+Mot+Nguoi+Dung+tone+nam" style="display:none;"></a>
+          <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 0)">🔁 중복단어 보기</button>
+          <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 0)">📖 가사 보기</button>
+        </div>
+      </div>
+      <div class="card chart-card" data-genre="V-POP/차트" data-age="1020 Gen Z">
+        <div class="card-head"><span class="chart-rank">#2 차트 · 1억뷰</span><div style="display:flex;gap:4px;flex-wrap:wrap;"><span class="tag gold">V-POP/차트</span><span class="tag jade">1020 Gen Z</span></div></div>
+        <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(1)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Tìm Em</div></div>
+        <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca1', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: Hngle ft. Bảo Anh</div></div>
+        <div class="song-desc">2026년 발매작 중 유일하게 유튜브 1억 뷰를 돌파한 초대형 히트곡. 이별 후 대화 형식이라 남녀 듀엣·커버로 인기가 높아요.</div>
+        <div class="btn-row">
+          <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-1', 'mv')">▶ 가사·뮤비 바로보기</button>
+          <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-1', 'kar')">🎤 가라오케 바로보기</button>
+          <a class="btn act-mv-link" href="https://www.youtube.com/watch?v=gJAbDSse5WM" style="display:none;"></a>
+          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Tim+Em+Hngle+Bao+Anh" style="display:none;"></a>
+          <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 1)">🔁 중복단어 보기</button>
+          <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 1)">📖 가사 보기</button>
+        </div>
+      </div>
+      <div class="card chart-card" data-genre="V-POP/차트" data-age="1020 Gen Z">
+        <div class="card-head"><span class="chart-rank">#3 차트</span><div style="display:flex;gap:4px;flex-wrap:wrap;"><span class="tag gold">V-POP/차트</span><span class="tag jade">1020 Gen Z</span></div></div>
+        <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(2)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Chờ Chút...</div></div>
+        <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca2', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: CONGB</div></div>
+        <div class="song-desc">한국 연습생 출신 CONGB가 2026년 하반기 빌보드 베트남·스포티파이 1위를 석권한 팝/R&amp;B. 어쿠스틱 기타 사운드가 매력적!</div>
+        <div class="btn-row">
+          <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-2', 'mv')">▶ 가사·뮤비 바로보기</button>
+          <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-2', 'kar')">🎤 가라오케 바로보기</button>
+          <a class="btn act-mv-link" href="https://www.youtube.com/results?search_query=Cho+Chut+CONGB+Official" style="display:none;"></a>
+          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Cho+Chut+CONGB" style="display:none;"></a>
+          <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 2)">🔁 중복단어 보기</button>
+          <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 2)">📖 가사 보기</button>
+        </div>
+      </div>
+      <div class="card chart-card" data-genre="V-POP/차트" data-age="1020 Gen Z">
+        <div class="card-head"><span class="chart-rank">#4 차트</span><div style="display:flex;gap:4px;flex-wrap:wrap;"><span class="tag gold">V-POP/차트</span><span class="tag jade">1020 Gen Z</span></div></div>
+        <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(3)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: SUPERCAR</div></div>
+        <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca3', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: Sơn Tùng M-TP</div></div>
+        <div class="song-desc">2026년 12월 초 공개되자마자 최상위권에 오른 베트남 최고 스타의 신곡. 트렌드 체크용으로 꼭 들어보세요.</div>
+        <div class="btn-row">
+          <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-3', 'mv')">▶ 가사·뮤비 바로보기</button>
+          <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-3', 'kar')">🎤 가라오케 바로보기</button>
+          <a class="btn act-mv-link" href="https://www.youtube.com/results?search_query=SUPERCAR+Son+Tung+M-TP" style="display:none;"></a>
+          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+SUPERCAR+Son+Tung+M-TP" style="display:none;"></a>
+          <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 3)">🔁 중복단어 보기</button>
+          <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 3)">📖 가사 보기</button>
+        </div>
+      </div>
+      <div class="card chart-card" data-genre="틱톡 바이럴" data-age="1020 Gen Z">
+        <div class="card-head"><span class="chart-rank">#5 바이럴 · 1억뷰</span><div style="display:flex;gap:4px;flex-wrap:wrap;"><span class="tag gold">틱톡 바이럴</span><span class="tag jade">1020 Gen Z</span></div></div>
+        <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(4)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Không Buông</div></div>
+        <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca4', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: Hngle ft. Ari</div></div>
+        <div class="song-desc">틱톡에서 시작해 스포티파이 6,300만·유튜브 1억 뷰를 넘긴 역주행 감성곡. 잔잔하면서도 애절해서 커버하기 좋아요.</div>
+        <div class="btn-row">
+          <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-4', 'mv')">▶ 가사·뮤비 바로보기</button>
+          <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-4', 'kar')">🎤 가라오케 바로보기</button>
+          <a class="btn act-mv-link" href="https://www.youtube.com/watch?v=9UcQ7ddVjoc" style="display:none;"></a>
+          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Khong+Buong+Hngle+Ari" style="display:none;"></a>
+          <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 4)">🔁 중복단어 보기</button>
+          <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 4)">📖 가사 보기</button>
+        </div>
+      </div>
+      <div class="card chart-card" data-genre="틱톡 바이럴" data-age="1020 Gen Z">
+        <div class="card-head"><span class="chart-rank">🔥 틱톡 트렌드</span><div style="display:flex;gap:4px;flex-wrap:wrap;"><span class="tag gold">틱톡 바이럴</span><span class="tag jade">1020 Gen Z</span></div></div>
+        <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(5)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Tôi Đã Dốt (Toidaidot)</div></div>
+        <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca5', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: GREY D</div></div>
+        <div class="song-desc">잔잔하고 치유되는 감성 멜로디로 2026년 틱톡 브이로그·감성 영상 배경음악으로 가장 많이 쓰이는 곡 중 하나예요.</div>
+        <div class="btn-row">
+          <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-5', 'mv')">▶ 가사·뮤비 바로보기</button>
+          <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-5', 'kar')">🎤 가라오케 바로보기</button>
+          <a class="btn act-mv-link" href="https://www.youtube.com/results?search_query=GREY+D+Toidaidot" style="display:none;"></a>
+          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Toidaidot+GREY+D" style="display:none;"></a>
+          <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 5)">🔁 중복단어 보기</button>
+          <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 5)">📖 가사 보기</button>
+        </div>
+      </div>
+      <div class="card chart-card" data-genre="발라드/인디" data-age="3040 직장인">
+        <div class="card-head"><span class="chart-rank">🎸 보컬 추천 1</span><div style="display:flex;gap:4px;flex-wrap:wrap;"><span class="tag gold">발라드/인디</span><span class="tag jade">3040 직장인</span></div></div>
+        <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(6)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Có Chàng Trai Viết Lên Cây</div></div>
+        <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca6', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: Phan Mạnh Quỳnh</div></div>
+        <div class="song-desc">화려한 기교보다 중저음의 진정성과 스토리텔링이 살아나는 명곡. 40대 한국 보컬 톤에 가장 잘 어울립니다!</div>
+        <div class="btn-row">
+          <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-6', 'mv')">▶ 가사·뮤비 바로보기</button>
+          <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-6', 'kar')">🎤 가라오케 바로보기</button>
+          <a class="btn act-mv-link" href="https://www.youtube.com/watch?v=8C8YW6ssMf0" style="display:none;"></a>
+          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Co+Chang+Trai+Viet+Len+Cay+tone+nam" style="display:none;"></a>
+          <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 6)">🔁 중복단어 보기</button>
+          <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 6)">📖 가사 보기</button>
+        </div>
+      </div>
+      <div class="card chart-card" data-genre="발라드/인디" data-age="3040 직장인">
+        <div class="card-head"><span class="chart-rank">🎸 보컬 추천 2</span><div style="display:flex;gap:4px;flex-wrap:wrap;"><span class="tag gold">발라드/인디</span><span class="tag jade">3040 직장인</span></div></div>
+        <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(7)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Nàng Thơ</div></div>
+        <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca7', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: Hoàng Dũng</div></div>
+        <div class="song-desc">베트남 어쿠스틱/노래방 부동의 인기곡. 기타나 피아노 반주 하나만 깔고 틱톡 라이브에서 부르면 호응이 엄청나요.</div>
+        <div class="btn-row">
+          <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-7', 'mv')">▶ 가사·뮤비 바로보기</button>
+          <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-7', 'kar')">🎤 가라오케 바로보기</button>
+          <a class="btn act-mv-link" href="https://www.youtube.com/watch?v=Zzn9-ATB9aU" style="display:none;"></a>
+          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Nang+Tho+Hoang+Dung+tone+nam" style="display:none;"></a>
+          <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 7)">🔁 중복단어 보기</button>
+          <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 7)">📖 가사 보기</button>
+        </div>
+      </div>
+      <div class="card chart-card" data-genre="발라드/인디" data-age="3040 직장인">
+        <div class="card-head"><span class="chart-rank">🎤 커버 필수</span><div style="display:flex;gap:4px;flex-wrap:wrap;"><span class="tag gold">발라드/인디</span><span class="tag jade">3040 직장인</span></div></div>
+        <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(8)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Sau Tất Cả</div></div>
+        <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca8', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: ERIK</div></div>
+        <div class="song-desc">발음 속도가 적당하고 멜로디가 뚜렷해서 한국인이 첫 베트남어 발라드로 완곡 연습하기 가장 좋은 국민곡.</div>
+        <div class="btn-row">
+          <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-8', 'mv')">▶ 가사·뮤비 바로보기</button>
+          <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-8', 'kar')">🎤 가라오케 바로보기</button>
+          <a class="btn act-mv-link" href="https://www.youtube.com/results?search_query=Sau+Tat+Ca+ERIK+Official" style="display:none;"></a>
+          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Sau+Tat+Ca+ERIK+tone+nam" style="display:none;"></a>
+          <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 8)">🔁 중복단어 보기</button>
+          <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 8)">📖 가사 보기</button>
+        </div>
+      </div>
+      <div class="card chart-card" data-genre="발라드/인디" data-age="3040 직장인">
+        <div class="card-head"><span class="chart-rank">💔 국민 이별곡</span><div style="display:flex;gap:4px;flex-wrap:wrap;"><span class="tag gold">발라드/인디</span><span class="tag jade">3040 직장인</span></div></div>
+        <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(9)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Chắc Ai Đó Sẽ Về</div></div>
+        <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca9', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: Sơn Tùng M-TP</div></div>
+        <div class="song-desc">전 세대가 다 아는 애절한 발라드. 라이브에서 전주만 나와도 베트남 시청자들이 반가워하며 댓글을 달아요.</div>
+        <div class="btn-row">
+          <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-9', 'mv')">▶ 가사·뮤비 바로보기</button>
+          <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-9', 'kar')">🎤 가라오케 바로보기</button>
+          <a class="btn act-mv-link" href="https://www.youtube.com/results?search_query=Chac+Ai+Do+Se+Ve+Son+Tung+M-TP" style="display:none;"></a>
+          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Chac+Ai+Do+Se+Ve+tone+nam" style="display:none;"></a>
+          <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 9)">🔁 중복단어 보기</button>
+          <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 9)">📖 가사 보기</button>
+        </div>
+      </div>
+      <div class="card chart-card" data-genre="V-POP/차트" data-age="3040 직장인">
+        <div class="card-head"><span class="chart-rank">☀️ 밝은 분위기</span><div style="display:flex;gap:4px;flex-wrap:wrap;"><span class="tag gold">V-POP/차트</span><span class="tag jade">3040 직장인</span></div></div>
+        <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(10)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Nơi Này Có Anh</div></div>
+        <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca10', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: Sơn Tùng M-TP</div></div>
+        <div class="song-desc">유튜브 4.7억 뷰의 국민 러브송! 무겁지 않고 달달해서 방송 분위기를 밝게 바꿀 때 부르기 딱 좋아요.</div>
+        <div class="btn-row">
+          <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-10', 'mv')">▶ 가사·뮤비 바로보기</button>
+          <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-10', 'kar')">🎤 가라오케 바로보기</button>
+          <a class="btn act-mv-link" href="https://www.youtube.com/watch?v=FN7ALfpGxiI" style="display:none;"></a>
+          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Noi+Nay+Co+Anh+tone+nam" style="display:none;"></a>
+          <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 10)">🔁 중복단어 보기</button>
+          <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 10)">📖 가사 보기</button>
+        </div>
+      </div>
+      <div class="card chart-card" data-genre="록·트루띤/올드" data-age="4050+ 감성">
+        <div class="card-head"><span class="chart-rank">🤘 록 발라드 치트키</span><div style="display:flex;gap:4px;flex-wrap:wrap;"><span class="tag gold">록·트루띤/올드</span><span class="tag jade">4050+ 감성</span></div></div>
+        <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(11)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Tuyết Rơi Mùa Hè</div></div>
+        <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca11', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: Trần Lập (Bức Tường)</div></div>
+        <div class="song-desc">베트남 전설적인 록밴드 보컬의 감성 록 발라드! 한국 록밴드 리더인 수완 님이 부르면 3040 형님·누님들이 열광합니다.</div>
+        <div class="btn-row">
+          <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-11', 'mv')">▶ 가사·뮤비 바로보기</button>
+          <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-11', 'kar')">🎤 가라오케 바로보기</button>
+          <a class="btn act-mv-link" href="https://www.youtube.com/results?search_query=Tuyet+Roi+Mua+He+Tran+Lap" style="display:none;"></a>
+          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Tuyet+Roi+Mua+He+Tran+Lap" style="display:none;"></a>
+          <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 11)">🔁 중복단어 보기</button>
+          <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 11)">📖 가사 보기</button>
+        </div>
+      </div>
+      <div class="card chart-card" data-genre="록·트루띤/올드" data-age="4050+ 감성">
+        <div class="card-head"><span class="chart-rank">🌙 2026 AI·록 리바이벌</span><div style="display:flex;gap:4px;flex-wrap:wrap;"><span class="tag gold">록·트루띤/올드</span><span class="tag jade">4050+ 감성</span></div></div>
+        <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(12)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Mưa Chiều (Rock ver.) / Say Một Đời Vì Em</div></div>
+        <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca12', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: VN Rock &amp; AI Trend</div></div>
+        <div class="song-desc">2026년 말 베트남 유튜브에서 올드 발라드/볼레로를 록 편곡한 버전이 300만 뷰 이상 역주행 중! 밴드 편곡 아이디어에 딱.</div>
+        <div class="btn-row">
+          <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-12', 'mv')">▶ 가사·뮤비 바로보기</button>
+          <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-12', 'kar')">🎤 가라오케 바로보기</button>
+          <a class="btn act-mv-link" href="https://www.youtube.com/results?search_query=Mua+Chieu+Rock+version" style="display:none;"></a>
+          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Mua+Chieu+Rock" style="display:none;"></a>
+          <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 12)">🔁 중복단어 보기</button>
+          <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 12)">📖 가사 보기</button>
+        </div>
+      </div>
+      <div class="card chart-card" data-genre="록·트루띤/올드" data-age="4050+ 감성">
+        <div class="card-head"><span class="chart-rank">🍷 볼레로 클래식</span><div style="display:flex;gap:4px;flex-wrap:wrap;"><span class="tag gold">록·트루띤/올드</span><span class="tag jade">4050+ 감성</span></div></div>
+        <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(13)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Duyên Phận</div></div>
+        <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca13', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: Như Quỳnh / Lệ Quyên</div></div>
+        <div class="song-desc">베트남 부모님 세대와 4050+가 가장 사랑하는 트루띤(서정/볼레로) 대표곡. 한 소절만 불러도 세대 통합 완료!</div>
+        <div class="btn-row">
+          <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-13', 'mv')">▶ 가사·뮤비 바로보기</button>
+          <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-13', 'kar')">🎤 가라오케 바로보기</button>
+          <a class="btn act-mv-link" href="https://www.youtube.com/results?search_query=Duyen+Phan+Nhu+Quynh" style="display:none;"></a>
+          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Duyen+Phan+tone+nam" style="display:none;"></a>
+          <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 13)">🔁 중복단어 보기</button>
+          <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 13)">📖 가사 보기</button>
+        </div>
+      </div>
+    </div>
+    <div id="chart-empty" class="card" style="display:none;">선택한 조건에 맞는 곡이 없어요. 필터를 '전체'로 돌려 보세요!</div>
+  </section>
+
+  <!-- TAB 4: V-POP TRAINING -->
+  <section class="panel" id="panel-training">
+    <div class="card" style="margin-bottom:10px;">
+      <div class="card-head">
+        <span class="tag jade">🎓 유튜브 링크로 V-POP 집중 트레이닝</span>
+        <button class="btn gold" id="train-speed-btn" type="button" onclick="cycleTrainSpeed()">⚡ 속도: 1.0x</button>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">
+        원하는 곡의 <b>유튜브 링크</b>나 <b>곡명 - 가수</b>를 넣으면 제목·가수 발음, 중복 단어·숙어(발음+해석), 한 줄씩 눌러 듣는 가사까지 바로 만들어 줘요!
+      </div>
+      <div style="display:flex;gap:6px;">
+        <input id="yt-input" type="text" placeholder="유튜브 링크 또는 곡명 - 가수 입력..." style="flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:13px;">
+        <button class="btn primary" id="yt-analyze-btn" type="button" onclick="analyzeYouTubeSong()">🔍 분석</button>
+      </div>
+      <div id="train-status" style="margin-top:6px;font-size:12px;color:var(--jade);"></div>
+      <div style="margin-top:10px;font-size:11.5px;color:var(--muted);font-weight:700;">⚡ 인기곡 바로 트레이닝</div>
+      <div class="pill-row" id="train-presets" style="margin-top:6px;margin-bottom:0;"></div>
+    </div>
+    <div class="grid" id="training-cards"></div>
+  </section>
+</div>
+
+<div class="yt-modal-backdrop" id="yt-edit-modal">
+  <div class="yt-modal">
+    <div style="font-size:15px;font-weight:800;margin-bottom:4px;">🔧 영상 경로 수정</div>
+    <div id="yt-modal-song" style="font-size:12.5px;color:var(--jade);margin-bottom:10px;"></div>
+    <div style="display:flex;gap:6px;margin-bottom:10px;">
+      <button class="btn primary" id="yt-kind-mv" type="button" onclick="selectYtEditKind('mv')" style="flex:1;">▶ 가사·뮤비</button>
+      <button class="btn" id="yt-kind-kar" type="button" onclick="selectYtEditKind('kar')" style="flex:1;">🎤 가라오케(MR)</button>
+    </div>
+    <input id="yt-edit-input" type="text" placeholder="새 유튜브 링크 붙여넣기 (https://youtu.be/...)" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:13px;">
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">
+      <button class="btn" type="button" onclick="closeYtEditModal()">취소</button>
+      <button class="btn primary" type="button" onclick="saveYtEditModal()">저장 &amp; 반영</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===== 정적 웹(GitHub Pages) 배포 대응 =====
+   피클 앱 안에서는 api/ 백엔드가 TTS·AI회화·곡 분석을 맡는다. 정적 호스팅에는 서버가 없으므로
+   같은 화면·같은 학습 흐름을 브라우저 기능(구글 음성·기기 음성·유튜브 iframe·내장 MP3)으로 이어 붙인다. */
+const IS_STATIC_BUILD = (function () {
+  try {
+    if (window.__STATIC_BUILD__ === true) return true;
+    return /\.github\.io$/i.test(location.hostname);
+  } catch (e) { return false; }
+})();
+const TTS_MAX_LEN = 190;   // 구글 음성 엔드포인트가 받아 주는 문장 길이 한도
+
+const PHRASES = [
+  { id: "p1", cat: "입장/인사", vi: "Xin chào mọi người! Mình là Kay, ca sĩ Hàn Quốc.", ko: "씬 짜오 머이 응어이! 밍 라 케이, 까 시 한 꾸옥.", mean: "여러분 안녕하세요! 저는 한국 가수 케이입니다.",
+    tip: "‘Xin chào’는 부드럽게 올려 주고, ‘mọi người(모두)’는 ‘머이 응어이’처럼 아래로 살짝 눌러 발음하세요.",
+    vocab: [
+      ["Xin chào", "안녕하세요 (가장 무난한 인사)"],
+      ["mọi người", "여러분, 모든 사람들"],
+      ["ca sĩ", "가수 (한자어 歌手에서 온 말!)"]
+    ]},
+  { id: "p2", cat: "입장/인사", vi: "Mình đang học tiếng Việt. Mong mọi người ủng hộ nhé!", ko: "밍 당 혹 띠엥 비엣. 몽 머이 응어이 웅 호 녜!", mean: "지금 베트남어를 배우고 있어요. 많은 응원 부탁드려요!",
+    tip: "‘ủng hộ(응원하다)’의 ‘ủng’은 물음표 성조라 살짝 내려갔다가 올라갑니다. 끝의 ‘nhé’는 친근한 ‘~해요!’ 어미예요.",
+    vocab: [
+      ["đang ~", "~하는 중이다 (진행형)"],
+      ["tiếng Việt", "베트남어"],
+      ["ủng hộ", "응원하다, 지지하다 (한자어 擁護)"]
+    ]},
+  { id: "p3", cat: "입장/인사", vi: "Phát âm của mình chưa chuẩn lắm, mọi người thông cảm nhé!", ko: "팟 암 꾸어 밍 쯔어 쭈언 람, 머이 응어이 통 깜 녜!", mean: "제 발음이 아직 완벽하지 않아도 이해해 주세요!",
+    tip: "라이브 초반에 이 멘트를 던지면 베트남 시청자들이 훨씬 따뜻하게 댓글로 발음을 가르쳐 줍니다.",
+    vocab: [
+      ["phát âm", "발음 (한자어 發音)"],
+      ["chưa chuẩn lắm", "아직 그렇게 정확하진 않다"],
+      ["thông cảm", "이해하다, 양해하다 (통감)"]
+    ]},
+  { id: "p4", cat: "입장/인사", vi: "Hôm nay ở Việt Nam thời tiết thế nào?", ko: "홈 나이 어 비엣 남 터이 띠엣 테 나오?", mean: "오늘 베트남 날씨는 어때요?",
+    tip: "‘thế nào(어때요)’를 끝을 살짝 올리며 물으면 채팅창이 바로 활발해져요.",
+    vocab: [
+      ["hôm nay", "오늘"],
+      ["thời tiết", "날씨 (한자어 時節)"],
+      ["thế nào", "어떻습니까?"]
+    ]},
+  { id: "p5", cat: "노래/신청곡", vi: "Hôm nay mọi người muốn nghe bài gì? Bình luận nhé!", ko: "홈 나이 머이 응어이 무온 응애 바이 지? 빙 루언 녜!", mean: "오늘 무슨 노래 듣고 싶어요? 댓글 달아 주세요!",
+    tip: "‘bài gì(무슨 노래)’는 ‘바이 지’로 발음(북부 기준)하면 자연스러워요.",
+    vocab: [
+      ["muốn nghe", "듣고 싶다"],
+      ["bài (hát)", "노래, 곡"],
+      ["bình luận", "댓글 달다 (평론)"]
+    ]},
+  { id: "p6", cat: "노래/신청곡", vi: "Bài tiếp theo là một bài hát Việt Nam mình rất thích.", ko: "바이 띱 테오 라 못 바이 핫 비엣 남 밍 럿 틱.", mean: "다음 곡은 제가 정말 좋아하는 베트남 노래예요.",
+    tip: "‘rất thích(매우 좋아하다)’에 힘을 실어 말하면 진심이 잘 전해집니다.",
+    vocab: [
+      ["tiếp theo", "다음의, 이어지는"],
+      ["rất", "매우, 정말"],
+      ["thích", "좋아하다"]
+    ]},
+  { id: "p7", cat: "노래/신청곡", vi: "Đây là bài hát do chính mình sáng tác.", ko: "더이 라 바이 핫 저 찡 밍 상 딱.", mean: "이 노래는 제가 직접 작곡한 곡이에요.",
+    tip: "자작곡을 소개할 때 쓰는 핵심 문장! ‘chính mình(바로 나 자신)’과 ‘sáng tác(창작하다)’을 기억하세요.",
+    vocab: [
+      ["do chính mình", "나 자신의 손으로, 직접"],
+      ["sáng tác", "작곡·작사하다 (한자어 創作)"]
+    ]},
+  { id: "p8", cat: "노래/신청곡", vi: "Các bạn nghe có rõ không? Nhạc có to quá không?", ko: "깍 반 응애 꺼 러 컴? 냑 꺼 떠 꾸아 컴?", mean: "잘 들리나요? 반주 소리가 너무 크진 않나요?",
+    tip: "사운드 체크할 때 필수! ‘rõ(또렷하게)’와 ‘to quá(너무 크다)’만 알아도 소통이 편해요.",
+    vocab: [
+      ["nghe rõ", "잘 들리다"],
+      ["nhạc", "음악, 반주 (한자어 樂)"],
+      ["to quá", "너무 크다"]
+    ]},
+  { id: "p9", cat: "소통/리액션", vi: "Cảm ơn mọi người rất nhiều! Nếu thích thì thả tim nhé!", ko: "깜 언 머이 응어이 럿 니에우! 네우 틱 티 타 띰 녜!", mean: "정말 고마워요! 좋았으면 하트 꾹 눌러 주세요!",
+    tip: "틱톡 라이브에서 ‘thả tim(하트 보내기)’은 시청자가 바로 반응하는 마법의 단어예요.",
+    vocab: [
+      ["cảm ơn", "감사합니다"],
+      ["nếu ~ thì ...", "만약 ~하면 ...하다"],
+      ["thả tim", "하트를 누르다/날리다 (틱톡 용어!)"]
+    ]},
+  { id: "p10", cat: "소통/리액션", vi: "Mọi người ở thành phố nào thế? Hà Nội hay Sài Gòn?", ko: "머이 응어이 어 탄 포 나오 테? 하 노이 하이 사이 곤?", mean: "여러분 어느 도시에 계세요? 하노이인가요 호치민인가요?",
+    tip: "지역을 물어보면 호치민(Sài Gòn), 하노이, 다낭(Đà Nẵng) 댓글이 쏟아집니다. 팬 분포 파악용 최고 멘트!",
+    vocab: [
+      ["thành phố", "도시"],
+      ["nào", "어느, 어떤"],
+      ["hay", "또는 (의문문에서 ‘~인가요 아니면 ~인가요’)"]
+    ]},
+  { id: "p11", cat: "소통/리액션", vi: "Nghe câu này có đúng phát âm không? Sửa giúp mình nhé!", ko: "응애 꺼우 나이 꺼 둥 팟 암 컴? 쓰어 줍 밍 녜!", mean: "이 문장 발음 맞아요? 틀렸으면 고쳐 주세요!",
+    tip: "‘Sửa giúp mình(고쳐 도와줘)’는 베트남 사람들이 제일 호감 느끼는 겸손한 표현이에요.",
+    vocab: [
+      ["đúng", "맞다, 옳다"],
+      ["sửa", "고치다, 교정하다"],
+      ["giúp", "도와주다"]
+    ]},
+  { id: "p12", cat: "소통/리액션", vi: "Ôi, cảm động quá! Cảm ơn món quà của bạn!", ko: "오이, 깜 동 꾸아! 깜 언 먼 꾸아 꾸어 반!", mean: "와, 너무 감동이에요! 선물 정말 고마워요!",
+    tip: "틱톡 후원 선물을 받았을 때 쓰는 리액션! ‘món quà(선물)’를 꼭 기억하세요.",
+    vocab: [
+      ["cảm động", "감동적이다 (한자어 感動)"],
+      ["món quà", "선물"]
+    ]},
+  { id: "p13", cat: "마무리/팔로우", vi: "Đừng quên bấm theo dõi kênh của mình nhé!", ko: "등 꾸엔 밤 테오 저이 껭 꾸어 밍 녜!", mean: "제 채널 팔로우(구독) 누르는 거 잊지 마세요!",
+    tip: "‘theo dõi’가 틱톡/유튜브의 ‘팔로우·구독’ 뜻이에요.",
+    vocab: [
+      ["đừng quên", "잊지 마세요"],
+      ["bấm theo dõi", "팔로우/구독을 누르다"],
+      ["kênh", "채널"]
+    ]},
+  { id: "p14", cat: "마무리/팔로우", vi: "Sau này mình nhất định sẽ sang Việt Nam biểu diễn!", ko: "사우 나이 밍 녓 딘 세 상 비엣 남 비에우 지엔!", mean: "나중에 꼭 베트남에 공연하러 갈게요!",
+    tip: "‘nhất định(반드시)’에 힘을 주면 팬들과의 약속 느낌이 살아나요.",
+    vocab: [
+      ["sau này", "나중에, 앞으로"],
+      ["nhất định", "반드시, 꼭 (한자어 一定)"],
+      ["biểu diễn", "공연하다 (한자어 表演)"]
+    ]},
+  { id: "p15", cat: "마무리/팔로우", vi: "Chúc mọi người ngủ ngon! Hẹn gặp lại ngày mai nhé!", ko: "쭉 머이 응어이 응우 응언! 핸 갑 라이 응아이 마이 녜!", mean: "다들 잘 자요! 내일 또 만나요!",
+    tip: "‘ngủ ngon(잘 자요)’은 방송 끝 인사 국룰! ‘ng’ 비음을 부드럽게 빼 주세요.",
+    vocab: [
+      ["chúc ~", "~을 빌다 (기원하다)"],
+      ["ngủ ngon", "잘 자다, 굿나잇"],
+      ["hẹn gặp lại", "다시 만나길 약속하다 (또 봐요)"]
+    ]}
+];
+
+const VOCAB_POOL = [
+  ["Xin chào", "안녕하세요"], ["Cảm ơn", "감사합니다"], ["Bài hát", "노래"], ["Ca sĩ", "가수"],
+  ["Sáng tác", "작곡·작사하다"], ["Biểu diễn", "공연하다"], ["Thả tim", "하트 누르다"], ["Theo dõi", "팔로우하다"],
+  ["Bình luận", "댓글 달다"], ["Phát âm", "발음"], ["Ngủ ngon", "잘 자요"], ["Hẹn gặp lại", "또 만나요"],
+  ["Ủng hộ", "응원하다"], ["Cảm động", "감동하다"], ["Món quà", "선물"], ["Thành phố", "도시"],
+  ["Khán giả", "관객, 시청자"], ["Âm nhạc", "음악"], ["Giọng hát", "목소리, 가창"], ["Tình yêu", "사랑"],
+  ["Nỗi nhớ", "그리움"], ["Kỷ niệm", "추억"], ["Mùa đông", "겨울"], ["Cơn mưa", "비, 소나기"],
+  ["Nghe rõ", "잘 들리다"], ["Thông cảm", "이해하다"], ["Đừng quên", "잊지 마세요"], ["Tuyệt vời", "최고예요!"],
+  ["Yêu thích", "좋아하다"], ["Chia sẻ", "공유하다"], ["Hôm nay", "오늘"], ["Ngày mai", "내일"],
+  ["Thời tiết", "날씨"], ["Ban nhạc", "밴드"], ["Ghi-ta", "기타"]
+];
+
+const CHARTS = [
+  { rank: "#1 V-POP", title: "Như Một Người Dưng (Như Một Người Rưng)", artist: "OSAD & Hà An Huy", genre: "V-POP/차트", age: "1020 Gen Z",
+    desc: "2026년 12월 현재 애플뮤직 베트남 1위권 화제곡. 세련된 멜로디와 감성적인 보컬 조합으로 젊은 층 반응이 폭발적이에요.",
+    yt: "https://www.youtube.com/results?search_query=Nhu+Mot+Nguoi+Rung+OSAD+Ha+An+Huy" },
+  { rank: "#2 차트 · 1억뷰", title: "Tìm Em", artist: "Hngle ft. Bảo Anh", genre: "V-POP/차트", age: "1020 Gen Z",
+    desc: "2026년 발매작 중 유일하게 유튜브 1억 뷰를 돌파한 초대형 히트곡. 이별 후 대화 형식이라 남녀 듀엣·커버로 인기가 높아요.",
+    yt: "https://www.youtube.com/watch?v=gJAbDSse5WM" },
+  { rank: "#3 차트", title: "Chờ Chút...", artist: "CONGB", genre: "V-POP/차트", age: "1020 Gen Z",
+    desc: "한국 연습생 출신 CONGB가 2026년 하반기 빌보드 베트남·스포티파이 1위를 석권한 팝/R&B. 어쿠스틱 기타 사운드가 매력적!",
+    yt: "https://www.youtube.com/results?search_query=Cho+Chut+CONGB+Official" },
+  { rank: "#4 차트", title: "SUPERCAR", artist: "Sơn Tùng M-TP", genre: "V-POP/차트", age: "1020 Gen Z",
+    desc: "2026년 12월 초 공개되자마자 최상위권에 오른 베트남 최고 스타의 신곡. 트렌드 체크용으로 꼭 들어보세요.",
+    yt: "https://www.youtube.com/results?search_query=SUPERCAR+Son+Tung+M-TP" },
+  { rank: "#5 바이럴 · 1억뷰", title: "Không Buông", artist: "Hngle ft. Ari", genre: "틱톡 바이럴", age: "1020 Gen Z",
+    desc: "틱톡에서 시작해 스포티파이 6,300만·유튜브 1억 뷰를 넘긴 역주행 감성곡. 잔잔하면서도 애절해서 커버하기 좋아요.",
+    yt: "https://www.youtube.com/watch?v=9UcQ7ddVjoc" },
+  { rank: "🔥 틱톡 트렌드", title: "Tôi Đã Dốt (Toidaidot)", artist: "GREY D", genre: "틱톡 바이럴", age: "1020 Gen Z",
+    desc: "잔잔하고 치유되는 감성 멜로디로 2026년 틱톡 브이로그·감성 영상 배경음악으로 가장 많이 쓰이는 곡 중 하나예요.",
+    yt: "https://www.youtube.com/results?search_query=GREY+D+Toidaidot" },
+  { rank: "🎸 보컬 추천 1", title: "Có Chàng Trai Viết Lên Cây", artist: "Phan Mạnh Quỳnh", genre: "발라드/인디", age: "3040 직장인",
+    desc: "화려한 기교보다 중저음의 진정성과 스토리텔링이 살아나는 명곡. 40대 한국 보컬 톤에 가장 잘 어울립니다!",
+    yt: "https://www.youtube.com/watch?v=8C8YW6ssMf0" },
+  { rank: "🎸 보컬 추천 2", title: "Nàng Thơ", artist: "Hoàng Dũng", genre: "발라드/인디", age: "3040 직장인",
+    desc: "베트남 어쿠스틱/노래방 부동의 인기곡. 기타나 피아노 반주 하나만 깔고 틱톡 라이브에서 부르면 호응이 엄청나요.",
+    yt: "https://www.youtube.com/watch?v=Zzn9-ATB9aU" },
+  { rank: "🎤 커버 필수", title: "Sau Tất Cả", artist: "ERIK", genre: "발라드/인디", age: "3040 직장인",
+    desc: "발음 속도가 적당하고 멜로디가 뚜렷해서 한국인이 첫 베트남어 발라드로 완곡 연습하기 가장 좋은 국민곡.",
+    yt: "https://www.youtube.com/results?search_query=Sau+Tat+Ca+ERIK+Official" },
+  { rank: "💔 국민 이별곡", title: "Chắc Ai Đó Sẽ Về", artist: "Sơn Tùng M-TP", genre: "발라드/인디", age: "3040 직장인",
+    desc: "전 세대가 다 아는 애절한 발라드. 라이브에서 전주만 나와도 베트남 시청자들이 반가워하며 댓글을 달아요.",
+    yt: "https://www.youtube.com/results?search_query=Chac+Ai+Do+Se+Ve+Son+Tung+M-TP" },
+  { rank: "☀️ 밝은 분위기", title: "Nơi Này Có Anh", artist: "Sơn Tùng M-TP", genre: "V-POP/차트", age: "3040 직장인",
+    desc: "유튜브 4.7억 뷰의 국민 러브송! 무겁지 않고 달달해서 방송 분위기를 밝게 바꿀 때 부르기 딱 좋아요.",
+    yt: "https://www.youtube.com/watch?FN7ALfpGxiI&v=FN7ALfpGxiI" },
+  { rank: "🤘 록 발라드 치트키", title: "Tuyết Rơi Mùa Hè", artist: "Trần Lập (Bức Tường)", genre: "록·트루띤/올드", age: "4050+ 감성",
+    desc: "베트남 전설적인 록밴드 보컬의 감성 록 발라드! 한국 록밴드 리더인 수완 님이 부르면 3040 형님·누님들이 열광합니다.",
+    yt: "https://www.youtube.com/results?search_query=Tuyet+Roi+Mua+He+Tran+Lap" },
+  { rank: "🌙 2026 AI·록 리바이벌", title: "Mưa Chiều (Rock ver.) / Say Một Đời Vì Em", artist: "VN Rock & AI Trend", genre: "록·트루띤/올드", age: "4050+ 감성",
+    desc: "2026년 말 베트남 유튜브에서 올드 발라드/볼레로를 록 편곡한 버전이 300만 뷰 이상 역주행 중! 밴드 편곡 아이디어에 딱.",
+    yt: "https://www.youtube.com/results?search_query=Mua+Chieu+Rock+version" },
+  { rank: "🍷 볼레로 클래식", title: "Duyên Phận", artist: "Như Quỳnh / Lệ Quyên", genre: "록·트루띤/올드", age: "4050+ 감성",
+    desc: "베트남 부모님 세대와 4050+가 가장 사랑하는 트루띤(서정/볼레로) 대표곡. 한 소절만 불러도 세대 통합 완료!",
+    yt: "https://www.youtube.com/results?search_query=Duyen+Phan+Nhu+Quynh" }
+];
+
+// Tabs
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+  });
+});
+
+// Audio playback (bundled native MP3 first, SpeechSynthesis fallback)
+const viAudioEl = new Audio();
+viAudioEl.preload = "auto";
+
+/* ── 정적 빌드용 음성 엔진 ────────────────────────────────────────────────
+   1순위: 구글 번역 음성(자연스러운 베트남어·한국어 mp3 스트림)
+   2순위: 기기 내장 음성(speechSynthesis) — 오프라인이거나 구글이 막힐 때
+   두 엔진 모두 "재생이 끝나면 다음 문장" 순서를 지켜 끊기지 않게 이어 준다. */
+function clampRate(r) {
+  const v = Number(r) || 1;
+  return Math.max(0.5, Math.min(1.6, v));
+}
+function ttsLangCode(lang) {
+  return lang === "ko" ? "ko" : (lang === "en" ? "en" : "vi");
+}
+function googleTtsUrl(text, lang) {
+  const t = text.length > TTS_MAX_LEN ? text.slice(0, TTS_MAX_LEN) : text;
+  return "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl="
+    + ttsLangCode(lang) + "&q=" + encodeURIComponent(t);
+}
+
+function speakText(text, lang = "vi", rate = 1.0, onDone = null) {
+  const t = (text || "").trim();
+  let fired = false;
+  const done = () => {
+    if (fired) return;
+    fired = true;
+    if (onDone) { try { onDone(); } catch (e) {} }
+  };
+  if (!t || !("speechSynthesis" in window)) { setTimeout(done, 120); return; }
+  try {
+    const synth = window.speechSynthesis;
+    try { synth.cancel(); } catch (e) {}
+    const u = new SpeechSynthesisUtterance(t);
+    const code = ttsLangCode(lang);
+    u.lang = code === "ko" ? "ko-KR" : (code === "en" ? "en-US" : "vi-VN");
+    u.rate = clampRate(rate);
+    const voices = (synth.getVoices && synth.getVoices()) || [];
+    const hit = voices.find(v => String(v.lang || "").toLowerCase().replace("_", "-").startsWith(code + (code === "vi" ? "" : "-")));
+    if (hit) u.voice = hit;
+    u.onend = done;
+    u.onerror = done;
+    synth.speak(u);
+    // 음성 엔진이 onend를 안 보내는 경우에도 문장 순서가 멈추지 않게 하는 안전장치
+    setTimeout(done, Math.max(2400, Math.round((600 + t.length * 110) / u.rate)));
+  } catch (e) { setTimeout(done, 120); }
+}
+
+function playStaticTTS(text, lang, rate, onDone) {
+  const t = (text || "").trim();
+  if (!t) { if (onDone) { try { onDone(); } catch (e) {} } return; }
+  const spd = clampRate(rate);
+  let settled = false;
+  let fellBack = false;
+  const finish = () => {
+    if (settled) return;
+    settled = true;
+    if (onDone) { try { onDone(); } catch (e) {} }
+  };
+  const toSynth = () => {
+    if (fellBack || settled) return;
+    fellBack = true;
+    try {
+      viAudioEl.onended = null;
+      viAudioEl.onerror = null;
+      viAudioEl.pause();
+    } catch (e) {}
+    speakText(t, lang, spd, finish);
+  };
+  try {
+    viAudioEl.onended = null;
+    viAudioEl.onerror = null;
+    viAudioEl.pause();
+    viAudioEl.src = googleTtsUrl(t, lang);
+    viAudioEl.playbackRate = spd;
+    viAudioEl.onended = finish;
+    viAudioEl.onerror = toSynth;
+    const p = viAudioEl.play();
+    if (p && typeof p.catch === "function") p.catch(toSynth);
+    // 스트림이 2.5초 안에 준비되지 않으면 기기 음성으로 넘어간다 (무음으로 멈추는 것 방지)
+    setTimeout(() => {
+      if (!settled && !fellBack && viAudioEl.readyState < 2) toSynth();
+    }, 2500);
+  } catch (e) { toSynth(); }
+}
+
+// 내장 MP3가 없을 때 쓰는 대체 재생 (정적 빌드에서는 구글 음성 우선)
+function speakBest(text, rate = 1.0, feedbackEl = null) {
+  if (!IS_STATIC_BUILD) { speakVi(text, rate, feedbackEl); return; }
+  if (!text) return;
+  playStaticTTS(text, "vi", rate, null);
+  if (feedbackEl) {
+    feedbackEl.classList.add("show");
+    feedbackEl.innerHTML = `🔊 <b>${clampRate(rate)}x 속도</b>로 재생 중이에요! 따라 읽어 보세요.`;
+  }
+}
+
+function playAudioFile(audioKey, rate = 1.0, fallbackText = "", feedbackEl = null) {
+  if (audioKey) {
+    try {
+      viAudioEl.pause();
+      viAudioEl.src = "audio/" + audioKey + ".mp3";
+      viAudioEl.playbackRate = rate;
+      const p = viAudioEl.play();
+      if (p && typeof p.then === "function") {
+        p.then(() => {
+          if (feedbackEl) {
+            feedbackEl.classList.add("show");
+            feedbackEl.innerHTML = `🔊 <b>원어민 음성 (${rate}x 속도)</b> 재생 중이에요! 따라 읽어 보세요.`;
+          }
+        }).catch(() => speakBest(fallbackText, rate, feedbackEl));
+        return;
+      }
+      if (feedbackEl) {
+        feedbackEl.classList.add("show");
+        feedbackEl.innerHTML = `🔊 <b>원어민 음성 (${rate}x 속도)</b> 재생 중이에요!`;
+      }
+      return;
+    } catch (e) {}
+  }
+  speakBest(fallbackText, rate, feedbackEl);
+}
+
+// Speech synthesis fallback
+function speakVi(text, rate = 1.0, feedbackEl = null) {
+  if ("speechSynthesis" in window) {
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "vi-VN";
+      u.rate = rate;
+      const voices = window.speechSynthesis.getVoices();
+      const viVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith("vi"));
+      if (viVoice) u.voice = viVoice;
+      window.speechSynthesis.speak(u);
+      if (feedbackEl) {
+        feedbackEl.classList.add("show");
+        feedbackEl.innerHTML = viVoice
+          ? `🔊 <b>${rate}x 속도</b>로 재생 중이에요! 따라 읽어 보세요.`
+          : `🔊 재생을 요청했어요! 만약 무음이면 기기에 베트남어 TTS 음성이 없는 경우라 옆의 <b>🌐 구글 번역 듣기</b>를 눌러 주세요.`;
+      }
+      return;
+    } catch (e) {}
+  }
+  if (feedbackEl) {
+    feedbackEl.classList.add("show");
+    feedbackEl.innerHTML = `이 화면에서는 내장 음성이 지원되지 않아 <b>🌐 구글 번역 듣기</b>로 바로 들어보세요!`;
+  }
+}
+
+function gradePronunciation(targetVi, heard, attempt, feedbackEl, phraseId, tipText) {
+  const clean = s => s.toLowerCase().replace(/[.,!?]/g, "").trim();
+  const targetWords = clean(targetVi).split(/\s+/).filter(Boolean);
+  const heardWords = clean(heard).split(/\s+/).filter(Boolean);
+  const origWords = targetVi.replace(/[.,!?]/g, "").trim().split(/\s+/).filter(Boolean);
+
+  let matched = 0;
+  const wordHtml = targetWords.map((tw, i) => {
+    const ok = heardWords.includes(tw);
+    if (ok) matched += 1;
+    const label = origWords[i] || tw;
+    return ok
+      ? `<span style="color:#34d399;font-weight:700;">${label}</span>`
+      : `<span style="color:#f87171;text-decoration:underline;font-weight:700;">${label}</span>`;
+  }).join(" ");
+
+  const pct = targetWords.length ? Math.round((matched / targetWords.length) * 100) : 0;
+  const passed = pct >= 80;
+  if (passed && phraseId) {
+    try { localStorage.setItem("vn_pron_pass_" + phraseId, "1"); } catch (e) {}
+  }
+  const resultEl = feedbackEl.querySelector(".pron-result") || feedbackEl;
+  resultEl.innerHTML = `
+    <div style="margin-top:8px;padding:10px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid ${passed ? '#10b981' : '#f59e0b'};">
+      <div style="font-weight:800;font-size:13px;color:${passed ? '#34d399' : '#fbbf24'};">
+        ${passed ? `🎉 PASS! (${pct}% 일치 · ${attempt}차 도전 성공!)` : `🔄 ${attempt}차 도전: ${pct}% 일치 (80% 이상 통과!)`}
+      </div>
+      <div style="margin-top:6px;font-size:12.5px;line-height:1.5;">
+        <div><b>인식된 말:</b> "${heard}"</div>
+        <div style="margin-top:4px;"><b>단어별 피드백:</b> ${wordHtml}</div>
+      </div>
+      ${!passed ? `<div style="margin-top:6px;font-size:12px;color:#fca5a5;">💡 빨간 밑줄 단어의 성조를 <b>0.75x 천천히</b>로 다시 듣고 될 때까지 도전해 봐! (${tipText || ''})</div>` : `<div style="margin-top:6px;font-size:12px;color:#a7f3d0;">완벽해! 다음 문장도 도전해 보자 💪</div>`}
+    </div>
+  `;
+}
+
+function showFallbackPronTester(targetVi, feedbackEl, phraseId, tipText, reasonMsg) {
+  const gUrl = `https://translate.google.com/?sl=vi&tl=ko&op=translate&text=${encodeURIComponent(targetVi)}`;
+  let attempt = 0;
+  feedbackEl.classList.add("show");
+  feedbackEl.innerHTML = `
+    <div style="font-size:12.5px;line-height:1.5;">
+      <div>🎙️ <b>발음 테스트</b> · ${reasonMsg}</div>
+      <div style="margin-top:4px;color:var(--muted);">안드로이드 키보드 <b>🎤 마이크(베트남어)</b>로 아래 칸에 말하고 <b>채점하기</b>를 누르면 단어별 피드백을 해줄게!</div>
+      <div style="display:flex;gap:6px;margin-top:8px;">
+        <input type="text" class="pron-input" placeholder="키보드 🎤 마이크로 말하기..." style="flex:1;min-width:0;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;">
+        <button class="btn primary pron-grade-btn" type="button">채점하기</button>
+      </div>
+      <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="btn pron-retry-mic" type="button">🎙️ 마이크 다시 연결</button>
+        <a class="btn jade" href="${gUrl}">🌐 구글 번역기에서 말하기 ↗</a>
+      </div>
+      <div class="pron-result"></div>
+    </div>
+  `;
+  const input = feedbackEl.querySelector(".pron-input");
+  feedbackEl.querySelector(".pron-grade-btn").onclick = () => {
+    const val = (input.value || "").trim();
+    if (!val) return;
+    attempt += 1;
+    gradePronunciation(targetVi, val, attempt, feedbackEl, phraseId, tipText);
+  };
+  feedbackEl.querySelector(".pron-retry-mic").onclick = () => checkPronunciation(targetVi, feedbackEl, phraseId, tipText);
+
+  // 음성 인식이 없는 브라우저(삼성인터넷 등)에서도 마이크로 연습할 수 있게, 내 발음을 녹음해 비교 청취
+  if (IS_STATIC_BUILD && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder) {
+    const row = document.createElement("div");
+    row.style.cssText = "margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;";
+    const recBtn = document.createElement("button");
+    recBtn.className = "btn jade";
+    recBtn.type = "button";
+    recBtn.textContent = "🎙️ 내 발음 녹음해서 비교하기";
+    const recMsg = document.createElement("span");
+    recMsg.style.cssText = "font-size:11.5px;color:var(--muted);";
+    recBtn.onclick = () => recordMyVoice(recBtn, recMsg);
+    row.appendChild(recBtn);
+    row.appendChild(recMsg);
+    const anchor = feedbackEl.querySelector(".pron-result");
+    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(row, anchor);
+    else feedbackEl.appendChild(row);
+  }
+}
+
+// 원어민 음성 → 내 녹음 순서로 비교할 수 있게 6초 녹음 후 바로 재생
+async function recordMyVoice(btn, msg) {
+  if (btn.dataset.recording === "1") return;
+  let stream = null;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (e) {
+    msg.textContent = "마이크 권한을 허용해야 녹음할 수 있어요.";
+    return;
+  }
+  let mr = null;
+  try { mr = new MediaRecorder(stream); } catch (e) {
+    msg.textContent = "이 브라우저는 녹음을 지원하지 않아요.";
+    stream.getTracks().forEach(t => t.stop());
+    return;
+  }
+  const chunks = [];
+  let left = 6;
+  btn.dataset.recording = "1";
+  btn.textContent = `● 녹음 중… ${left}초`;
+  msg.textContent = "문장을 끝까지 읽어 보세요.";
+  mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  mr.onstop = () => {
+    stream.getTracks().forEach(t => t.stop());
+    btn.dataset.recording = "0";
+    btn.textContent = "🔁 다시 녹음하기";
+    if (!chunks.length) { msg.textContent = "녹음이 비었어요. 다시 시도해 주세요."; return; }
+    const url = URL.createObjectURL(new Blob(chunks, { type: chunks[0].type || "audio/webm" }));
+    const el = new Audio(url);
+    el.play().catch(() => { msg.textContent = "녹음은 됐지만 재생이 막혔어요. 버튼을 한 번 더 눌러 주세요."; });
+    msg.textContent = "내 녹음 재생 중 — 원어민 발음과 비교해 보세요.";
+  };
+  mr.start();
+  const timer = setInterval(() => {
+    left -= 1;
+    if (left > 0) { btn.textContent = `● 녹음 중… ${left}초`; }
+    else { clearInterval(timer); try { mr.stop(); } catch (e) {} }
+  }, 1000);
+}
+
+function checkPronunciation(targetVi, feedbackEl, phraseId, tipText) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    showFallbackPronTester(targetVi, feedbackEl, phraseId, tipText,
+      IS_STATIC_BUILD
+        ? "이 브라우저는 음성 자동 인식을 지원하지 않아요. 크롬 앱으로 열면 마이크 자동 채점이 돼요."
+        : "피클 앱 샌드박스에서는 직접 마이크 권한이 제한돼요.");
+    return;
+  }
+  let attempt = 0;
+  const startListen = () => {
+    try {
+      const rec = new SR();
+      rec.lang = "vi-VN";
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      feedbackEl.classList.add("show");
+      feedbackEl.innerHTML = `
+        <div>🎙️ <b>듣는 중...</b> 지금 바로 베트남어로 읽어 봐!</div>
+        <div class="pron-result"></div>
+      `;
+      rec.onresult = (ev) => {
+        attempt += 1;
+        const heard = ev.results[0][0].transcript;
+        gradePronunciation(targetVi, heard, attempt, feedbackEl, phraseId, tipText);
+        const btnWrap = document.createElement("div");
+        btnWrap.style.marginTop = "8px";
+        btnWrap.innerHTML = `<button class="btn jade" type="button">🔄 다시 말하기 (${attempt + 1}차 도전)</button>`;
+        btnWrap.querySelector("button").onclick = startListen;
+        feedbackEl.querySelector(".pron-result").appendChild(btnWrap);
+      };
+      rec.onerror = (ev) => {
+        const code = (ev && ev.error) || "";
+        let msg = "앱 샌드박스에서 마이크 권한이 차단되었어요.";
+        if (IS_STATIC_BUILD) {
+          if (code === "not-allowed" || code === "service-not-allowed") {
+            msg = "마이크 권한이 꺼져 있어요. 주소창 옆 자물쇠 → 마이크 → 허용으로 바꾸고 다시 눌러 주세요.";
+          } else if (code === "no-speech") {
+            msg = "소리가 잘 안 들렸어요. 조금 크게, 또박또박 다시 말해 볼까요?";
+          } else if (code === "network") {
+            msg = "음성 인식 서버에 연결하지 못했어요. 전화·와이파이 상태를 확인해 주세요.";
+          } else {
+            msg = "마이크를 열지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+          }
+        }
+        showFallbackPronTester(targetVi, feedbackEl, phraseId, tipText, msg);
+      };
+      rec.start();
+    } catch (e) {
+      showFallbackPronTester(targetVi, feedbackEl, phraseId, tipText, "앱 샌드박스에서 마이크 권한이 차단되었어요.");
+    }
+  };
+  startListen();
+}
+
+
+const CONV_POOLS = {"🙋 자기소개·인사||🌱 입문": [{"who": "나", "vi": "Xin chào mọi người!", "ko": "여러분 안녕하세요!", "idioms": [["xin chào", "안녕하세요"], ["mọi người", "여러분"]]}, {"who": "나", "vi": "Tôi là người Hàn Quốc.", "ko": "저는 한국 사람이에요.", "idioms": [["người Hàn Quốc", "한국 사람"]]}, {"who": "나", "vi": "Rất vui được gặp bạn.", "ko": "만나서 반가워요.", "idioms": [["rất vui", "매우 기쁘다"], ["gặp bạn", "너를 만나다"]]}, {"who": "시청자", "vi": "Chào bạn nhé!", "ko": "안녕하세요!", "idioms": []}, {"who": "나", "vi": "Tôi thích Việt Nam.", "ko": "저는 베트남을 좋아해요.", "idioms": [["thích", "좋아하다"]]}, {"who": "나", "vi": "Tôi đang học tiếng Việt.", "ko": "저는 베트남어를 배우고 있어요.", "idioms": [["học", "배우다"], ["tiếng Việt", "베트남어"]]}], "🙋 자기소개·인사||📘 초급": [{"who": "나", "vi": "Hôm nay tôi rất vui được gặp các bạn.", "ko": "오늘 여러분을 만나서 정말 기뻐요.", "idioms": [["hôm nay", "오늘"], ["các bạn", "여러분"]]}, {"who": "시청자", "vi": "Bạn thích nhạc Việt Nam không?", "ko": "베트남 노래 좋아해요?", "idioms": [["nhạc Việt Nam", "베트남 음악"]]}, {"who": "나", "vi": "Có, tôi rất thích nghe nhạc Việt.", "ko": "네, 베트남 음악 듣는 걸 정말 좋아해요.", "idioms": [["nghe nhạc", "음악을 듣다"]]}, {"who": "나", "vi": "Tôi thích hát mỗi ngày.", "ko": "저는 매일 노래하는 걸 좋아해요.", "idioms": [["hát", "노래하다"], ["mỗi ngày", "매일"]]}, {"who": "나", "vi": "Tên tôi rất dễ nhớ.", "ko": "제 이름은 기억하기 쉬워요.", "idioms": [["dễ nhớ", "기억하기 쉽다"]]}, {"who": "시청자", "vi": "Bạn nói tiếng Việt dễ thương quá.", "ko": "베트남어 말하는 게 너무 귀여워요.", "idioms": [["dễ thương", "귀엽다"]]}], "🙋 자기소개·인사||📙 중급": [{"who": "나", "vi": "Tôi tự học tiếng Việt qua các bài hát mỗi ngày.", "ko": "저는 매일 노래를 통해 혼자 베트남어를 공부해요.", "idioms": [["tự học", "독학하다"], ["bài hát", "노래"]]}, {"who": "시청자", "vi": "Bạn học tiếng Việt được bao lâu rồi?", "ko": "베트남어 공부한 지 얼마나 됐어요?", "idioms": [["bao lâu rồi", "얼마나 됐나요"]]}, {"who": "나", "vi": "Mới học thôi nhưng vì thích nên thấy rất vui.", "ko": "아직 얼마 안 됐지만 좋아해서 정말 재밌어요.", "idioms": [["mới học", "막 배우다"]]}, {"who": "나", "vi": "Tôi muốn kết bạn với nhiều người yêu âm nhạc.", "ko": "음악을 좋아하는 많은 분들과 친구가 되고 싶어요.", "idioms": [["kết bạn", "친구를 사귀다"], ["âm nhạc", "음악"]]}, {"who": "나", "vi": "Ở nhà tôi hay tập hát ballad và rock.", "ko": "집에서 발라드랑 록 노래를 자주 연습해요.", "idioms": [["tập hát", "노래 연습하다"]]}, {"who": "시청자", "vi": "Giọng bạn nghe ấm áp lắm!", "ko": "목소리가 정말 따뜻하게 들리네요!", "idioms": [["ấm áp", "따뜻한"]]}], "🙋 자기소개·인사||📕 고급": [{"who": "나", "vi": "Âm nhạc không có biên giới, dù ngôn ngữ có khác nhau.", "ko": "언어가 달라도 음악에는 국경이 없다고 생각해요.", "idioms": [["biên giới", "국경"], ["ngôn ngữ", "언어"]]}, {"who": "나", "vi": "Tôi muốn mang những giai điệu chân thành đến với các bạn.", "ko": "진심이 담긴 멜로디를 여러분께 전하고 싶어요.", "idioms": [["giai điệu", "멜로디"], ["chân thành", "진심 어린"]]}, {"who": "시청자", "vi": "Nghe bạn hát mà mình cảm nhận được cảm xúc thật.", "ko": "노래를 들으니 진심이 그대로 느껴져요.", "idioms": [["cảm nhận", "느끼다"]]}, {"who": "나", "vi": "Được giao lưu cùng mọi người buổi tối là niềm vui lớn của tôi.", "ko": "저녁에 여러분과 소통하는 게 제 큰 즐거움이에요.", "idioms": [["giao lưu", "교류하다"], ["niềm vui", "기쁨"]]}, {"who": "나", "vi": "Tôi vẫn đang rèn luyện phát âm để hát chuẩn hơn nữa.", "ko": "더 정확하게 부르려고 발음 연습을 계속하고 있어요.", "idioms": [["rèn luyện", "단련/연습하다"]]}, {"who": "시청자", "vi": "Cố lên nhé, tụi mình luôn ủng hộ bạn!", "ko": "화이팅이에요, 우리가 항상 응원할게요!", "idioms": [["ủng hộ", "응원하다"]]}], "🙋 자기소개·인사||👑 통달": [{"who": "나", "vi": "Tôi hy vọng âm nhạc sẽ trở thành cầu nối giữa chúng ta.", "ko": "음악이 우리 사이를 잇는 다리가 되기를 바랍니다.", "idioms": [["cầu nối", "다리/가교"]]}, {"who": "나", "vi": "Tôi luôn sẵn sàng hợp tác cho các dự án âm nhạc nghiêm túc.", "ko": "진정성 있는 음악 프로젝트라면 언제든 협업할 준비가 되어 있어요.", "idioms": [["hợp tác", "협업하다"], ["nghiêm túc", "진지한"]]}, {"who": "나", "vi": "Mỗi buổi live là một kỷ niệm quý giá mà tôi luôn trân trọng.", "ko": "매번의 라이브는 제가 늘 소중히 여기는 값진 추억이에요.", "idioms": [["quý giá", "값진"], ["trân trọng", "소중히 여기다"]]}, {"who": "시청자", "vi": "Chúng tôi rất mong chờ những ca khúc mới của bạn.", "ko": "앞으로 들려줄 새로운 곡들이 정말 기대돼요.", "idioms": [["mong chờ", "기대하다"]]}, {"who": "나", "vi": "Tôi muốn viết nên một chương mới trong hành trình âm nhạc của mình.", "ko": "제 음악 여정에 새로운 한 페이지를 써 내려가고 싶어요.", "idioms": [["hành trình", "여정"]]}, {"who": "나", "vi": "Cảm ơn vì đã lắng nghe câu chuyện qua từng nốt nhạc.", "ko": "음표 하나하나에 담긴 이야기를 들어주셔서 감사합니다.", "idioms": [["nốt nhạc", "음표"]]}], "👋 입장·분위기||🌱 입문": [{"who": "나", "vi": "Chào bạn mới!", "ko": "새 친구 안녕하세요!", "idioms": [["bạn mới", "새 친구"]]}, {"who": "나", "vi": "Vào đây chơi nhé!", "ko": "여기 들어와서 놀아요!", "idioms": [["vào đây", "여기 들어오다"]]}, {"who": "나", "vi": "Mọi người khỏe không?", "ko": "여러분 잘 지내시나요?", "idioms": [["khỏe không", "잘 지내나요"]]}, {"who": "시청자", "vi": "Em khỏe ạ!", "ko": "저 잘 지내요!", "idioms": []}, {"who": "나", "vi": "Ăn cơm chưa?", "ko": "밥 먹었어요?", "idioms": [["ăn cơm", "밥 먹다"]]}, {"who": "나", "vi": "Tối nay vui nhé!", "ko": "오늘 밤 즐겁게 보내요!", "idioms": [["tối nay", "오늘 밤"]]}], "👋 입장·분위기||📘 초급": [{"who": "나", "vi": "Chào mừng bạn đã vào xem live nhé.", "ko": "라이브 보러 들어오신 걸 환영해요.", "idioms": [["chào mừng", "환영하다"]]}, {"who": "나", "vi": "Bạn đang ở thành phố nào thế?", "ko": "지금 어느 도시에 계세요?", "idioms": [["thành phố", "도시"]]}, {"who": "시청자", "vi": "Mình đang ở Hà Nội.", "ko": "저는 하노이에 있어요.", "idioms": []}, {"who": "나", "vi": "Thời tiết bên đó hôm nay thế nào?", "ko": "그쪽 오늘 날씨는 어때요?", "idioms": [["thời tiết", "날씨"]]}, {"who": "나", "vi": "Bên này trời hơi lạnh một chút.", "ko": "여기는 날씨가 조금 추워요.", "idioms": [["hơi lạnh", "조금 춥다"]]}, {"who": "나", "vi": "Ngồi nghỉ và nghe nhạc cùng mình nhé.", "ko": "편히 쉬면서 같이 음악 들어요.", "idioms": [["ngồi nghỉ", "앉아 쉬다"]]}], "👋 입장·분위기||📙 중급": [{"who": "나", "vi": "Tối nay mọi người đi làm về hết chưa nào?", "ko": "오늘 밤 다들 퇴근하셨나요?", "idioms": [["đi làm về", "퇴근하다"]]}, {"who": "시청자", "vi": "Mình mới tan làm, mệt quá luôn.", "ko": "저 방금 퇴근해서 너무 피곤해요.", "idioms": [["tan làm", "퇴근하다"]]}, {"who": "나", "vi": "Vất vả rồi! Để mình hát một bài cho bạn đỡ mệt nhé.", "ko": "고생 많았어요! 피로 풀리게 노래 한 곡 불러줄게요.", "idioms": [["vất vả rồi", "고생했어요"], ["đỡ mệt", "피로가 풀리다"]]}, {"who": "나", "vi": "Ồ, lâu rồi mới thấy bạn quay lại phòng live nha!", "ko": "오, 정말 오랜만에 라이브 방에 다시 오셨네요!", "idioms": [["lâu rồi mới thấy", "오랜만이다"]]}, {"who": "나", "vi": "Mọi người đang làm gì đấy? Bình luận cho vui đi!", "ko": "다들 뭐 하고 계세요? 댓글로 같이 얘기해요!", "idioms": [["bình luận", "댓글 달다"]]}, {"who": "나", "vi": "Không khí tối nay ấm áp quá đi mất.", "ko": "오늘 밤 분위기가 정말 따뜻하네요.", "idioms": [["không khí", "분위기"]]}], "👋 입장·분위기||📕 고급": [{"who": "나", "vi": "Đêm muộn thế này, có ai đang có tâm sự gì không?", "ko": "이렇게 늦은 밤, 혹시 마음에 담아둔 이야기 있나요?", "idioms": [["tâm sự", "속마음 이야기"]]}, {"who": "나", "vi": "Hôm nay tự nhiên phòng live đông vui quá chừng!", "ko": "오늘 갑자기 라이브 방이 엄청 북적이고 즐겁네요!", "idioms": [["đông vui", "북적이고 즐겁다"]]}, {"who": "시청자", "vi": "Tại video hôm qua của bạn lên xu hướng đó!", "ko": "어제 올린 영상이 인기 급상승 탔거든요!", "idioms": [["lên xu hướng", "알고리즘 타다"]]}, {"who": "나", "vi": "Nhờ mọi người chia sẻ mà mình mới gặp được nhiều bạn thế này.", "ko": "다들 공유해 준 덕분에 이렇게 많은 분들을 만났네요.", "idioms": [["chia sẻ", "공유하다"]]}, {"who": "나", "vi": "Hãy cứ thoải mái như đang ngồi ở một quán cà phê nhỏ nhé.", "ko": "작은 카페에 앉아 있는 것처럼 편하게 즐겨주세요.", "idioms": [["thoải mái", "편안한"]]}, {"who": "나", "vi": "Âm nhạc tối nay sẽ ôm lấy trái tim đang mệt mỏi của bạn.", "ko": "오늘 밤 음악이 지친 여러분의 마음을 안아줄 거예요.", "idioms": [["ôm lấy", "감싸 안다"]]}], "👋 입장·분위기||👑 통달": [{"who": "나", "vi": "Các bạn đã sẵn sàng đắm chìm vào không gian âm nhạc chưa?", "ko": "다들 음악의 공간에 푹 빠질 준비 되셨나요?", "idioms": [["đắm chìm", "푹 빠지다"]]}, {"who": "나", "vi": "Hãy gác lại mọi âu lo hôm nay và để giai điệu dẫn lối nhé.", "ko": "오늘의 모든 걱정은 내려놓고 멜로디가 이끄는 대로 가봐요.", "idioms": [["gác lại", "내려놓다"], ["dẫn lối", "길을 이끌다"]]}, {"who": "나", "vi": "Nếu bạn tình cờ lướt qua, hãy dừng lại 30 giây lắng nghe nhé.", "ko": "혹시 우연히 지나가다 보셨다면 30초만 멈춰서 들어보세요.", "idioms": [["tình cờ", "우연히"]]}, {"who": "나", "vi": "Chào mừng bạn gia nhập đại gia đình âm nhạc của chúng ta!", "ko": "우리 음악 대가족에 합류하신 걸 진심으로 환영합니다!", "idioms": [["gia nhập", "합류하다"]]}, {"who": "나", "vi": "Cảm giác như một buổi hòa nhạc thu nhỏ giữa đêm khuya vậy.", "ko": "마치 한밤중에 열린 작은 콘서트 같은 기분이에요.", "idioms": [["hòa nhạc", "콘서트"]]}, {"who": "나", "vi": "Dù ở đâu, âm nhạc vẫn luôn kết nối tất cả chúng ta.", "ko": "어디에 있든 음악은 늘 우리 모두를 하나로 이어줍니다.", "idioms": [["kết nối", "연결하다"]]}], "🎸 노래·음향·신청곡||🌱 입문": [{"who": "나", "vi": "Alo, nghe rõ không?", "ko": "아아, 잘 들리나요?", "idioms": [["nghe rõ", "잘 들리다"]]}, {"who": "시청자", "vi": "Nghe rõ lắm!", "ko": "엄청 잘 들려요!", "idioms": []}, {"who": "나", "vi": "Tôi bắt đầu hát nhé.", "ko": "노래 시작할게요.", "idioms": [["bắt đầu", "시작하다"]]}, {"who": "나", "vi": "Bài này rất hay.", "ko": "이 노래 정말 좋아요.", "idioms": [["rất hay", "매우 좋다"]]}, {"who": "나", "vi": "Nhạc to quá không?", "ko": "반주가 너무 큰가요?", "idioms": [["to quá", "너무 크다"]]}, {"who": "나", "vi": "Chờ một chút nhé.", "ko": "잠시만 기다려 주세요.", "idioms": [["một chút", "잠깐/조금"]]}], "🎸 노래·음향·신청곡||📘 초급": [{"who": "나", "vi": "Mọi người nghe rõ giọng của tôi không?", "ko": "여러분 제 목소리가 잘 들리나요?", "idioms": [["giọng", "목소리"]]}, {"who": "시청자", "vi": "Nhạc nền hơi to một chút ạ.", "ko": "반주가 조금 큰 것 같아요.", "idioms": [["nhạc nền", "반주/배경음"]]}, {"who": "나", "vi": "Để tôi giảm âm lượng xuống nhé.", "ko": "제가 음량을 좀 줄일게요.", "idioms": [["âm lượng", "음량/볼륨"]]}, {"who": "나", "vi": "Bạn muốn nghe bài hát nào tiếp theo?", "ko": "다음엔 어떤 노래를 듣고 싶어요?", "idioms": [["tiếp theo", "다음"]]}, {"who": "시청자", "vi": "Bạn hát một bài ballad đi!", "ko": "발라드 한 곡 불러주세요!", "idioms": []}, {"who": "나", "vi": "Được rồi, để tôi mở nhạc ngay đây.", "ko": "좋아요, 바로 반주 틀어볼게요.", "idioms": [["mở nhạc", "음악을 틀다"]]}], "🎸 노래·음향·신청곡||📙 중급": [{"who": "나", "vi": "Giờ âm thanh cân bằng hơn chưa mọi người?", "ko": "이제 소리 균형이 좀 맞나요 여러분?", "idioms": [["cân bằng", "균형"]]}, {"who": "나", "vi": "Đoạn vừa rồi tôi hát hơi lộn thanh điệu một tí!", "ko": "방금 부분 성조가 살짝 꼬였네요!", "idioms": [["thanh điệu", "성조"]]}, {"who": "나", "vi": "Để tôi hát lại câu đó cho chuẩn hơn nhé.", "ko": "더 정확하게 그 소절 다시 한번 불러볼게요.", "idioms": [["cho chuẩn", "정확하게"]]}, {"who": "시청자", "vi": "Không sao đâu, nghe vẫn hay lắm!", "ko": "괜찮아요, 그래도 듣기 좋아요!", "idioms": [["không sao đâu", "괜찮아요"]]}, {"who": "나", "vi": "Bài này tôi chưa thuộc lời, để tôi ghi lại nha.", "ko": "이 곡은 아직 가사를 못 외워서 적어둘게요.", "idioms": [["thuộc lời", "가사를 외우다"]]}, {"who": "나", "vi": "Tuần sau tôi tập xong sẽ hát tặng các bạn nhé.", "ko": "다음 주에 연습해서 꼭 들려드릴게요.", "idioms": [["tuần sau", "다음 주"]]}], "🎸 노래·음향·신청곡||📕 고급": [{"who": "나", "vi": "Bài này tôi sẽ hát theo phong cách acoustic của riêng mình.", "ko": "이 곡은 저만의 어쿠스틱 스타일로 불러볼게요.", "idioms": [["phong cách", "스타일"]]}, {"who": "나", "vi": "Chuẩn bị đến đoạn điệp khúc cao trào rồi, cổ vũ cho mình nhé!", "ko": "이제 클라이맥스 후렴구가 나와요, 응원해 주세요!", "idioms": [["điệp khúc", "후렴구"], ["cao trào", "클라이맥스"]]}, {"who": "나", "vi": "Phù, qua được nốt cao rồi! Tim đập thình thịch luôn.", "ko": "휴, 고음 넘겼다! 심장이 쿵쾅거리네요.", "idioms": [["nốt cao", "고음"]]}, {"who": "시청자", "vi": "Bản phối này nghe mới mẻ mà vẫn giữ được chất buồn.", "ko": "이 편곡 새로운데도 애절한 느낌이 살아있네요.", "idioms": [["bản phối", "편곡"]]}, {"who": "나", "vi": "Nếu mọi người thích, hôm nào mình sẽ thu âm bản đầy đủ.", "ko": "마음에 드시면 언젠가 풀버전으로 녹음도 해볼게요.", "idioms": [["thu âm", "녹음하다"]]}, {"who": "나", "vi": "Mỗi câu hát tiếng Việt đều cần đặt rất nhiều cảm xúc vào.", "ko": "베트남어 가사 한 줄마다 정말 많은 감정을 담아야 해요.", "idioms": [["cảm xúc", "감정"]]}], "🎸 노래·음향·신청곡||👑 통달": [{"who": "나", "vi": "Mạng hơi chập chờn, trong lúc đợi mình hát mộc không nhạc nhé.", "ko": "인터넷이 살짝 불안정해서 기다리는 동안 무반주로 불러드릴게요.", "idioms": [["chập chờn", "불안정하다"], ["hát mộc", "무반주로 부르다"]]}, {"who": "시청자", "vi": "Hát mộc mà giọng nội lực quá!", "ko": "무반주인데 목소리 내공이 대단해요!", "idioms": [["nội lực", "내공/성량"]]}, {"who": "나", "vi": "Tôi muốn dịch lời bài hát này để hát một phiên bản trọn vẹn.", "ko": "온전한 버전으로 들려드리려고 가사도 번역해 보고 있어요.", "idioms": [["trọn vẹn", "온전한/완전한"]]}, {"who": "나", "vi": "Chính sự tinh tế của sáu thanh điệu làm giai điệu đẹp như bức tranh.", "ko": "6성조의 섬세함 덕분에 멜로디가 한 폭의 그림처럼 들려요.", "idioms": [["tinh tế", "섬세한"]]}, {"who": "나", "vi": "Cảm ơn bạn đã lắng nghe từng hơi thở trong câu hát vừa rồi.", "ko": "방금 노래의 작은 호흡까지 들어주셔서 감사합니다.", "idioms": [["hơi thở", "호흡/숨결"]]}, {"who": "나", "vi": "Âm nhạc thực sự chỉ sống dậy khi có người đồng cảm lắng nghe.", "ko": "음악은 공감하며 들어주는 분이 있을 때 비로소 살아 숨 쉽니다.", "idioms": [["đồng cảm", "공감하다"]]}], "💬 댓글·Q&A 티키타카||🌱 입문": [{"who": "시청자", "vi": "Bạn tên gì?", "ko": "이름이 뭐예요?", "idioms": [["tên gì", "무슨 이름"]]}, {"who": "나", "vi": "Tôi ăn phở rồi.", "ko": "저 쌀국수 먹었어요.", "idioms": [["phở", "쌀국수"]]}, {"who": "나", "vi": "Tôi thích bánh mì.", "ko": "저는 반미를 좋아해요.", "idioms": [["bánh mì", "반미"]]}, {"who": "나", "vi": "Đúng rồi!", "ko": "맞아요!", "idioms": [["đúng rồi", "맞아요"]]}, {"who": "나", "vi": "Không có gì đâu.", "ko": "별말씀을요.", "idioms": [["không có gì", "천만에요"]]}, {"who": "시청자", "vi": "Hôm nay vui quá!", "ko": "오늘 너무 재밌어요!", "idioms": [["vui quá", "너무 재밌다"]]}], "💬 댓글·Q&A 티키타카||📘 초급": [{"who": "시청자", "vi": "Bạn thích món ăn Việt Nam nào nhất?", "ko": "베트남 음식 중에 뭐가 제일 좋아요?", "idioms": [["món ăn", "음식"]]}, {"who": "나", "vi": "Tôi thích phở bò và bún chả nhất.", "ko": "저는 소고기 쌀국수랑 분짜가 제일 좋아요.", "idioms": [["bún chả", "분짜"]]}, {"who": "나", "vi": "Nhất định lần sau tôi sẽ thử nhé.", "ko": "다음에 꼭 한번 먹어볼게요.", "idioms": [["nhất định", "반드시/꼭"]]}, {"who": "시청자", "vi": "Bạn có đọc bình luận không?", "ko": "댓글 읽고 계신가요?", "idioms": []}, {"who": "나", "vi": "Có chứ, tôi đang đọc từng dòng đây.", "ko": "네, 한 줄씩 다 읽고 있어요.", "idioms": [["từng dòng", "한 줄씩"]]}, {"who": "나", "vi": "Cảm ơn bạn đã hỏi thăm nhé.", "ko": "안부 물어봐 줘서 고마워요.", "idioms": [["hỏi thăm", "안부를 묻다"]]}], "💬 댓글·Q&A 티키타카||📙 중급": [{"who": "시청자", "vi": "Phát âm tiếng Việt của bạn chuẩn thật sự!", "ko": "베트남어 발음이 진짜 정확하시네요!", "idioms": [["chuẩn", "정확한"]]}, {"who": "나", "vi": "Cảm ơn bạn quá khen! Tôi nghe người bản xứ rồi bắt chước theo.", "ko": "과찬이에요! 원어민 말투 듣고 따라 연습해요.", "idioms": [["quá khen", "과찬이에요"], ["người bản xứ", "원어민"]]}, {"who": "나", "vi": "Mọi người làm thầy giáo tiếng Việt giúp tôi nhé!", "ko": "여러분이 제 베트남어 선생님이 되어주세요!", "idioms": [["thầy giáo", "선생님"]]}, {"who": "시청자", "vi": "Có từ nào khó bạn cứ hỏi tụi mình nha.", "ko": "어려운 단어 있으면 언제든 물어보세요.", "idioms": []}, {"who": "나", "vi": "Ồ, nghe tên món đó thôi đã thấy đói bụng rồi.", "ko": "오, 그 음식 이름만 들어도 벌써 배고프네요.", "idioms": [["đói bụng", "배고프다"]]}, {"who": "나", "vi": "Nếu có cơ hội, tôi rất muốn đến thăm thành phố của bạn.", "ko": "기회가 된다면 여러분의 도시에도 꼭 가보고 싶어요.", "idioms": [["cơ hội", "기회"]]}], "💬 댓글·Q&A 티키타카||📕 고급": [{"who": "시청자", "vi": "Phát âm hơi lơ lớ kìa, học thêm đi.", "ko": "발음이 좀 어눌하네, 더 공부하세요.", "idioms": [["lơ lớ", "어눌한"]]}, {"who": "나", "vi": "Đúng rồi, mình mới học nên chắc chắn còn nhiều thiếu sót.", "ko": "맞아요, 이제 배우는 중이라 당연히 부족한 점이 많죠.", "idioms": [["thiếu sót", "부족한 점"]]}, {"who": "나", "vi": "Mỗi lời góp ý đều giúp mình nói chuẩn hơn vào ngày mai.", "ko": "모든 조언이 내일 더 정확하게 말하는 데 도움이 돼요.", "idioms": [["góp ý", "조언/피드백"]]}, {"who": "시청자", "vi": "Bạn trả lời lịch sự quá, nể thật sự!", "ko": "정말 매너 있게 답하시네요, 대단해요!", "idioms": [["lịch sự", "예의 바른"]]}, {"who": "나", "vi": "Nếu bạn sắp đi Hàn Quốc thì mình gợi ý vài chỗ đẹp cho nhé.", "ko": "한국 여행 오실 거면 예쁜 곳 몇 군데 추천해 드릴게요.", "idioms": [["gợi ý", "추천하다"]]}, {"who": "나", "vi": "Chúc bạn có một chuyến đi thật nhiều kỷ niệm đẹp.", "ko": "예쁜 추억 많이 만드는 여행 되길 바랄게요.", "idioms": [["kỷ niệm", "추억"]]}], "💬 댓글·Q&A 티키타카||👑 통달": [{"who": "나", "vi": "Sai một dấu thôi là nghĩa tiếng Việt thay đổi hoàn toàn luôn.", "ko": "성조 하나만 틀려도 베트남어는 뜻이 완전히 달라지더라고요.", "idioms": [["hoàn toàn", "완전히"]]}, {"who": "나", "vi": "Trong phòng live hôm nay có bạn ở nhiều quốc gia cùng trò chuyện.", "ko": "오늘 라이브엔 여러 나라에서 오신 분들이 함께 얘기하고 있네요.", "idioms": [["quốc gia", "국가"]]}, {"who": "나", "vi": "Hãy gửi lời chào đến nhau bằng ngôn ngữ của bạn đi nào.", "ko": "서로의 언어로 반갑게 인사를 나눠보세요.", "idioms": []}, {"who": "나", "vi": "Khoảnh khắc mọi người cùng cười nói thế này thật sự vô giá.", "ko": "다 함께 웃고 이야기하는 이 순간이 정말 값지네요.", "idioms": [["vô giá", "값을 매길 수 없는"]]}, {"who": "나", "vi": "Mình luôn trân trọng những cuộc trò chuyện chân thành như hôm nay.", "ko": "오늘처럼 진심이 오가는 대화를 늘 소중히 간직합니다.", "idioms": [["cuộc trò chuyện", "대화"]]}, {"who": "나", "vi": "Chính sự nhiệt tình của các bạn giúp mình tự tin hơn mỗi ngày.", "ko": "여러분의 따뜻한 열정 덕분에 매일 더 자신감이 생겨요.", "idioms": [["tự tin", "자신감"]]}], "🎁 후원·선물 리액션||🌱 입문": [{"who": "나", "vi": "Cảm ơn bạn nhiều!", "ko": "정말 고마워요!", "idioms": [["cảm ơn", "감사합니다"]]}, {"who": "나", "vi": "Cảm ơn hoa hồng nhé!", "ko": "장미꽃 선물 고마워요!", "idioms": [["hoa hồng", "장미꽃"]]}, {"who": "나", "vi": "Tôi vui lắm!", "ko": "저 너무 기뻐요!", "idioms": [["vui lắm", "매우 기쁘다"]]}, {"who": "나", "vi": "Thả tim giúp tôi nhé!", "ko": "하트 눌러주세요!", "idioms": [["thả tim", "하트 보내다"]]}, {"who": "나", "vi": "Tuyệt vời quá!", "ko": "최고예요!", "idioms": [["tuyệt vời", "최고다"]]}, {"who": "시청자", "vi": "Tặng bạn nè!", "ko": "선물 드려요!", "idioms": [["tặng", "선물하다"]]}], "🎁 후원·선물 리액션||📘 초급": [{"who": "나", "vi": "Cảm ơn món quà xinh xắn của bạn nhé.", "ko": "예쁜 선물 보내주셔서 감사해요.", "idioms": [["món quà", "선물"]]}, {"who": "나", "vi": "Mọi người chạm màn hình thả tim giúp mình nha.", "ko": "여러분 화면 두드려서 하트 좀 눌러주세요.", "idioms": [["chạm màn hình", "화면 누르다"]]}, {"who": "시청자", "vi": "Mình đang thả tim liên tục đây!", "ko": "저 계속 하트 누르고 있어요!", "idioms": [["liên tục", "연속으로"]]}, {"who": "나", "vi": "Thấy tim bay lên nhiều quá, cảm ơn mọi người!", "ko": "하트가 엄청 올라오네요, 다들 고마워요!", "idioms": []}, {"who": "나", "vi": "Bạn ở lại nghe mình hát là món quà lớn nhất rồi.", "ko": "남아서 노래 들어주는 게 가장 큰 선물이에요.", "idioms": [["ở lại", "남아 있다"]]}, {"who": "나", "vi": "Bài tiếp theo xin gửi tặng riêng bạn nhé.", "ko": "다음 곡은 특별히 당신께 바칠게요.", "idioms": [["gửi tặng riêng", "특별히 바치다"]]}], "🎁 후원·선물 리액션||📙 중급": [{"who": "나", "vi": "Trời đất ơi! Cảm ơn món quà siêu to này nha!", "ko": "세상에! 이렇게 큰 선물 정말 감사해요!", "idioms": [["trời đất ơi", "세상에나"]]}, {"who": "나", "vi": "Mình sẽ cố gắng hơn nữa để không phụ lòng mọi người.", "ko": "여러분 기대에 어긋나지 않게 더 열심히 할게요.", "idioms": [["không phụ lòng", "기대를 저버리지 않다"]]}, {"who": "나", "vi": "Nếu hôm nay đủ tim, mình hát thêm một bài nữa nhé!", "ko": "오늘 하트 목표 채우면 한 곡 더 불러드릴게요!", "idioms": []}, {"who": "시청자", "vi": "Mọi người ơi đẩy tim lên nào!", "ko": "여러분 하트 올립시다!", "idioms": [["đẩy tim", "하트를 올리다"]]}, {"who": "나", "vi": "Nhận được sự cổ vũ này mình thấy ấm lòng lắm.", "ko": "이런 응원을 받으니 마음이 참 따뜻해지네요.", "idioms": [["cổ vũ", "응원하다"]]}, {"who": "나", "vi": "Thật sự cảm động trước tình cảm của các bạn.", "ko": "여러분의 마음에 진심으로 감동받았어요.", "idioms": [["cảm động", "감동하다"]]}], "🎁 후원·선물 리액션||📕 고급": [{"who": "나", "vi": "Quà tặng rất quý, nhưng việc bạn ngồi nghe hết bài còn quý hơn.", "ko": "선물도 소중하지만 끝까지 들어주시는 게 훨씬 더 귀해요.", "idioms": [["quý", "소중한"]]}, {"who": "나", "vi": "Hôm nay mình chỉ muốn tập trung giao lưu nhẹ nhàng thôi nhé.", "ko": "오늘은 편하게 소통하고 노래하는 데 집중하고 싶어요.", "idioms": [["tập trung", "집중하다"]]}, {"who": "나", "vi": "Cảm ơn mọi người đã luôn hiểu và trân trọng phong cách của mình.", "ko": "언제나 제 스타일을 이해하고 아껴주셔서 감사해요.", "idioms": []}, {"who": "나", "vi": "Không có khán giả thì người hát cũng chỉ đứng một mình thôi mà.", "ko": "관객이 없으면 노래하는 사람도 그저 혼자일 뿐이니까요.", "idioms": [["khán giả", "관객"]]}, {"who": "나", "vi": "Mỗi trái tim các bạn gửi đều tiếp thêm cho mình rất nhiều năng lượng.", "ko": "보내주시는 하트 하나하나가 제게 큰 에너지가 돼요.", "idioms": [["năng lượng", "에너지"]]}, {"who": "나", "vi": "Mong rằng những giai điệu này mang lại bình yên cho bạn tối nay.", "ko": "이 멜로디들이 오늘 밤 여러분께 작은 평온이 되길 바라요.", "idioms": [["bình yên", "평온"]]}], "🎁 후원·선물 리액션||👑 통달": [{"who": "나", "vi": "Sự ủng hộ nhiệt tình tối nay là nguồn động lực vô giá đối với mình.", "ko": "오늘 밤 뜨거운 응원은 저에게 값을 매길 수 없는 원동력이에요.", "idioms": [["nguồn động lực", "원동력"]]}, {"who": "나", "vi": "Mình trân trọng từng khoảnh khắc này và sẽ đền đáp bằng âm nhạc chất lượng.", "ko": "이 순간을 소중히 여기며 좋은 음악으로 보답하겠습니다.", "idioms": [["đền đáp", "보답하다"]]}, {"who": "시청자", "vi": "Tụi mình sẽ luôn đồng hành cùng bạn trên chặng đường tới!", "ko": "앞으로의 길도 저희가 계속 함께 걸어갈게요!", "idioms": [["đồng hành", "동행하다"]]}, {"who": "나", "vi": "Cơ hội và niềm vui luôn dành cho những người ở lại đến phút cuối.", "ko": "기회와 기쁨은 늘 마지막까지 함께해 주는 분들과 나누고 싶어요.", "idioms": []}, {"who": "나", "vi": "Nhờ có các bạn mà những buổi tối xa nhà trở nên thật rực rỡ.", "ko": "여러분 덕분에 밤 시간이 정말 눈부시고 따뜻해졌습니다.", "idioms": [["rực rỡ", "찬란한/눈부신"]]}, {"who": "나", "vi": "Xin gửi lời tri ân sâu sắc nhất đến tất cả mọi người.", "ko": "함께해 주신 모든 분들께 가장 깊은 감사의 말씀을 전합니다.", "idioms": [["tri ân", "깊은 감사"]]}], "🌙 방종·다음 예고||🌱 입문": [{"who": "나", "vi": "Chúc ngủ ngon!", "ko": "잘 자요!", "idioms": [["ngủ ngon", "잘 자요"]]}, {"who": "나", "vi": "Hẹn gặp lại nhé!", "ko": "또 만나요!", "idioms": [["hẹn gặp lại", "또 만나요"]]}, {"who": "나", "vi": "Bài cuối cùng nhé.", "ko": "마지막 곡이에요.", "idioms": [["cuối cùng", "마지막"]]}, {"who": "나", "vi": "Mai gặp lại nha.", "ko": "내일 또 봐요.", "idioms": [["mai", "내일"]]}, {"who": "나", "vi": "Tạm biệt mọi người!", "ko": "여러분 안녕히 계세요!", "idioms": [["tạm biệt", "안녕히 가세요"]]}, {"who": "시청자", "vi": "Ngủ ngon nha!", "ko": "잘 자요!", "idioms": []}], "🌙 방종·다음 예고||📘 초급": [{"who": "나", "vi": "Đây là bài hát cuối cùng của hôm nay nhé.", "ko": "오늘의 마지막 노래예요.", "idioms": []}, {"who": "나", "vi": "Nhớ bấm theo dõi kênh của mình nhé!", "ko": "채널 팔로우 누르는 거 잊지 마세요!", "idioms": [["theo dõi", "팔로우하다"]]}, {"who": "나", "vi": "Mai mình sẽ quay lại lúc 9 giờ tối.", "ko": "내일 밤 9시에 다시 올게요.", "idioms": [["quay lại", "돌아오다"]]}, {"who": "나", "vi": "Hôm nay cổ họng mình hơi mệt rồi.", "ko": "오늘 목이 조금 피곤해졌네요.", "idioms": [["cổ họng", "목"]]}, {"who": "나", "vi": "Mình uống nước ấm rồi đi ngủ sớm đây.", "ko": "따뜻한 물 마시고 일찍 자러 갈게요.", "idioms": [["nước ấm", "따뜻한 물"]]}, {"who": "나", "vi": "Chúc mọi người ngủ ngon và mơ đẹp nhé.", "ko": "여러분 다들 잘 자고 좋은 꿈 꿔요.", "idioms": [["mơ đẹp", "좋은 꿈"]]}], "🌙 방종·다음 예고||📙 중급": [{"who": "나", "vi": "Tiếc quá nhưng hôm nay mình phải nghỉ một chút rồi.", "ko": "아쉽지만 오늘은 이만 쉬어야 할 시간이에요.", "idioms": [["tiếc quá", "아쉽다"]]}, {"who": "나", "vi": "Cuối tuần này mình sẽ hát nhiều bài sôi động hơn nhé.", "ko": "이번 주말엔 좀 더 신나는 곡들을 많이 불러볼게요.", "idioms": [["cuối tuần", "주말"]]}, {"who": "나", "vi": "Nhớ đặt lịch hẹn để không bỏ lỡ buổi live tới nha.", "ko": "다음 라이브 놓치지 않게 알림 설정해 두세요.", "idioms": [["đặt lịch hẹn", "알림 설정하다"]]}, {"who": "나", "vi": "Mình sẽ cắt đoạn hay nhất hôm nay đăng lên nhé.", "ko": "오늘 제일 좋았던 부분 잘라서 영상 올릴게요.", "idioms": [["đăng lên", "업로드하다"]]}, {"who": "나", "vi": "Sáng mai mọi người nhớ vào xem và thả tim nha.", "ko": "내일 아침에 다들 꼭 보고 하트 눌러줘요.", "idioms": []}, {"who": "나", "vi": "Thứ tư và thứ bảy hàng tuần mình đều lên sóng nhé.", "ko": "매주 수요일이랑 토요일에 방송 켤게요.", "idioms": [["hàng tuần", "매주"]]}], "🌙 방종·다음 예고||📕 고급": [{"who": "나", "vi": "Cảm ơn mọi người đã dành buổi tối quý giá bên mình hôm nay.", "ko": "오늘 소중한 저녁 시간을 함께해 주셔서 감사해요.", "idioms": [["buổi tối", "저녁"]]}, {"who": "시청자", "vi": "Nhờ nghe bạn hát mà hôm nay mình hết mệt luôn!", "ko": "노래 들으니 오늘 피로가 싹 풀렸어요!", "idioms": []}, {"who": "나", "vi": "Nghe câu đó là mình thấy mọi nỗ lực đều xứng đáng.", "ko": "그 말 들으니 모든 노력이 다 보람차네요.", "idioms": [["xứng đáng", "보람 있는"]]}, {"who": "나", "vi": "Sắp tới mình dự định chuẩn bị thêm nhiều bài hát mới nữa.", "ko": "조만간 새로운 노래도 더 많이 준비해 올 계획이에요.", "idioms": [["sắp tới", "조만간"]]}, {"who": "나", "vi": "Lần tới gặp lại nhất định phải hát hay hơn hôm nay nhé.", "ko": "다음에 다시 만날 땐 오늘보다 꼭 더 잘 부를게요.", "idioms": []}, {"who": "나", "vi": "Chúc bạn ngày mai bắt đầu một ngày mới thật nhiều niềm vui.", "ko": "내일도 기분 좋은 하루 시작하시길 바라요.", "idioms": [["ngày mới", "새로운 날"]]}], "🌙 방종·다음 예고||👑 통달": [{"who": "나", "vi": "Hành trình này mới chỉ bắt đầu, mình muốn đi thật đường dài cùng bạn.", "ko": "이 여정은 이제 시작일 뿐, 여러분과 오래 함께 가고 싶어요.", "idioms": [["đường dài", "오랜 길"]]}, {"who": "나", "vi": "Nếu giữ ngọn lửa này, ngày gặp mặt trực tiếp sẽ không còn xa.", "ko": "이 열정을 함께 지켜가면 직접 만날 날도 멀지 않을 거예요.", "idioms": [["ngọn lửa", "열정/불꽃"]]}, {"who": "나", "vi": "Cảm ơn vì đã lắng nghe và ở lại đến giây phút cuối cùng này.", "ko": "들어주시고 이 마지막 순간까지 남아주셔서 감사합니다.", "idioms": [["giây phút cuối cùng", "마지막 순간"]]}, {"who": "나", "vi": "Chúc các bạn một đêm thật bình yên và tràn đầy hy vọng.", "ko": "평온하고 희망 가득한 밤 보내시길 바랍니다.", "idioms": [["hy vọng", "희망"]]}, {"who": "나", "vi": "Hẹn gặp lại các bạn trong những giai điệu tiếp theo nhé!", "ko": "다음 멜로디 속에서 다시 만나요!", "idioms": []}, {"who": "시청자", "vi": "Tạm biệt! Mong sớm được gặp lại bạn!", "ko": "안녕히 가세요! 얼른 다시 봬요!", "idioms": []}]};
+const CONV_CATS = [
+  { id: "🙋 자기소개·인사", desc: "첫인사 · 소개 · 따뜻한 소통" },
+  { id: "👋 입장·분위기", desc: "새 시청자 환영 · 안부 · 분위기" },
+  { id: "🎸 노래·음향·신청곡", desc: "마이크 체크 · 볼륨 · 신청곡" },
+  { id: "💬 댓글·Q&A 티키타카", desc: "음식·일상 질문 · 발음 칭찬" },
+  { id: "🎁 후원·선물 리액션", desc: "선물 감사 · 하트 · 앵콜" },
+  { id: "🌙 방종·다음 예고", desc: "마지막 곡 · 팔로우 · 다음 약속" }
+];
+const CONV_LEVELS = [
+  { id: "🌱 입문", desc: "짧고 또렷한 핵심 한 마디" },
+  { id: "📘 초급", desc: "자연스러운 인사와 기본 소통" },
+  { id: "📙 중급", desc: "시청자 댓글과 티키타카" },
+  { id: "📕 고급", desc: "감성 토크와 돌발 상황 대처" },
+  { id: "👑 통달", desc: "프로 MC 멘트와 섭외 어필" }
+];
+
+let selConvCat = null;
+let selConvLevel = null;
+let currentSentences = [];
+let vliveSpeedIdx = 0;
+
+function getVliveSpeed() { return TRAIN_SPEEDS[vliveSpeedIdx] || 1.0; }
+function cycleVliveSpeed() {
+  vliveSpeedIdx = (vliveSpeedIdx + 1) % TRAIN_SPEEDS.length;
+  const spd = getVliveSpeed();
+  const icons = { 1.0: "⚡", 0.7: "🐢", 0.5: "🐌" };
+  const b = document.getElementById("vlive-speed-btn");
+  if (b) b.textContent = `${icons[spd] || "⚡"} 속도: ${spd}x`;
+}
+
+function getFavSet() {
+  try { return new Set(JSON.parse(localStorage.getItem("vn_conv_favs") || "[]")); } catch (e) { return new Set(); }
+}
+function toggleFav(vi) {
+  const set = getFavSet();
+  if (set.has(vi)) set.delete(vi); else set.add(vi);
+  try { localStorage.setItem("vn_conv_favs", JSON.stringify(Array.from(set))); } catch (e) {}
+  renderConvSentences(false);
+}
+
+function showConvStep(step) {
+  document.getElementById("conv-view-cats").style.display = step === 1 ? "block" : "none";
+  document.getElementById("conv-view-levels").style.display = step === 2 ? "block" : "none";
+  document.getElementById("conv-view-sentences").style.display = step === 3 ? "block" : "none";
+}
+
+function renderTalkCats() {
+  showConvStep(1);
+  document.getElementById("conv-step-badge").textContent = "STEP 1 · 상황 선택";
+  document.getElementById("conv-step-title").textContent = "어떤 라이브 상황을 연습할까?";
+  document.getElementById("conv-step-sub").textContent = "상황을 하나 고르면 단계 선택으로 넘어가!";
+
+  const wrap = document.getElementById("conv-view-cats");
+  if (!wrap) return;
+  const favCount = getFavSet().size;
+  let html = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">`;
+  CONV_CATS.forEach((c, idx) => {
+    html += `<button class="card" type="button" data-cidx="${idx}" style="text-align:left;cursor:pointer;margin:0;padding:13px 12px;border:1px solid var(--border);background:var(--surface);">
+      <div style="font-size:14.5px;font-weight:800;color:var(--text);margin-bottom:4px;">${c.id}</div>
+      <div style="font-size:11.5px;color:var(--muted);line-height:1.35;">${c.desc}</div>
+    </button>`;
+  });
+  html += `</div>`;
+  if (favCount > 0) {
+    html += `<button class="btn jade" id="btn-open-favs" type="button" style="width:100%;padding:11px;">⭐ 내가 찜한 즐겨찾기 문장 모아보기 (${favCount}개)</button>`;
+  }
+  wrap.innerHTML = html;
+  wrap.querySelectorAll("button[data-cidx]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      selConvCat = CONV_CATS[parseInt(btn.dataset.cidx, 10)].id;
+      renderConvLevels();
+    });
+  });
+  const favBtn = document.getElementById("btn-open-favs");
+  if (favBtn) {
+    favBtn.addEventListener("click", () => {
+      selConvCat = "⭐ 즐겨찾기";
+      selConvLevel = "모음";
+      const favs = Array.from(getFavSet());
+      const allItems = Object.values(CONV_POOLS).flat();
+      currentSentences = favs.map(vi => allItems.find(x => x.vi === vi) || { who: "나", vi, ko: "", idioms: [] });
+      renderConvSentences(false);
+    });
+  }
+}
+
+function renderConvLevels() {
+  showConvStep(2);
+  document.getElementById("conv-step-badge").textContent = "STEP 2 · 단계 선택";
+  document.getElementById("conv-step-title").textContent = `${selConvCat} · 어느 단계로 할까?`;
+  document.getElementById("conv-step-sub").textContent = "난이도를 고르면 실전 랜덤 문장들이 쭉 나와!";
+
+  const wrap = document.getElementById("conv-view-levels");
+  if (!wrap) return;
+  let html = `<div style="margin-bottom:8px;"><button class="btn" id="btn-back-cats" type="button">◀ 상황 다시 고르기</button></div>`;
+  html += `<div style="display:flex;flex-direction:column;gap:8px;">`;
+  CONV_LEVELS.forEach((lv, idx) => {
+    html += `<button class="card" type="button" data-lidx="${idx}" style="text-align:left;cursor:pointer;margin:0;padding:13px 14px;display:flex;justify-content:space-between;align-items:center;border:1px solid var(--border);background:var(--surface);">
+      <div>
+        <div style="font-size:15px;font-weight:800;color:var(--text);">${lv.id}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px;">${lv.desc}</div>
+      </div>
+      <span style="color:var(--gold);font-weight:800;font-size:13px;">선택 ▶</span>
+    </button>`;
+  });
+  html += `</div>`;
+  wrap.innerHTML = html;
+  document.getElementById("btn-back-cats").addEventListener("click", renderTalkCats);
+  wrap.querySelectorAll("button[data-lidx]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      selConvLevel = CONV_LEVELS[parseInt(btn.dataset.lidx, 10)].id;
+      pickRandomSentences();
+      renderConvSentences(true);
+    });
+  });
+}
+
+function pickRandomSentences() {
+  const key = `${selConvCat}||${selConvLevel}`;
+  const pool = (CONV_POOLS[key] || []).slice();
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  currentSentences = pool.slice(0, 8);
+}
+
+function renderConvSentences(scrollTop = false) {
+  showConvStep(3);
+  document.getElementById("conv-step-badge").textContent = `${selConvCat} · ${selConvLevel}`;
+  document.getElementById("conv-step-title").textContent = "문장을 누르면 바로 베트남어 발음이 나와!";
+  document.getElementById("conv-step-sub").textContent = "위에서 ⚡ 속도(1x / 0.7x / 0.5x)도 조절할 수 있어.";
+
+  const wrap = document.getElementById("conv-view-sentences");
+  if (!wrap) return;
+  const favSet = getFavSet();
+
+  let html = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+    <button class="btn" id="btn-s-cats" type="button">◀ 상황</button>
+    <button class="btn" id="btn-s-levels" type="button">◀ 단계</button>
+    <button class="btn primary" id="btn-s-shuffle" type="button" style="flex:1;">🔀 랜덤 문장 다시 뽑기</button>
+    <button class="btn jade" id="btn-s-playall" type="button">🔊 전체 연속 듣기</button>
+  </div>`;
+
+  currentSentences.forEach((item, idx) => {
+    const isViewer = item.who === "시청자";
+    const isFav = favSet.has(item.vi);
+    const idiomsHtml = (item.idioms || []).map(([w, m]) => {
+      const safeW = w.replace(/'/g, "\\'");
+      const safeM = m.replace(/'/g, "\\'");
+      return `<button class="btn" type="button" style="font-size:11px;padding:4px 8px;" onclick="playIdiomWithMeaning('${safeW}','${safeM}')">🔊 ${w} · ${m}</button>`;
+    }).join("");
+
+    html += `<div class="card conv-sent-card" style="padding:12px 13px;margin-bottom:8px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <span class="tag ${isViewer ? "" : "jade"}">${isViewer ? "💬 시청자 예상 말" : "🎙️ 내가 할 말"}</span>
+        <div style="display:flex;gap:5px;">
+          <button class="btn act-mic-one" data-idx="${idx}" type="button" style="padding:4px 8px;font-size:11px;">🎙️ 따라말하기</button>
+          <button class="btn act-fav-one" data-idx="${idx}" type="button" style="padding:4px 8px;font-size:11px;">${isFav ? "⭐ 찜됨" : "☆ 찜"}</button>
+        </div>
+      </div>
+      <div class="conv-tap-play" data-idx="${idx}" style="cursor:pointer;padding:8px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);">
+        <div style="font-size:15px;font-weight:800;color:var(--text);line-height:1.4;">🔊 ${item.vi}</div>
+        <div style="font-size:12.5px;color:#c9d1d9;margin-top:3px;">${item.ko}</div>
+      </div>
+      ${idiomsHtml ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;">${idiomsHtml}</div>` : ""}
+      <div class="speech-feedback"></div>
+    </div>`;
+  });
+
+  wrap.innerHTML = html;
+  document.getElementById("btn-s-cats").addEventListener("click", renderTalkCats);
+  document.getElementById("btn-s-levels").addEventListener("click", () => {
+    if (selConvCat === "⭐ 즐겨찾기") renderTalkCats(); else renderConvLevels();
+  });
+  const shufBtn = document.getElementById("btn-s-shuffle");
+  if (shufBtn) shufBtn.addEventListener("click", () => {
+    if (selConvCat === "⭐ 즐겨찾기") return;
+    pickRandomSentences();
+    renderConvSentences(false);
+  });
+  document.getElementById("btn-s-playall").addEventListener("click", () => playVliveSeq(currentSentences, 0));
+
+  wrap.querySelectorAll(".conv-tap-play").forEach(box => {
+    box.addEventListener("click", () => {
+      const i = parseInt(box.dataset.idx, 10);
+      wrap.querySelectorAll(".conv-tap-play").forEach(b => b.style.borderColor = "var(--border)");
+      box.style.borderColor = "var(--accent)";
+      playTrainTTS(currentSentences[i].vi, "vi", () => { box.style.borderColor = "var(--border)"; }, getVliveSpeed());
+    });
+  });
+  wrap.querySelectorAll(".act-fav-one").forEach(btn => {
+    btn.addEventListener("click", () => toggleFav(currentSentences[parseInt(btn.dataset.idx, 10)].vi));
+  });
+  wrap.querySelectorAll(".act-mic-one").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const i = parseInt(btn.dataset.idx, 10);
+      const card = btn.closest(".conv-sent-card");
+      const fb = card.querySelector(".speech-feedback");
+      checkPronunciation(currentSentences[i].vi, fb, null, currentSentences[i].tip || "");
+    });
+  });
+  if (scrollTop) window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function renderTalkList() {}
+
+function switchTalkSub(sub, btn) {
+  document.querySelectorAll("#talk-subtabs .filter-pill").forEach(b => b.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+  ["conv", "game", "aiv"].forEach(k => {
+    const el = document.getElementById("talk-sub-" + k);
+    if (el) el.style.display = k === sub ? "block" : "none";
+  });
+}
+
+function switchGameBoard(board, btn) {
+  document.querySelectorAll("#game-subtabs .filter-pill").forEach(b => b.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+  ["match", "reply", "tone"].forEach(k => {
+    const el = document.getElementById("gboard-" + k);
+    if (el) el.style.display = k === board ? "block" : "none";
+  });
+  if (board === "reply" && !document.getElementById("reply-quiz-card").dataset.init) renderReplyQuiz();
+  if (board === "tone" && !document.getElementById("tone-quiz-card").dataset.init) renderToneQuiz();
+}
+
+// Game 2: Live Comment Quick-Reply Quiz
+let replyScore = 0, replyTotal = 0;
+function renderReplyQuiz() {
+  const card = document.getElementById("reply-quiz-card");
+  if (!card) return;
+  card.dataset.init = "1";
+  const withViewer = VLIVE_BOOK.filter(x => x.turns.some(t => t.who === "시청자") && x.turns.some(t => t.who === "나"));
+  const qItem = withViewer[Math.floor(Math.random() * withViewer.length)];
+  const vTurn = qItem.turns.find(t => t.who === "시청자");
+  const aTurn = qItem.turns.find(t => t.who === "나" && qItem.turns.indexOf(t) > qItem.turns.indexOf(vTurn)) || qItem.turns.find(t => t.who === "나");
+  const distractors = shuffle(withViewer.filter(x => x.id !== qItem.id)).slice(0, 2).map(x => x.turns.find(t => t.who === "나"));
+  const choices = shuffle([{ ...aTurn, ok: true }, ...distractors.map(d => ({ ...d, ok: false }))]);
+
+  card.innerHTML = `
+    <div class="card-head">
+      <span class="tag gold">⚡ 라이브 댓글 순발력</span>
+      <span class="tag jade">점수 ${replyScore} / ${replyTotal}</span>
+    </div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">시청자 댓글을 보고 가장 자연스러운 답변을 골라 봐!</div>
+    <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--jade);background:rgba(45,212,191,0.08);margin-bottom:10px;cursor:pointer;" onclick="playTrainTTS('${vTurn.vi.replace(/'/g, "\\'")}','vi',null,1.0)">
+      <div style="font-size:11px;font-weight:800;color:var(--jade);">💬 시청자 댓글 (눌러서 듣기)</div>
+      <div style="font-size:15px;font-weight:800;color:var(--text);margin-top:3px;">🔊 ${vTurn.vi}</div>
+      <div style="font-size:12.5px;color:#c9d1d9;margin-top:2px;">${vTurn.ko}</div>
+    </div>
+    <div id="reply-opts" style="display:flex;flex-direction:column;gap:8px;"></div>
+    <div id="reply-fb" style="margin-top:10px;font-size:13px;font-weight:700;"></div>
+    <div style="margin-top:10px;text-align:right;"><button class="btn primary" type="button" onclick="renderReplyQuiz()">다음 댓글 →</button></div>
+  `;
+  const opts = card.querySelector("#reply-opts");
+  const fb = card.querySelector("#reply-fb");
+  let answered = false;
+  choices.forEach(c => {
+    const b = document.createElement("button");
+    b.className = "btn";
+    b.style.cssText = "text-align:left;padding:10px 12px;line-height:1.4;white-space:normal;";
+    b.innerHTML = `<div>🔊 ${c.vi}</div><div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${c.ko}</div>`;
+    b.onclick = () => {
+      playTrainTTS(c.vi, "vi", null, 1.0);
+      if (answered) return;
+      answered = true;
+      replyTotal += 1;
+      if (c.ok) {
+        replyScore += 1;
+        b.style.borderColor = "var(--jade)";
+        fb.style.color = "var(--jade)";
+        fb.textContent = "✅ 완벽한 라이브 티키타카!!";
+      } else {
+        b.style.borderColor = "#f87171";
+        fb.style.color = "#f87171";
+        fb.textContent = "❌ 아쉽다! 정답은: " + aTurn.vi;
+      }
+    };
+    opts.appendChild(b);
+  });
+}
+
+// Game 3: Native Tone & Listening Quiz
+let toneScore = 0, toneTotal = 0;
+function renderToneQuiz() {
+  const card = document.getElementById("tone-quiz-card");
+  if (!card) return;
+  card.dataset.init = "1";
+  const picks = shuffle(VOCAB_POOL.map((pair, idx) => ({ idx, vi: pair[0], ko: pair[1] }))).slice(0, 4);
+  const ans = picks[0];
+  const shuffled = shuffle(picks);
+  card.innerHTML = `
+    <div class="card-head">
+      <span class="tag gold">👂 원어민 성조·듣기 퀴즈</span>
+      <span class="tag jade">정답 ${toneScore} / ${toneTotal}</span>
+    </div>
+    <div style="font-size:12.5px;color:var(--muted);margin-bottom:10px;">소리를 듣고 정확히 어떤 베트남어 단어·성조인지 골라 봐!</div>
+    <div style="text-align:center;margin-bottom:12px;">
+      <button class="btn primary" type="button" onclick="playAudioFile('v${ans.idx}', 1.0)" style="padding:10px 18px;font-size:14px;">🔊 발음 다시 듣기</button>
+    </div>
+    <div id="tone-opts" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"></div>
+    <div id="tone-fb" style="margin-top:10px;font-size:13px;font-weight:700;"></div>
+    <div style="margin-top:10px;text-align:right;"><button class="btn primary" type="button" onclick="renderToneQuiz()">다음 문제 →</button></div>
+  `;
+  playAudioFile("v" + ans.idx, 1.0);
+  const opts = card.querySelector("#tone-opts");
+  const fb = card.querySelector("#tone-fb");
+  let answered = false;
+  shuffled.forEach(item => {
+    const b = document.createElement("button");
+    b.className = "btn";
+    b.style.cssText = "padding:10px;text-align:center;white-space:normal;";
+    b.innerHTML = `<div style="font-size:14px;font-weight:800;color:var(--text);">${item.vi}</div><div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${item.ko}</div>`;
+    b.onclick = () => {
+      if (answered) return;
+      answered = true;
+      toneTotal += 1;
+      if (item.idx === ans.idx) {
+        toneScore += 1;
+        b.style.borderColor = "var(--jade)";
+        fb.style.color = "var(--jade)";
+        fb.textContent = "✅ 정확해! 성조 귀가 트이고 있어!";
+      } else {
+        b.style.borderColor = "#f87171";
+        fb.style.color = "#f87171";
+        fb.textContent = `❌ 정답은 "${ans.vi} (${ans.ko})" 야!`;
+      }
+    };
+    opts.appendChild(b);
+  });
+}
+
+// Tab 2: Daily 20 Word Game (4 rounds of 5 pairs)
+let gameDeck = [];
+let gameRound = 0;
+let gameDone = 0;
+let gameMiss = 0;
+let selVi = null;
+let matchedIds = new Set();
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function updateStreakUI(completedToday = false) {
+  let streak = parseInt(localStorage.getItem("vn_game_streak") || "0", 10);
+  const lastDay = localStorage.getItem("vn_game_last_day") || "";
+  const t = todayKey();
+  if (completedToday && lastDay !== t) {
+    streak += 1;
+    localStorage.setItem("vn_game_streak", String(streak));
+    localStorage.setItem("vn_game_last_day", t);
+  }
+  document.getElementById("g-streak").textContent = streak + "일";
+}
+function startNewGame() {
+  const indexed = VOCAB_POOL.map((pair, idx) => ({ id: idx, vocabIdx: idx, vi: pair[0], ko: pair[1] }));
+  gameDeck = shuffle(indexed).slice(0, 20);
+  gameRound = 0;
+  gameDone = 0;
+  gameMiss = 0;
+  selVi = null;
+  matchedIds = new Set();
+  renderGameRound();
+}
+function renderGameRound() {
+  document.getElementById("g-round").textContent = `${Math.min(gameRound + 1, 4)} / 4`;
+  document.getElementById("g-done").textContent = `${gameDone} / 20`;
+  document.getElementById("g-miss").textContent = String(gameMiss);
+  updateStreakUI(false);
+
+  const colVi = document.getElementById("col-vi");
+  const colKo = document.getElementById("col-ko");
+  colVi.innerHTML = "";
+  colKo.innerHTML = "";
+
+  if (gameDone >= 20) {
+    updateStreakUI(true);
+    document.getElementById("g-status").innerHTML = `🎉 <b>오늘의 20단어 완주!</b> (오답 ${gameMiss}회) — 매일 20개씩 돌리면 라이브 댓글이 쏙쏙 읽혀요!`;
+    return;
+  }
+  document.getElementById("g-status").textContent = `라운드 ${gameRound + 1}/4: 왼쪽 베트남어를 먼저 누르고, 오른쪽 뜻을 고르세요!`;
+
+  const slice = gameDeck.slice(gameRound * 5, gameRound * 5 + 5);
+  const leftOrder = shuffle(slice);
+  const rightOrder = shuffle(slice);
+
+  leftOrder.forEach(item => {
+    const b = document.createElement("button");
+    b.className = "word-tile" + (matchedIds.has(item.id) ? " matched" : "") + (selVi && selVi.id === item.id ? " selected" : "");
+    b.textContent = item.vi;
+    b.disabled = matchedIds.has(item.id);
+    b.onclick = () => {
+      selVi = item;
+      playAudioFile("v" + item.vocabIdx, 1.0, item.vi);
+      renderGameRound();
+    };
+    colVi.appendChild(b);
+  });
+
+  rightOrder.forEach(item => {
+    const b = document.createElement("button");
+    b.className = "word-tile" + (matchedIds.has(item.id) ? " matched" : "");
+    b.textContent = item.ko;
+    b.disabled = matchedIds.has(item.id);
+    b.onclick = () => {
+      if (!selVi) {
+        document.getElementById("g-status").textContent = "👈 먼저 왼쪽에서 베트남어 단어를 골라 주세요!";
+        return;
+      }
+      if (selVi.id === item.id) {
+        matchedIds.add(item.id);
+        gameDone += 1;
+        selVi = null;
+        if (matchedIds.size === (gameRound + 1) * 5 && gameRound < 3) {
+          gameRound += 1;
+        }
+        renderGameRound();
+      } else {
+        gameMiss += 1;
+        b.classList.add("wrong");
+        document.getElementById("g-miss").textContent = String(gameMiss);
+        setTimeout(() => b.classList.remove("wrong"), 350);
+      }
+    };
+    colKo.appendChild(b);
+  });
+}
+const _gReset = document.getElementById("g-reset"); if (_gReset) _gReset.onclick = startNewGame;
+
+// Tab 3: Charts
+let activeGenre = "전체";
+let activeAge = "전체";
+const genres = ["전체", "V-POP/차트", "발라드/인디", "틱톡 바이럴", "록·트루띤/올드"];
+const ages = ["전체", "1020 Gen Z", "3040 직장인", "4050+ 감성"];
+
+function renderChartFilters() {
+  const gf = document.getElementById("genre-filters");
+  const af = document.getElementById("age-filters");
+  gf.innerHTML = "";
+  af.innerHTML = "";
+  genres.forEach(g => {
+    const b = document.createElement("button");
+    b.className = "filter-pill" + (activeGenre === g ? " active" : "");
+    b.textContent = g;
+    b.onclick = () => { activeGenre = g; renderChartFilters(); renderCharts(); };
+    gf.appendChild(b);
+  });
+  ages.forEach(a => {
+    const b = document.createElement("button");
+    b.className = "filter-pill" + (activeAge === a ? " active" : "");
+    b.textContent = a;
+    b.onclick = () => { activeAge = a; renderChartFilters(); renderCharts(); };
+    af.appendChild(b);
+  });
+}
+function renderCharts() {
+  const cards = document.querySelectorAll(".chart-card");
+  let shown = 0;
+  cards.forEach(c => {
+    const ok = (activeGenre === "전체" || c.dataset.genre === activeGenre) &&
+               (activeAge === "전체" || c.dataset.age === activeAge);
+    c.style.display = ok ? "" : "none";
+    if (ok) shown += 1;
+  });
+  document.getElementById("chart-empty").style.display = shown ? "none" : "block";
+}
+
+// V-POP Training Studio (separate speeds for idioms vs lyric lines)
+const TRAIN_SPEEDS = [1.0, 0.7, 0.5];
+let idiomSpeedIdx = 0;
+let lineSpeedIdx = 0;
+let trainSongs = [];
+
+function getIdiomSpeed() { return TRAIN_SPEEDS[idiomSpeedIdx] || 1.0; }
+function getLineSpeed() { return TRAIN_SPEEDS[lineSpeedIdx] || 1.0; }
+function getTrainSpeed() { return getLineSpeed(); }
+
+function cycleIdiomSpeed() {
+  idiomSpeedIdx = (idiomSpeedIdx + 1) % TRAIN_SPEEDS.length;
+  const spd = getIdiomSpeed();
+  const icons = { 1.0: "⚡", 0.7: "🐢", 0.5: "🐌" };
+  const label = `${icons[spd] || "⚡"} 단어 속도: ${spd}x`;
+  document.querySelectorAll(".idiom-speed-btn").forEach(b => { b.textContent = label; });
+}
+
+function cycleLineSpeed() {
+  lineSpeedIdx = (lineSpeedIdx + 1) % TRAIN_SPEEDS.length;
+  const spd = getLineSpeed();
+  const icons = { 1.0: "⚡", 0.7: "🐢", 0.5: "🐌" };
+  const label = `${icons[spd] || "⚡"} 속도: ${spd}x`;
+  document.querySelectorAll(".line-speed-btn").forEach(b => { b.textContent = label; });
+  document.querySelectorAll(".line-speed-label").forEach(s => { s.textContent = `📖 한 줄씩 눌러 발음 듣기 (${spd}x 속도 적용)`; });
+}
+
+function cycleTrainSpeed() { cycleLineSpeed(); }
+
+function playTrainTTS(text, lang = "vi", onDone = null, customRate = null) {
+  if (!text) return;
+  const spd = customRate || getLineSpeed();
+  if (IS_STATIC_BUILD) {
+    // 서버 api/tts 대신 구글 음성 → 기기 음성으로 이어 읽는다
+    playStaticTTS(text, lang, spd, onDone);
+    return;
+  }
+  const url = `api/tts?lang=${encodeURIComponent(lang)}&q=${encodeURIComponent(text)}`;
+  try {
+    viAudioEl.pause();
+    viAudioEl.onended = null;
+    viAudioEl.src = url;
+    viAudioEl.playbackRate = spd;
+    if (onDone) {
+      viAudioEl.onended = () => {
+        viAudioEl.onended = null;
+        onDone();
+      };
+    }
+    const p = viAudioEl.play();
+    if (p && typeof p.catch === "function") {
+      p.catch(() => {
+        if (lang === "vi") speakVi(text, spd);
+      });
+    }
+  } catch (e) {
+    if (lang === "vi") speakVi(text, spd);
+  }
+}
+
+const CHART_TITLE_KO = [
+  "남처럼",
+  "너를 찾아서",
+  "잠깐만...",
+  "슈퍼카",
+  "놓지 않아",
+  "나는 바보였어",
+  "나무에 글씨를 새긴 소년",
+  "뮤즈 (나의 시)",
+  "결국 모든 것 뒤에",
+  "아마 누군가 돌아올 거야",
+  "내가 있는 이곳",
+  "여름에 내린 눈",
+  "오후의 비 (그대 때문에 평생 취해)",
+  "인연 (운명)"
+];
+
+function playChartTitleWithMeaning(idx) {
+  const ko = CHART_TITLE_KO[idx] || "";
+  const url = `audio/ct${idx}.mp3`;
+  try {
+    viAudioEl.pause();
+    viAudioEl.onended = null;
+    viAudioEl.src = url;
+    viAudioEl.playbackRate = 1.0;
+    viAudioEl.onended = () => {
+      viAudioEl.onended = null;
+      if (ko) setTimeout(() => playTrainTTS(ko, "ko", null, 1.0), 150);
+    };
+    const p = viAudioEl.play();
+    if (p && typeof p.catch === "function") {
+      p.catch(() => {
+        viAudioEl.onended = null;
+        if (ko) playTrainTTS(ko, "ko", null, 1.0);
+      });
+    }
+  } catch (e) {
+    if (ko) playTrainTTS(ko, "ko", null, 1.0);
+  }
+}
+
+async function playTrainTitleWithMeaning(sIdx) {
+  const song = trainSongs[sIdx];
+  if (!song) return;
+  if (song.titleAudioKey) {
+    const idx = parseInt(song.titleAudioKey.replace("ct", ""), 10);
+    if (!isNaN(idx)) { playChartTitleWithMeaning(idx); return; }
+  }
+  let ko = song.title_ko || "";
+  if (!ko && !IS_STATIC_BUILD) {
+    try {
+      const r = await fetch(`api/title_ko?q=${encodeURIComponent(song.title || "")}`);
+      const d = await r.json();
+      if (d.ok && d.ko) { ko = d.ko; song.title_ko = ko; }
+    } catch (e) {}
+  }
+  playTrainTTS(song.title || "", "vi", () => {
+    if (ko) setTimeout(() => playTrainTTS(ko, "ko", null, 1.0), 150);
+  }, 1.0);
+}
+
+function playIdiomWithMeaning(viWord, koMean) {
+  const spd = getIdiomSpeed();
+  playTrainTTS(viWord, "vi", () => {
+    if (koMean) {
+      setTimeout(() => playTrainTTS(koMean, "ko", null, spd), 180);
+    }
+  }, spd);
+}
+
+function toggleCustomLyricsBox() {
+  const el = document.getElementById("custom-lyrics-wrap");
+  el.style.display = el.style.display === "none" ? "block" : "none";
+}
+
+const IDIOM_MEANINGS = {"and": "그리고", "anh tìm": "그는 검색했다", "anh vẫn": "그는 아직도", "bao": "가방", "biết": "알고있다", "chàng": "남자", "chàng trai": "남자", "chút": "조금", "chút thôi": "그냥 조금", "chưa": "아직은 아니야", "chẳng": "아니", "chờ": "잠깐", "chờ anh": "당신을 기다려", "chợt nhận": "갑자기 받아들여지다", "con": "아이", "con gái": "딸", "còn": "또한", "có lẽ": "아마도", "có thể": "가능", "cười": "웃다", "dài": "긴", "gió": "바람", "giờ": "시간", "giờ này": "이번 시간", "giữa": "중간", "gái": "소녀", "gửi": "보내다", "gửi vào": "보낸", "không phải": "아니", "like": "같은", "luôn": "항상", "là nàng": "그녀야", "lâu": "긴", "lần": "배", "mây": "구름", "mãi": "영원히", "mùa": "시즌", "mùa hè": "여름", "mắt": "눈", "ngào": "달콤한", "ngày": "일", "ngọt": "달콤한", "ngọt ngào": "달콤한", "nhau": "서로", "nhận": "받다", "nhận ra": "깨닫다", "nhớ": "기억하다", "now": "지금", "nàng": "그녀", "nàng thơ": "뮤즈", "nơi đây": "여기", "nước": "물", "nước mắt": "눈물", "nếu": "만약에", "nếu anh": "만약 당신이", "nụ cười": "미소", "phải": "맞아", "phải vì": "왜냐하면", "qua": "이상", "quá": "너무", "quên": "잊어버리다", "ra rằng": "밖으로", "rằng": "그", "sau": "나중에", "sau tất": "결국", "say": "취한", "say không": "취했나요?", "sông": "강", "ta say": "나 취했어", "tay": "손", "the": "는", "thôi": "중지", "thơ": "시", "thương": "사랑", "thật": "정말", "thật lâu": "너무 오래", "thể": "할 수 있다", "thời": "시간", "trai": "소년", "turn": "차례. 회전하다", "turn up": "나타나다", "tuyết": "눈", "tìm": "찾기", "tìm em": "당신을 찾아", "tất": "양말", "tất cả": "모두", "tới": "오다", "tới đê": "제방으로", "từ đầu": "처음부터", "từng": "각각", "từng ngày": "매일", "tựa": "제목", "tựa như": "같은", "up the": "위로", "viết": "쓰다", "vẫn": "아직도", "you": "당신", "yêu": "사랑", "yêu ai": "누군가를 사랑해", "ánh": "빛", "đành": "어쩔 수 없어", "đâu": "어디서", "đây": "여기", "đêm": "밤", "được": "알았어", "đầu": "머리", "đắm": "난파선"};
+
+function computeClientIdioms(pairs) {
+  const stop = new Set(["và","là","của","có","không","trong","cho","một","những","các","đã","sẽ","đang","này","đó","khi","thì","mà","như","với","vì","để","từ","đến","về","lại","ra","vào","lên","xuống","đi","ta","mình","anh","em","người","nơi","gì","sao","nào","ai"]);
+  const counts = {};
+  pairs.forEach(([vi]) => {
+    const toks = (vi || "").toLowerCase().match(/[a-zà-ỹđ]+/gi) || [];
+    for (let i = 0; i < toks.length - 1; i++) {
+      const a = toks[i], b = toks[i + 1];
+      if (a.length >= 2 && b.length >= 2 && !(stop.has(a) && stop.has(b))) {
+        const bg = a + " " + b;
+        counts[bg] = (counts[bg] || 0) + 1;
+      }
+    }
+    toks.forEach(t => {
+      if (t.length >= 3 && !stop.has(t)) counts[t] = (counts[t] || 0) + 1;
+    });
+  });
+  return Object.entries(counts)
+    .filter(([, c]) => c >= 2)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 10)
+    .map(([w, c]) => [w, IDIOM_MEANINGS[w] || "", c]);
+}
+
+function buildPresetTrainingSongs() {
+  const cards = Array.from(document.querySelectorAll(".chart-card"));
+  return cards.map((card, idx) => {
+    const title = (card.querySelector(".song-title")?.textContent || "").replace(/^제목:\s*/, "").trim();
+    const artist = (card.querySelector(".song-artist")?.textContent || "").replace(/^가수:\s*/, "").trim();
+    const links = card.querySelectorAll(".btn-row a");
+    const mv_url = links[0]?.getAttribute("href") || "";
+    const karaoke_url = links[1]?.getAttribute("href") || "";
+    const rawLyrics = (typeof LYRICS_DATA !== "undefined" && LYRICS_DATA[idx]) ? LYRICS_DATA[idx] : [];
+    const pairs = rawLyrics.filter(x => x[0] !== "SEC");
+    return {
+      id: "preset-" + idx,
+      title,
+      artist,
+      mv_url,
+      karaoke_url,
+      lyrics: rawLyrics,
+      idioms: computeClientIdioms(pairs),
+      titleAudioKey: "ct" + idx,
+      artistAudioKey: "ca" + idx
+    };
+  });
+}
+
+function renderTrainPresets() {
+  const wrap = document.getElementById("train-presets");
+  if (!wrap) return;
+  const presets = buildPresetTrainingSongs();
+  wrap.innerHTML = "";
+  presets.slice(0, 8).forEach(ps => {
+    const b = document.createElement("button");
+    b.className = "filter-pill";
+    b.textContent = ps.title.split("(")[0].trim();
+    b.onclick = () => {
+      if (!trainSongs.some(s => s.id === ps.id)) {
+        trainSongs.unshift(ps);
+      }
+      renderTrainingCards();
+    };
+    wrap.appendChild(b);
+  });
+}
+
+async function analyzeYouTubeSong() {
+  const input = document.getElementById("yt-input");
+  const status = document.getElementById("train-status");
+  const btn = document.getElementById("yt-analyze-btn");
+  const q = (input.value || "").trim();
+  if (!q) {
+    status.textContent = "유튜브 링크나 곡명을 먼저 입력해 줘!";
+    return;
+  }
+  if (IS_STATIC_BUILD) {
+    const yq = q;
+    status.innerHTML = `🔎 웹 버전에는 새 곡의 가사를 자동으로 모아 오는 서버 기능이 없어요. 대신 아래 <b>프리셋 14곡</b>은 가사·단어·발음이 모두 준비돼 있어요. 다른 곡은 유튜브에서 찾아 들으며 연습해 보세요.`
+      + `<div style="margin-top:8px;"><a class="btn jade" href="https://www.youtube.com/results?search_query=${encodeURIComponent(yq)}" target="_blank" rel="noopener" style="font-size:11.5px;padding:6px 10px;">🔎 유튜브에서 "{{Q}}" 찾기 ↗</a></div>`.replace("{{Q}}", yq.replace(/[<>&"]/g, ""));
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = "분석 중...";
+  status.textContent = "곡 정보와 가사·중복 표현을 분석하고 있어요...";
+  try {
+    const res = await fetch("api/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: q })
+    });
+    const data = await res.json();
+    if (!data.ok || !data.song) {
+      status.textContent = data.error || "분석에 실패했어요.";
+    } else {
+      trainSongs.unshift(data.song);
+      input.value = "";
+      status.textContent = data.song.lyrics.length
+        ? `✅ "${data.song.title}" 가사·중복표현까지 준비 완료!`
+        : `⚠️ "${data.song.title}" 공개 가사를 못 찾았어요. 아래 곡 카드 하단에서 가사를 직접 붙여넣을 수 있어요!`;
+      renderTrainingCards();
+    }
+  } catch (e) {
+    status.textContent = "네트워크 연결을 확인해 주세요.";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "🔍 분석";
+  }
+}
+
+function toggleCardPasteBox(sIdx) {
+  const box = document.getElementById(`card-paste-${sIdx}`);
+  if (box) box.style.display = box.style.display === "none" ? "block" : "none";
+}
+
+async function saveCardCustomLyrics(sIdx) {
+  const song = trainSongs[sIdx];
+  const ta = document.getElementById(`card-paste-ta-${sIdx}`);
+  if (!song || !ta) return;
+  const raw = (ta.value || "").trim();
+  if (!raw) return;
+  const btn = document.getElementById(`card-paste-btn-${sIdx}`);
+  if (btn) { btn.disabled = true; btn.textContent = "번역·분석 중..."; }
+  try {
+    const res = await fetch("api/update_lyrics", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: song.id, custom_lyrics: raw })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      song.lyrics = data.lyrics || [];
+      song.idioms = data.idioms || [];
+      renderTrainingCards();
+    }
+  } catch (e) {}
+  if (btn) { btn.disabled = false; btn.textContent = "가사 등록 & 번역하기"; }
+}
+
+function toggleTrainIdioms(btn, idx) {
+  const card = btn.closest(".train-card");
+  const box = card.querySelector(".train-idioms-box");
+  if (!box) return;
+  const willOpen = box.style.display !== "block";
+  box.style.display = willOpen ? "block" : "none";
+  const mainBtn = card.querySelector(".act-train-idioms");
+  if (mainBtn) mainBtn.textContent = willOpen ? "▲ 중복단어 접기" : "🔁 중복단어 보기";
+}
+
+function toggleTrainLyrics(btn, idx) {
+  const card = btn.closest(".train-card");
+  const box = card.querySelector(".train-lyrics-box");
+  const willOpen = !box.classList.contains("open");
+  box.classList.toggle("open", willOpen);
+  box.style.display = willOpen ? "block" : "none";
+  const mainBtn = card.querySelector(".act-train-lyrics");
+  if (mainBtn) mainBtn.textContent = willOpen ? "▲ 접어두기" : "📖 가사 보기";
+}
+
+function renderTrainingCards() {
+  const wrap = document.getElementById("training-cards");
+  if (!wrap) return;
+  wrap.innerHTML = "";
+  if (!trainSongs.length) {
+    wrap.innerHTML = `<div class="card" style="text-align:center;color:var(--muted);font-size:13px;">트레이닝 중인 곡이 없어요. 위 검색창이나 인기곡 버튼으로 곡을 추가해 봐!</div>`;
+    return;
+  }
+  trainSongs.forEach((song, sIdx) => {
+    const card = document.createElement("div");
+    card.className = "card train-card";
+    const idiomsHtml = (song.idioms && song.idioms.length)
+      ? song.idioms.map(([w, m, c]) => {
+          const safeW = w.replace(/'/g, "\\'");
+          const safeM = (m || "").replace(/'/g, "\\'");
+          return `<button class="btn" type="button" style="font-size:12px;padding:6px 10px;" onclick="playIdiomWithMeaning('${safeW}', '${safeM}')">🔊 ${w}${c ? ` (${c}회)` : ""}${m ? ` · ${m}` : ""}</button>`;
+        }).join("")
+      : `<span style="font-size:12px;color:var(--muted);">가사가 추가되면 중복 단어·숙어가 자동으로 잡혀요.</span>`;
+
+    const linesHtml = (song.lyrics || []).map(pair => {
+      if (pair[0] === "SEC") {
+        return `<div class="lyrics-sec">${pair[1]}</div>`;
+      }
+      const safeVi = pair[0].replace(/'/g, "\\'");
+      return `
+        <div class="lyrics-pair train-line" style="padding:7px 8px;border-radius:8px;cursor:pointer;border:1px solid transparent;" onclick="document.querySelectorAll('.train-line').forEach(x=>x.style.borderColor='transparent');this.style.borderColor='var(--accent)';playTrainTTS('${safeVi}','vi')">
+          <div class="lyrics-vi">🔊 ${pair[0]}</div>
+          <div class="lyrics-ko">${pair[1] || ""}</div>
+        </div>
+      `;
+    }).join("");
+
+    const safeTitle = (song.title || "").replace(/'/g, "\\'");
+    const safeArtist = (song.artist || "").replace(/'/g, "\\'");
+    const mvHref = song.mv_url || song.url || `https://www.youtube.com/results?search_query=${encodeURIComponent((song.title || "") + " " + (song.artist || ""))}`;
+    const karHref = song.karaoke_url || `https://www.youtube.com/results?search_query=${encodeURIComponent("Karaoke " + (song.title || "") + " " + (song.artist || ""))}`;
+    const iSpd = getIdiomSpeed();
+    const lSpd = getLineSpeed();
+    const spdIcons = { 1.0: "⚡", 0.7: "🐢", 0.5: "🐌" };
+
+    card.innerHTML = `
+      <div class="card-head">
+        <span class="tag gold">🎓 트레이닝 곡</span>
+        <button class="btn" type="button" onclick="deleteTrainSong(${sIdx})" style="padding:4px 9px;font-size:11px;color:#f87171;border-color:rgba(248,113,113,0.4);">🗑️ 삭제</button>
+      </div>
+      <div class="song-title-row">
+        <button class="btn-inline-speak" type="button" onclick="playTrainTitleWithMeaning(${sIdx})" title="제목 발음 + 한국어 뜻">🔊</button>
+        <div class="song-title">제목: ${song.title}</div>
+      </div>
+      <div class="song-artist-row">
+        <button class="btn-inline-speak" type="button" onclick="${song.artistAudioKey ? `playAudioFile('${song.artistAudioKey}', 1.0)` : `playTrainTTS('${safeArtist}', 'vi', null, 1.0)`}" title="가수 발음">🔊</button>
+        <div class="song-artist">가수: ${song.artist}</div>
+      </div>
+      <div class="btn-row" style="margin-top:8px;">
+        <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'train-${song.id}', 'mv')">▶ 가사·뮤비 바로보기</button>
+        <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'train-${song.id}', 'kar')">🎤 가라오케 바로보기</button>
+        <a class="btn act-mv-link" href="${mvHref}" style="display:none;"></a>
+        <a class="btn act-kar-link" href="${karHref}" style="display:none;"></a>
+        <button class="btn act-train-idioms" type="button" onclick="toggleTrainIdioms(this, ${sIdx})">🔁 중복단어 보기</button>
+        <button class="btn act-train-lyrics" type="button" onclick="toggleTrainLyrics(this, ${sIdx})">📖 가사 보기</button>
+      </div>
+      <div class="train-idioms-box lyrics-box" style="display:none;">
+        <div class="lyrics-head" style="flex-wrap:wrap;gap:6px;">
+          <span style="font-size:12px;font-weight:700;color:var(--gold);">🔁 중복 단어·숙어 (누르면 발음 + 해석)</span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button class="btn idiom-speed-btn" type="button" onclick="cycleIdiomSpeed()" style="padding:5px 10px;font-size:11px;">${spdIcons[iSpd] || "⚡"} 단어 속도: ${iSpd}x</button>
+            <button class="btn" type="button" onclick="toggleTrainIdioms(this, ${sIdx})" style="padding:5px 10px;font-size:11px;">▲ 접어두기</button>
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">${idiomsHtml}</div>
+        <div style="margin-top:10px;text-align:right;">
+          <button class="btn" type="button" onclick="toggleTrainIdioms(this, ${sIdx})">▲ 중복단어 접기</button>
+        </div>
+      </div>
+      <div class="train-lyrics-box lyrics-box" style="display:none;">
+        <div class="lyrics-head" style="flex-wrap:wrap;gap:6px;">
+          <span class="line-speed-label">📖 한 줄씩 눌러 발음 듣기 (${lSpd}x 속도 적용)</span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button class="btn line-speed-btn" type="button" onclick="cycleLineSpeed()" style="padding:5px 10px;font-size:11px;">${spdIcons[lSpd] || "⚡"} 속도: ${lSpd}x</button>
+            <button class="btn" type="button" onclick="toggleTrainLyrics(this, ${sIdx})" style="padding:5px 10px;font-size:11px;">▲ 접어두기</button>
+          </div>
+        </div>
+        ${linesHtml || `<div style="font-size:12.5px;color:var(--muted);">공개 가사가 아직 없어요. 아래에서 가사를 직접 붙여넣거나 지은이한테 찾아달라고 해 봐!<div style="margin-top:8px;"><a class="btn jade" href="prompt:베트남 트레이닝 곡 '${song.title}' (${song.artist}) 가사 찾아서 채워줘">💬 지은이한테 가사 찾아달라고 하기</a></div></div>`}
+        <div style="margin-top:12px;text-align:right;">
+          <button class="btn" type="button" onclick="toggleTrainLyrics(this, ${sIdx})">▲ 가사 접어두기</button>
+        </div>
+      </div>
+      <div style="margin-top:10px;border-top:1px dashed var(--border);padding-top:10px;">
+        <button class="btn" type="button" onclick="toggleCardPasteBox(${sIdx})" style="font-size:11.5px;padding:6px 10px;">📋 가사 직접 붙여넣기 / 수정</button>
+        <div id="card-paste-${sIdx}" style="display:${(song.lyrics && song.lyrics.length) ? 'none' : 'block'};margin-top:8px;">
+          <textarea id="card-paste-ta-${sIdx}" placeholder="여기에 이 곡의 베트남어 가사를 붙여넣으면 한 줄씩 한국어 번역·음성·중복단어까지 자동 생성돼요!" style="min-height:80px;"></textarea>
+          <div style="margin-top:6px;text-align:right;">
+            <button class="btn primary" id="card-paste-btn-${sIdx}" type="button" onclick="saveCardCustomLyrics(${sIdx})">가사 등록 &amp; 번역하기</button>
+          </div>
+        </div>
+      </div>
+    `;
+    wrap.appendChild(card);
+  });
+}
+
+if (window.initialData && Array.isArray(window.initialData.songs) && window.initialData.songs.length) {
+  trainSongs = window.initialData.songs.slice();
+}
+
+try { renderTalkCats(); } catch (e) {}
+try { startNewGame(); } catch (e) {}
+try { renderChartFilters(); renderCharts(); } catch (e) {}
+
+const LYRICS_DATA = [[["SEC", "[Chorus]"], ["Từng ngày anh vẫn bên em, thế nhưng em vương vấn điều gì?", "매일 난 네 곁에 있는데, 넌 도대체 무엇에 마음이 묶여 있는 거니?"], ["Tình yêu bấy lâu nay có khiến em thôi ngừng nghĩ suy?", "그동안의 사랑이 너의 망설임을 멈추게 하지 못했니?"], ["Mỗi đêm mình anh u hoài, nên dừng lại hay yêu chẳng ngần ngại?", "매일 밤 홀로 우울해져, 멈춰야 할지 망설임 없이 사랑해야 할지"], ["Và anh cũng biết đau khi em nhạt phai", "네 마음이 식어갈 때 나 역시 아프다는 걸 알아"], ["Chờ bao tháng năm qua vẫn mong bao yêu dấu quay lại", "지난 세월 내내 그 사랑이 돌아오길 기다렸지만"], ["Đành buông cánh tay em khi trái tim em chẳng có anh", "네 마음에 내가 없을 때 결국 네 손을 놓을 수밖에"], ["Biết đâu em cũng chấp nhận, không ân hận, một lần khóc cho em", "어쩌면 너도 받아들이겠지, 후회 없이 너를 위해 한 번 울고"], ["Và quên đi tháng năm ta từng đậm sâu", "우리가 뜨겁게 사랑했던 그 세월을 잊어볼게"], ["SEC", "[Verse 1 · OSAD]"], ["Có lẽ anh phải rời đi, giờ này anh chẳng biết phải làm chi", "아마 내가 떠나야겠지, 지금 이 순간 무엇을 해야 할지 모르겠어"], ["Lòng ôm biết bao hoài nghi, sau bao đêm thâu dày vò suy nghĩ", "수많은 밤을 괴로워하며 마음속엔 온통 의심만 쌓여가"], ["Giờ này trong tim em đã chẳng còn anh như phút giây ban đầu", "이제 네 마음속엔 처음 그 순간의 내가 더 이상 없구나"], ["Những yêu dấu ngày nào còn đâu", "그 시절의 애틋함은 대체 어디로 갔을까"], ["Quá nhiều lần người đã hững hờ, để lại anh trong cơn mưa vẫn cứ đứng chờ", "너무 여러 번 무심했던 너, 빗속에 날 남겨둔 채 계속 기다리게 했지"], ["Chỉ biết trách một điều rằng phải chăng anh đã quá khờ", "내가 너무 어리석었던 걸까, 그 한 가지만 탓할 뿐이야"], ["Những ngày mình từng yêu điên cuồng, giờ chỉ còn thấy trong những cơn mơ", "미친 듯이 사랑했던 날들은 이제 꿈속에서만 보이네"], ["Đã xa rồi giờ chỉ còn lại anh thôi", "다 멀어져 버렸고 이제 나만 홀로 남았어"], ["SEC", "[Verse 2 · Hà An Huy]"], ["Đã không còn những phút giây mình từng đắm say", "우리가 깊이 빠져들던 그 순간들은 이제 더는 없어"], ["Ngày còn nắm tay giờ ôm đắng cay, mọi lời hứa trôi theo gió bay", "손잡던 날은 쓰라림이 되었고, 모든 약속은 바람 따라 날아가 버렸네"], ["Chỉ còn những đêm dài, mình anh cứ ngóng trông em hoài", "긴 밤만 남아서 나 혼자 하염없이 너를 기다려"], ["Chẳng thể nào níu giữ bước chân em lại", "떠나는 네 발걸음을 도저히 붙잡을 수가 없구나"], ["Lần người nói rằng tình yêu này chẳng phai", "이 사랑은 절대 바래지 않을 거라 말하던 너"], ["Lần người nói chẳng phải anh thì chẳng ai", "내가 아니면 안 된다고 말하던 너였는데"], ["Để giờ này tình mình đành vỡ tan, đành lỡ làng, đành dở dang", "결국 지금 우리 사랑은 부서지고 어긋나고 미완으로 남았네"], ["Anh ngỡ ngàng để giờ đây đường về ta rẽ ngang", "멍하니 서 있는 사이 이제 우리의 돌아가는 길은 갈라졌어"]], [["SEC", "[Verse 1]"], ["Tìm em dưới ánh nắng vàng lấp lánh", "찬란히 빛나는 노란 햇살 아래서 너를 찾아"], ["Chờ em, đôi mắt cứ tìm quanh", "너를 기다리며 두 눈은 자꾸 주위를 두리번거려"], ["Và gió cứ lướt nhẹ nhàng qua anh", "그리고 바람은 내 곁을 부드럽게 스쳐 지나가"], ["Còn em nơi đâu hỡi em?", "그런데 넌 지금 어디에 있는 거니?"], ["Liệu rằng giờ này em còn nhớ anh?", "지금 이 순간에도 넌 아직 나를 기억하고 있을까?"], ["Tìm em qua những phố nhỏ thân quen", "익숙한 작은 골목들을 지나며 너를 찾아"], ["Đợi em dù biết em chẳng đến", "네가 오지 않을 걸 알면서도 너를 기다려"], ["Chờ mong hình bóng đã dần tan biến", "조금씩 사라져 가는 그 모습을 기다려"], ["Từng đêm trôi qua lẻ loi", "외로운 밤들이 하루하루 흘러가"], ["Thật lòng chỉ muốn nói một lời thôi", "진심으로 딱 한 마디만 말하고 싶어"], ["SEC", "[Chorus]"], ["Giờ này em ở đâu? Cho anh xin một câu", "지금 넌 어디에 있니? 나에게 한 마디만 해줘"], ["Tại sao khi ấy ta vội buông mất nhau?", "그때 우린 왜 그렇게 서둘러 서로를 놓아버렸을까?"], ["Ngày em cất bước đi chẳng thèm ngoái nhìn lại", "네가 뒤도 돌아보지 않고 발걸음을 옮기던 날"], ["Lệ anh rơi mãi không ngừng", "내 눈물은 멈추지 않고 계속 흘렀어"], ["Giờ này em ở đâu? Nơi phương xa trời sâu", "지금 넌 어디에 있니? 저 멀고 깊은 하늘 아래"], ["Còn anh nơi đây vẫn ôm bao nỗi sầu", "여기 남은 난 여전히 수많은 슬픔을 안고 있어"], ["Từng kỷ niệm xưa nay bỗng hóa hư vô", "예전의 모든 추억들이 이제 한순간에 허무해져 버렸네"], ["Tìm hoài chẳng thấy đâu... tìm em", "아무리 찾아도 보이지 않아... 너를 찾아"]], [["SEC", "[Verse 1]"], ["Đêm đêm anh vẫn ngồi đếm", "매일 밤 난 여전히 앉아서 세어봐"], ["Còn bao tháng ngày trôi qua, thì mình sẽ hết yêu xa", "앞으로 며칠이 더 지나야 우리의 장거리 연애가 끝날까"], ["Thêm bao nhiêu bản tình ca từ nơi anh", "내 자리에서 얼마나 더 많은 사랑 노래를 불러야"], ["Để làm ngắn hơn bấy nhiêu đoạn đường đi về nơi em", "네게로 돌아가는 그 길을 조금이라도 줄일 수 있을까"], ["SEC", "[Pre-Chorus]"], ["Còn bận tâm điều chi không? Biết em công việc chưa xong", "아직 신경 쓰이는 일 있어? 네 일이 아직 안 끝난 건 알아"], ["Mỗi khi buồn hay lăn tăn, cứ nói anh nghe", "슬프거나 고민될 때마다 언제든 나한테 말해줘"], ["Trời bên ấy tạnh mưa chưa? Vẫn còn đây một chút nắng", "그쪽 하늘은 비 그쳤어? 여기엔 아직 햇살이 조금 남아 있어"], ["Gửi đến em để thay anh ở bên cạnh em", "내 대신 네 곁에 있어 주라고 너에게 보낼게"], ["SEC", "[Chorus]"], ["Chờ anh chút thôi, khi mùa đông vừa sang", "조금만 기다려줘, 겨울이 막 찾아올 때"], ["Xếp lại hết ngổn ngang", "어지러운 마음은 전부 정리하고"], ["Chờ chút thôi, rồi anh sẽ tìm tới", "조금만 기다려줘, 곧 내가 너를 찾아갈게"], ["Chờ anh chút thôi, đã phiền em phải đợi", "조금만 기다려줘, 기다리게 해서 미안해"], ["Có anh ở đây rồi, vẫn gần em thôi, dù xa cách khung trời", "이제 내가 여기 있잖아, 하늘 아래 떨어져 있어도 난 늘 네 곁이야"], ["SEC", "[Bridge & Outro]"], ["Và khi đêm tối vây quanh, thật may khi có trong anh", "어두운 밤이 감싸올 때, 내 안에 네가 있어 정말 다행이야"], ["Một người vẫn đang còn đợi anh, chẳng hề thay đổi", "조금도 변하지 않고 여전히 나를 기다려 주는 한 사람"], ["Dù có đôi khi lạc lối, anh vẫn thấy được đường về", "가끔 길을 잃더라도 난 여전히 돌아갈 길을 찾아내"], ["Ngàn cây số giữa hai ta cũng chẳng thấy xa là bao", "우리 사이의 수천 킬로미터도 그다지 멀게 느껴지지 않아"], ["Chờ anh chút thôi, chút thôi, bước thêm vài bước anh đã về đây rồi", "조금만, 조금만 기다려줘, 몇 걸음만 더 내디디면 난 이미 네 곁이야"]], [["SEC", "[Intro]"], ["Uh áo da kính đen khiến em mê tít", "어, 가죽 재킷에 선글라스가 널 푹 빠지게 만들지"], ["Vít ga lắc vai lái theo nhịp beat", "액셀을 밟고 어깨를 흔들며 비트에 맞춰 달려"], ["Tiếng bass xé toang bóng đêm it's lit, tới đê", "어둠을 찢는 베이스 소리, 분위기 최고야, 가보자고"], ["SEC", "[Verse 1]"], ["Turn up the sound right now, so we bout to do too much", "지금 당장 볼륨을 올려, 우린 오늘 제대로 놀아볼 거야"], ["Drinks on the table, hands up, we own the night", "테이블 위엔 술잔, 다들 손 들어, 오늘 밤은 우리 거야"], ["We feeling alive, no rules just you and I", "살아 숨 쉬는 기분, 규칙은 없어 오직 너와 나뿐"], ["Dance like we'll never die", "내일이 없는 것처럼 춤춰보자"], ["SEC", "[Chorus]"], ["Move it like a superstar, ride a supercar", "슈퍼스타처럼 움직여, 슈퍼카를 타고 달려"], ["See as I don raise the bar, you gats keep on rocking that body", "내가 기준을 얼마나 높였는지 봐, 넌 계속 몸을 흔들면 돼"], ["Like a superstar, I don raise the bar so now ride it like a fast car", "슈퍼스타처럼, 이제 스포츠카처럼 거침없이 달려"], ["Tới đê, tới đê, bae back up your waist and whine", "가보자, 가보자, 자기야 리듬에 맞춰 허리를 흔들어"], ["Tới đê, tới đê, ga lên nữa đi, turn up the pace and grind", "가보자, 가보자, 액셀 더 밟아, 템포 올려서 끝까지 가자"], ["We nor dey leave no one behind and we dey do am overtime", "우린 아무도 뒤처지게 두지 않고 시간 가는 줄 모르고 달릴 거야"]], [["SEC", "[Verse 1]"], ["Không gian im ắng giữa đêm thâu", "깊은 밤 적막한 공간 속에"], ["Anh ngồi nhớ lại những ngày đầu", "난 처음 우리가 만났던 날들을 떠올려"], ["Khi đôi ta vẫn còn gần nhau", "우리 둘이 아직 가까이 있었을 때"], ["Nắm chặt tay đi qua bao buồn đau", "손을 꼭 잡고 수많은 슬픔과 아픔을 함께 건넜지"], ["SEC", "[Chorus]"], ["Dù cho mai sau cách xa muôn trùng", "훗날 우리가 아득히 멀어진다 해도"], ["Anh vẫn giữ mãi lời hứa chẳng hề phai", "난 절대 바래지 않을 그 약속을 끝까지 지킬게"], ["Không buông tay em giữa dòng đời vội vã", "바쁘게 흘러가는 세상 한가운데서 네 손을 놓지 않을게"], ["Chỉ cần em quay lại, anh vẫn đứng đợi nơi này", "네가 뒤돌아보기만 하면, 난 여전히 이 자리에서 기다리고 있을게"]], [["SEC", "[Verse 1]"], ["Chợt nhận ra, rằng em có lẽ chính là điều tuyệt nhất", "문득 깨달았어, 아마 네가 내 인생에서 가장 멋진 존재였다는 걸"], ["Tuyệt đến mức, mà thời gian vẫn chưa tìm được cách xóa đi", "시간조차 아직 지울 방법을 찾지 못할 만큼 완벽했던 사람"], ["Chợt nhận ra, rằng có lẽ anh đã quá mức thờ ơ", "문득 깨달았어, 내가 아마 너무나 무심했었다는 걸"], ["Chỉ có thể yêu bằng trái tim ngây khờ", "어리숙한 마음으로밖에 사랑할 줄 몰랐어서"], ["Vẫn mong chờ một ngày anh có thể quay trở lại", "언젠가 다시 돌아갈 수 있는 날을 아직도 기다리고 있어"], ["SEC", "[Chorus]"], ["Ngày hôm ấy đã quá ngốc, chẳng nhận ra lúc trách móc ấy em mong được anh ôm em vào lòng", "그날 내가 너무 바보 같았어, 네가 투정 부리던 그때 내 품에 안기길 바랐다는 걸 몰랐지"], ["Có thể nào mà thế gian, một giây nào vỡ tan ra để anh được quay trở về lúc ấy", "세상이 단 1초라도 부서져서 내가 그때로 돌아갈 수 있다면"], ["Thì anh sẽ biết nắm lấy, dù khoảnh khắc có nhỏ nhoi đến đâu", "아무리 작은 순간이라도 이번엔 꼭 붙잡을 줄 알 텐데"], ["Cũng chẳng thể buông tay em ra đâu, sẽ trân quý em suốt đời", "다시는 네 손을 놓지 않을 거야, 평생 너를 소중히 아낄게"], ["Nói em nghe lời lòng anh", "내 마음속 진심을 너에게 들려줄게"], ["SEC", "[Verse 2]"], ["Tỉnh giấc mới biết rằng là, thế giới của chúng ta giờ đây đã mãi không còn giao nhau", "잠에서 깨고 나서야 알았어, 이제 우리 두 세계는 영원히 교차하지 않는다는 걸"], ["Thực tại nay quá xa vời, cố đến mấy cũng chỉ là một giấc mơ", "현실은 너무나 멀리 있고, 아무리 애써도 그저 한낱 꿈일 뿐이야"]], [["SEC", "[Verse 1]"], ["Có chàng trai viết lên cây lời yêu thương cô gái ấy", "한 소년이 나무 위에 그 소녀를 향한 사랑의 말을 새겼네"], ["Mối tình như gió như mây, nhiều năm trôi qua vẫn thấy", "바람 같고 구름 같은 그 사랑이, 오랜 세월이 지나도 여전히 남아 있네"], ["Giống như bức tranh vẽ bằng dịu êm ngày thơ", "어린 시절의 포근함으로 그려낸 한 폭의 그림처럼"], ["Có khi trong tiềm thức ngỡ là mơ", "가끔은 무의식 속에 꿈인가 싶기도 해"], ["SEC", "[Verse 2]"], ["Câu chuyện đã rất xa xôi, niềm riêng không ai biết tới", "이미 아주 오래된 이야기, 아무도 모르는 그만의 마음"], ["Hai người sống ở hai nơi, từ lâu không đi chung lối", "두 사람은 서로 다른 곳에서 살며 오래전부터 다른 길을 걷고 있지"], ["Chỉ thương có người vẫn hoài tìm về quá khứ", "그저 한 사람이 여전히 과거를 찾아 헤매는 게 안타까울 뿐"], ["Để rồi lặng lẽ viết thêm những dòng tâm tư", "그러다 조용히 마음속 이야기를 몇 줄 더 적어 내려가네"], ["SEC", "[Chorus]"], ["Ngày cô ấy đi theo nơi phồn hoa, chàng trai bơ vơ từ xa", "그녀가 화려한 도시를 향해 떠나던 날, 소년은 멀리서 홀로 남겨졌지"], ["Trong tim hụt hẫng như mất một thứ gì không thể nói ra", "가슴 한구석이 텅 빈 것처럼 말로 못 할 무언가를 잃은 기분"], ["Rồi từ đó, anh mang theo nỗi nhớ không tên", "그날 이후로 그는 이름 모를 그리움을 품고 살아가"], ["Gửi vào gió, gửi vào mây, gửi vào những bài ca chưa từng quên", "바람에 실어, 구름에 실어, 한 번도 잊은 적 없는 노래들에 담아 보내네"]], [["SEC", "[Verse 1]"], ["Em, ngày em đánh rơi nụ cười vào anh", "그대여, 그대가 내게 미소를 떨어뜨린 그날"], ["Có nghĩ sau này em sẽ chờ", "훗날 그대가 나를 기다리게 될 거라 생각했을까"], ["Và vô tư cho đi hết những ngây thơ", "그리고 아무 계산 없이 그 순수함을 전부 내어주었지"], ["Anh, một người hát mãi những điều vu vơ", "나는 그저 부질없는 이야기들을 끝없이 노래하는 사람"], ["Gửi vào trong khúc ca một chút đợi chờ", "노래 가락 속에 작은 기다림을 실어 보내네"], ["SEC", "[Chorus]"], ["Em là nàng thơ, không thuộc về anh nhưng sao vẫn nhớ", "그대는 나의 뮤즈, 내 것이 아닌데도 어째서 자꾸 그리울까"], ["Từng dòng thư tay anh viết suốt đêm thâu", "밤새 내가 적어 내려간 수많은 손편지들"], ["Chỉ mong một lần em khẽ quay đầu", "그저 한 번만 그대가 살며시 뒤돌아봐 주길 바랄 뿐"], ["Nếu mai này ta có gặp lại nhau trên phố", "만약 훗날 우리가 길 위에서 다시 마주친다면"], ["Xin giữ lại nụ cười rạng rỡ ngày nào", "그 시절 환하게 빛나던 그 미소만은 간직해 주길"], ["Vì em mãi là nàng thơ trong tim anh", "그대는 영원히 내 마음속의 뮤즈이니까"]], [["SEC", "[Verse 1]"], ["Sau tất cả mình lại trở về với nhau", "모든 일이 지난 뒤 결국 우린 다시 서로에게 돌아왔네"], ["Tựa như chưa bắt đầu, tựa như ta vừa mới quen", "마치 아직 시작하지 않은 것처럼, 마치 우리 방금 처음 알게 된 것처럼"], ["Sau tất cả lòng chẳng hề đổi thay", "모든 일이 지나도 마음은 조금도 변하지 않았어"], ["Từng ngày xa lìa khiến con tim bồi hồi", "떨어져 있던 날들이 오히려 가슴을 설레게 했고"], ["Và ta lại gần nhau hơn nữa", "그렇게 우린 다시 한층 더 가까워졌네"], ["SEC", "[Pre-Chorus]"], ["Có những lúc đôi ta giận hờn, thầm trách nhau không một ai nói điều gì", "때론 우리 둘이 토라져서 아무 말 없이 속으로 서로를 원망하기도 했지"], ["Thời gian cứ chậm lại, từng giây phút sao quá dài", "시간은 느리게만 가고, 매 순간이 왜 그리 길게만 느껴졌는지"], ["Để khiến anh nhận ra mình cần em hơn", "내가 너를 얼마나 더 필요로 하는지 깨닫게 해주려고"], ["SEC", "[Chorus]"], ["Tình yêu cứ thế đong đầy trong anh từng ngày", "사랑은 그렇게 매일 내 안에서 차곡차곡 채워져 가"], ["Vì quá yêu em nên không thể làm gì khác", "너를 너무 사랑해서 다른 어떤 것도 할 수가 없어"], ["Chỉ cần ta mãi luôn dành cho nhau những chân thành", "우리가 늘 서로에게 진심만 건넬 수 있다면"], ["Mọi khó khăn cũng chỉ là thử thách", "어떤 어려움도 그저 작은 시련일 뿐이야"], ["Vì trái tim ta luôn luôn thuộc về nhau", "우리의 심장은 언제나 서로의 것이니까"]], [["SEC", "[Verse 1]"], ["Anh tìm nỗi nhớ, anh tìm quá khứ, nhớ lắm kí ức anh và em", "그리움을 찾고 과거를 찾아, 너와 나의 추억이 너무나 그리워"], ["Trả lại anh yêu thương ấy, xin người hãy về nơi đây", "그 사랑을 내게 돌려줘, 제발 이 자리로 돌아와 줘"], ["Bàn tay yếu ớt cố níu em ở lại", "힘없는 두 손으로 애써 너를 붙잡아 보려 해"], ["Những giọt nước mắt lăn dài trên mi, cứ thế anh biết phải làm sao", "속눈썹 위로 길게 흐르는 눈물, 이대로 난 어떡해야 할지 모르겠어"], ["Tình yêu trong em đã mất, phai dần đi theo gió bay", "네 안의 사랑은 이미 사라져 바람 따라 희미하게 날아가 버렸네"], ["Còn lại chi nơi đây cô đơn riêng anh", "이곳엔 오직 나만의 외로움만 남았구나"], ["SEC", "[Chorus]"], ["Em đi xa quá, em đi xa anh quá", "넌 너무 멀리 갔어, 내게서 너무 멀리 가버렸어"], ["Có biết không nơi đây anh vẫn đứng đợi một giấc mơ", "알고 있니, 여기에서 난 아직도 한 줄기 꿈을 서서 기다리고 있어"], ["Anh chờ đợi một cơn mưa sẽ xóa sạch giọt nước mắt", "이 눈물을 깨끗이 씻어내 줄 소나기를 기다리고 있어"], ["Ngồi trong đêm bơ vơ anh thấy đau em có biết không?", "외로운 밤 홀로 앉아 아파하는 내 마음을 넌 알고 있을까?"], ["Em ơi anh nhớ, em ơi anh rất nhớ", "그대여 보고 싶어, 그대여 너무나 보고 싶어"], ["Từng câu nói ánh mắt của em giờ này ở nơi đâu?", "너의 말투와 눈빛은 지금 이 순간 어디에 있는 걸까?"], ["Chắc ai đó sẽ sớm quay lại thôi, chắc ai đó sẽ sớm quay về thôi", "분명 누군가 곧 다시 돌아올 거야, 분명 누군가 곧 되돌아올 거야"], ["Cầm bông hoa trên tay nước mắt rơi, anh nhớ em", "손에 꽃을 든 채 눈물이 흘러내려, 네가 너무 보고 싶어"]], [["SEC", "[Verse 1]"], ["Em là ai từ đâu bước đến nơi đây dịu dàng chân phương", "넌 누구길래 어디선가 이렇게 다정하고 순수하게 다가온 걸까"], ["Em là ai tựa như ánh nắng ban mai ngọt ngào trong sương", "넌 누구길래 안개 속 달콤한 아침 햇살처럼 빛나는 걸까"], ["Ngắm em thật lâu con tim anh yếu mềm", "너를 오래 바라보니 내 마음이 한없이 약해져"], ["Đắm say từ phút đó từng giây trôi yêu thêm", "그 순간부터 푹 빠져버려 매초가 지날수록 더 사랑하게 돼"], ["Bao ngày qua bình minh đánh thức xua tan bộn bề nơi anh", "지나온 날들, 아침 햇살이 내 일상의 어지러움을 깨워 날려주네"], ["Liếc đôi hàng mi mong manh anh thẫn thờ", "가냘픈 속눈썹을 힐끗 보고 난 넋을 잃어"], ["Muốn hôn nhẹ mái tóc, bờ môi em anh mơ", "너의 머릿결과 입술에 살며시 입 맞추는 꿈을 꿔"], ["SEC", "[Chorus]"], ["Cầm tay anh dựa vai anh, kề bên anh nơi này có anh", "내 손을 잡고 내 어깨에 기대, 네 곁 이 자리엔 내가 있어"], ["Gió mang câu tình ca, ngàn ánh sao vụt qua nhẹ ôm lấy em", "바람이 사랑 노래를 실어 오고, 수많은 별빛이 스치며 너를 포근히 감싸 안아"], ["Khép đôi mi thật lâu nguyện mãi bên cạnh nhau, yêu say đắm như ngày đầu", "두 눈을 오래 감고 영원히 곁에 있길 기도해, 처음 그날처럼 뜨겁게 사랑하며"], ["Mùa xuân đến bình yên cho anh những giấc mơ", "봄이 오면 내게 평온한 꿈들을 선물해 주고"], ["Hạ lưu giữ ngày mưa ngọt ngào nên thơ", "여름엔 시처럼 달콤한 비 오는 날을 간직해"], ["Mùa thu lá vàng rơi, đông sang anh nhớ em", "가을엔 노란 낙엽이 지고, 겨울이 오면 난 네가 보고 싶어져"], ["Tình yêu bé nhỏ xin dành tặng riêng em", "이 작고 소중한 사랑을 오직 너에게만 바칠게"]], [["SEC", "[Verse 1]"], ["Nếu anh gặp em từ đầu, có lẽ đã không ai qua bể dâu", "만약 내가 처음부터 널 만났더라면, 아마 우리 중 누구도 모진 풍파를 겪지 않았을 텐데"], ["Nếu anh được sống từ đầu, vẫn muốn bên em như thời thơ ấu", "만약 내가 인생을 처음부터 다시 산다 해도, 어린 시절처럼 여전히 네 곁에 있고 싶어"], ["Nếu mai rời xa nhìn lại, trong giấc mơ anh, em sẽ hiện ra", "만약 내일 헤어져 뒤돌아본다면, 내 꿈속에 네가 나타날 거야"], ["Như tuyết mùa hè rạng ngời trong màu áo trắng phau", "새하얀 옷자락 속에서 찬란히 빛나는 한여름의 눈처럼"], ["Nếu em rồi ở lại, anh sẽ biết yêu em hơn ngày xưa", "만약 네가 결국 머물러 준다면, 난 예전보다 널 더 사랑할 줄 알게 될 거야"], ["Và nếu thời gian trở lại, thì những nhánh sông hay bao con đường", "그리고 만약 시간이 되돌아간다면, 수많은 강줄기와 길들마저도"], ["Cũng sẽ dẫn về một ngày anh chờ em", "결국 내가 너를 기다리던 그날로 이어질 거야"], ["SEC", "[Chorus]"], ["Vì ngày em đến là ngày tuyết rơi mùa hè", "네가 찾아온 날은 바로 한여름에 눈이 내린 날이니까"], ["Bầu trời lấp lánh, những cánh hoa như sao tỏa bay", "하늘은 반짝이고, 꽃잎들은 별처럼 흩날리네"], ["Và dù anh có trẻ lại vẫn nguyên lời thề", "그리고 내가 다시 젊어진다 해도 그 맹세는 변함없을 거야"], ["Vì màu nơ trắng em cài là hoa tuyết không tàn", "네가 꽂은 하얀 리본 빛깔은 절대 시들지 않는 눈꽃이니까"]], [["SEC", "[Verse 1]"], ["Rót thêm một chén sầu thôi, mong quên một bóng hình trôi cuối trời", "시름을 담은 술 한 잔만 더 따르네, 하늘 끝으로 흘러간 그 모습을 잊길 바라며"], ["Say hoài tóc cũng ngả sương, mà tim vẫn rối như đường tơ vương", "취하다 보니 머리도 하얗게 세었지만, 마음은 여전히 엉킨 실타래처럼 복잡하네"], ["Phố đêm buông tiếng đàn khô, lời ca cũ hát chẳng ai nghe rồi", "밤거리에 메마른 기타 소리 흐르고, 옛 노래를 불러도 들어줄 이 없구나"], ["Em đi như gió mùa xa, ta ngồi gom gió để thầm gọi em", "넌 먼 계절의 바람처럼 떠나가고, 난 바람을 모아 조용히 너를 불러보네"], ["SEC", "[Chorus]"], ["Ta say không phải vì men, mà vì em yêu quá nên quên", "내가 취한 건 술기운 때문이 아니라, 너를 너무 사랑해서 모든 걸 잊었기 때문이야"], ["Quên lối về quên cả mình, chỉ nhớ ánh mắt đắm chìm", "돌아갈 길도 나 자신도 다 잊은 채, 오직 깊이 빠져들던 그 눈빛만 기억해"], ["Ta say không phải vì đau, mà vì em không ở bên nhau", "내가 취한 건 아파서가 아니라, 네가 내 곁에 없기 때문이야"], ["Em rời đi ta đứng lại, say mãi một đời vì nhau", "넌 떠나가고 난 홀로 남아, 평생 너 때문에 취해 살아가네"]], [["SEC", "[Verse 1]"], ["Phận là con gái, chưa một lần yêu ai", "여자의 운명이란, 아직 누군가를 한 번도 사랑해 보지 못한 채"], ["Nhìn về tương lai mà thấy như sông rộng đường dài", "미래를 바라보니 넓고 아득한 강과 긴 길처럼 막막하기만 해"], ["Cảnh nhà neo đơn, bầy em chưa lớn trĩu đôi vai gánh nhọc nhằn", "형편 어려운 집에 어린 동생들을 위해, 가녀린 두 어깨로 고단한 짐을 짊어졌네"], ["Thầy mẹ thương em nhờ tìm người se duyên", "부모님은 내가 안쓰러워 인연을 맺어줄 사람을 찾아주시며"], ["Lòng cầu mong em đậu bến cho yên một bóng thuyền", "작은 배 하나 편히 닻을 내리듯 내 삶이 평안하길 바라고 계셔"], ["SEC", "[Chorus]"], ["Chưa yêu lần nao biết ra làm sao, biết trong tình yêu như thế nào", "사랑 한 번 못 해봤는데 어떨지 어떻게 알겠어, 사랑이란 게 어떤 건지도 모르는데"], ["Sông sâu là bao nào đo được đâu, lòng người ta ai biết có dài lâu", "강이 얼마나 깊은지 잴 수 없듯, 사람 마음이 오래갈지 누가 알겠어"], ["Qua bao thời gian sống trong bình an, lỡ yêu người ta gieo trái ngang", "평안히 살아온 세월 지나, 행여 엇갈린 인연을 만나 상처받을까 두렵네"], ["SEC", "[Verse 2]"], ["Rồi người ta đến theo họ hàng đôi bên, một ngày nên duyên một bước em nên người vợ hiền", "그러다 양가 친척과 함께 사람들이 찾아오고, 하루아침에 인연이 되어 어진 아내가 되어 떠나네"], ["Bỏ lại sau lưng bầy em ngơ ngác đứng trông theo mắt đượm buồn", "뒤로 남겨진 어린 동생들은 서글픈 눈빛으로 멍하니 바라만 보네"], ["Bước qua dòng sông hỏi từng con sóng", "강을 건너며 일렁이는 물결마다 물어보네"], ["Đời người con gái không muốn yêu ai được không?", "여자의 일생에서, 아무도 사랑하지 않고 살 수는 없는 걸까요?"]]];
+
+function toggleChartIdioms(btn, idx) {
+  const card = btn.closest(".chart-card");
+  let box = card.querySelector(".chart-idioms-box");
+  if (!box) {
+    box = document.createElement("div");
+    box.className = "chart-idioms-box lyrics-box";
+    const lines = LYRICS_DATA[idx] || [];
+    const pairs = lines.filter(x => x[0] !== "SEC");
+    const idioms = computeClientIdioms(pairs);
+    const iSpd = getIdiomSpeed();
+    const spdIcons = { 1.0: "⚡", 0.7: "🐢", 0.5: "🐌" };
+    const idiomsHtml = idioms.length
+      ? idioms.map(([w, m, c]) => {
+          const safeW = w.replace(/'/g, "\\'");
+          const safeM = (m || "").replace(/'/g, "\\'");
+          return `<button class="btn" type="button" style="font-size:12px;padding:6px 10px;" onclick="playIdiomWithMeaning('${safeW}', '${safeM}')">🔊 ${w} (${c}회)${m ? ` · ${m}` : ""}</button>`;
+        }).join("")
+      : `<span style="font-size:12px;color:var(--muted);">반복 표현 없음</span>`;
+    box.innerHTML = `
+      <div class="lyrics-head" style="flex-wrap:wrap;gap:6px;">
+        <span style="font-size:11.5px;font-weight:700;color:var(--gold);">🔁 중복 단어·숙어 (누르면 발음 + 해석)</span>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button class="btn idiom-speed-btn" type="button" onclick="cycleIdiomSpeed()" style="padding:5px 10px;font-size:11px;">${spdIcons[iSpd] || "⚡"} 단어 속도: ${iSpd}x</button>
+          <button class="btn" type="button" onclick="toggleChartIdioms(this, ${idx})" style="padding:5px 10px;font-size:11px;">▲ 접어두기</button>
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">${idiomsHtml}</div>
+      <div style="margin-top:10px;text-align:right;">
+        <button class="btn" type="button" onclick="toggleChartIdioms(this, ${idx})">▲ 중복단어 접기</button>
+      </div>
+    `;
+    const lyrBox = card.querySelector(".chart-lyrics-box");
+    if (lyrBox) card.insertBefore(box, lyrBox);
+    else card.appendChild(box);
+  }
+  const willOpen = !box.classList.contains("open");
+  box.classList.toggle("open", willOpen);
+  const mainBtn = card.querySelector(".act-idioms");
+  if (mainBtn) mainBtn.textContent = willOpen ? "▲ 중복단어 접기" : "🔁 중복단어 보기";
+}
+
+function toggleLyrics(btn, idx) {
+  const card = btn.closest(".chart-card");
+  let box = card.querySelector(".chart-lyrics-box");
+  if (!box) {
+    box = document.createElement("div");
+    box.className = "chart-lyrics-box lyrics-box";
+    const lines = LYRICS_DATA[idx] || [];
+    const lSpd = getLineSpeed();
+    const spdIcons = { 1.0: "⚡", 0.7: "🐢", 0.5: "🐌" };
+
+    let html = `
+      <div class="lyrics-head" style="flex-wrap:wrap;gap:6px;">
+        <span class="line-speed-label">📖 한 줄씩 눌러 발음 듣기 (${lSpd}x 속도 적용)</span>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button class="btn line-speed-btn" type="button" onclick="cycleLineSpeed()" style="padding:5px 10px;font-size:11px;">${spdIcons[lSpd] || "⚡"} 속도: ${lSpd}x</button>
+          <button class="btn" type="button" onclick="toggleLyrics(this, ${idx})" style="padding:5px 10px;font-size:11px;">▲ 접어두기</button>
+        </div>
+      </div>
+    `;
+    lines.forEach(pair => {
+      if (pair[0] === "SEC") {
+        html += `<div class="lyrics-sec">${pair[1]}</div>`;
+      } else {
+        const safeVi = pair[0].replace(/'/g, "\\'");
+        html += `
+          <div class="lyrics-pair train-line" style="padding:7px 8px;border-radius:8px;cursor:pointer;border:1px solid transparent;" onclick="document.querySelectorAll('.train-line').forEach(x=>x.style.borderColor='transparent');this.style.borderColor='var(--accent)';playTrainTTS('${safeVi}','vi')">
+            <div class="lyrics-vi">🔊 ${pair[0]}</div>
+            <div class="lyrics-ko">${pair[1]}</div>
+          </div>
+        `;
+      }
+    });
+    html += `<div style="margin-top:12px;text-align:right;"><button class="btn" type="button" onclick="toggleLyrics(this, ${idx})">▲ 가사 접어두기</button></div>`;
+    box.innerHTML = html;
+    card.appendChild(box);
+  }
+  const willOpen = !box.classList.contains("open");
+  box.classList.toggle("open", willOpen);
+  const mainBtn = card.querySelector(".act-lyrics");
+  if (mainBtn) mainBtn.textContent = willOpen ? "▲ 접어두기" : "📖 가사 보기";
+}
+
+try { renderTrainPresets(); renderTrainingCards(); } catch (e) {}
+
+
+function extractYtId(url) {
+  if (!url) return "";
+  let m = url.match(/[?&]v=([a-zA-Z0-9_-]{11})/);
+  if (m) return m[1];
+  m = url.match(/youtu\.be\/([a-zA-Z0-9_-]{11})/);
+  if (m) return m[1];
+  m = url.match(/youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})/);
+  if (m) return m[1];
+  m = url.match(/youtube\.com\/embed\/([a-zA-Z0-9_-]{11})/);
+  if (m) return m[1];
+  return "";
+}
+
+function getEffectiveYtUrl(card, songKey, kind) {
+  try {
+    const ov = localStorage.getItem(`vn_yt_ov_${songKey}_${kind}`);
+    if (ov) return ov;
+  } catch (e) {}
+  const a = card.querySelector(kind === "mv" ? ".act-mv-link" : ".act-kar-link");
+  return a ? a.getAttribute("href") : "";
+}
+
+async function openCardPlayer(btn, songKey, kind) {
+  const card = btn.closest(".card");
+  let wrap = card.querySelector(".yt-player-wrap");
+  if (!wrap) {
+    wrap = document.createElement("div");
+    wrap.className = "yt-player-wrap";
+    const targetRef = card.querySelector(".lyrics-box") || card.querySelector(".train-lyrics-box");
+    if (targetRef) card.insertBefore(wrap, targetRef);
+    else card.appendChild(wrap);
+  }
+  const url = getEffectiveYtUrl(card, songKey, kind);
+  const title = (card.querySelector(".song-title")?.textContent || "").replace(/^제목:\s*/, "").trim();
+  const artist = (card.querySelector(".song-artist")?.textContent || "").replace(/^가수:\s*/, "").trim();
+  wrap.classList.add("open");
+  wrap.innerHTML = `
+    <div class="yt-iframe-box"><div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ccc;font-size:13px;">🎬 영상 불러오는 중...</div></div>
+    <div class="yt-player-bar" style="flex-wrap:wrap;gap:6px;">
+      <span>${kind === "mv" ? "▶ 가사·뮤비" : "🎤 가라오케(MR)"}</span>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <a class="btn primary yt-open-ext" href="${url}" style="padding:5px 10px;font-size:11px;">유튜브 앱에서 열기 ↗</a>
+        <button class="btn" type="button" onclick="openCardYtEdit(this, '${songKey}', '${kind}')" style="padding:5px 10px;font-size:11px;">🔧 영상 경로 수정</button>
+        <button class="btn" type="button" onclick="this.closest('.yt-player-wrap').classList.remove('open');this.closest('.yt-player-wrap').innerHTML='';" style="padding:5px 10px;font-size:11px;">✕ 닫기</button>
+      </div>
+    </div>
+  `;
+
+  let vid = extractYtId(url);
+  if (!vid && !IS_STATIC_BUILD) {
+    try {
+      const qParam = kind === "kar" ? `${title} ${artist} karaoke` : `${title} ${artist} lyrics`;
+      const r = await fetch(`api/yt_resolve?q=${encodeURIComponent(qParam)}`);
+      const d = await r.json();
+      if (d.ok && d.videoId) {
+        vid = d.videoId;
+        const ext = wrap.querySelector(".yt-open-ext");
+        if (ext) ext.setAttribute("href", `https://www.youtube.com/watch?v=${vid}`);
+      } else {
+        const ext = wrap.querySelector(".yt-open-ext");
+        if (ext) ext.setAttribute("href", `https://www.youtube.com/results?search_query=${encodeURIComponent(qParam)}`);
+      }
+    } catch (e) {}
+  }
+
+  const box = wrap.querySelector(".yt-iframe-box");
+  const targetUrl = vid ? `https://www.youtube.com/watch?v=${vid}` : `https://www.youtube.com/results?search_query=${encodeURIComponent(kind === "kar" ? `${title} ${artist} karaoke` : `${title} ${artist} lyrics`)}`;
+  const isWebViewBrowser = (location.protocol === "http:" || location.protocol === "https:") && !/pickle/i.test(navigator.userAgent);
+  if (vid && isWebViewBrowser) {
+    // 일반 브라우저(크롬·삼성인터넷)에서는 화면 안에서 바로 재생
+    box.innerHTML = `<iframe src="https://www.youtube.com/embed/${vid}?autoplay=1&playsinline=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+  } else {
+    const why = vid
+      ? (IS_STATIC_BUILD
+          ? "이 브라우저에서는 화면 안 재생이 막혀 있어요.<br>아래 버튼을 누르면 <b>유튜브에서 바로</b> 열려요!"
+          : "피클 앱 보안상 화면 안 직접 재생은 차단되어 있어요.<br>아래 버튼을 누르면 <b>유튜브 앱 첫 번째 영상</b>으로 바로 열려요!")
+      : (IS_STATIC_BUILD
+          ? "이 곡은 등록된 영상 ID가 없어 <b>유튜브 검색</b>으로 이어져요.<br>검색 결과 첫 영상이 이 곡이에요!"
+          : "이 곡은 등록된 영상 ID가 없어 <b>유튜브 검색</b>으로 이어져요.");
+    box.innerHTML = `<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;text-align:center;color:#e5e7eb;font-size:12.5px;gap:8px;">
+      <div style="font-weight:700;color:#fff;">🎬 ${title} (${kind === "kar" ? "가라오케 MR" : "가사·뮤비"})</div>
+      <div style="color:#a1a1aa;font-size:11.5px;line-height:1.45;">${why}</div>
+      <a class="btn primary" href="${targetUrl}" target="_blank" rel="noopener" style="padding:8px 14px;font-size:12.5px;">▶ 유튜브에서 바로 열기 ↗</a>
+    </div>`;
+  }
+}
+
+let ytEditCtx = null;
+function openCardYtEdit(btn, songKey, defaultKind = "mv") {
+  const card = btn.closest(".card");
+  const title = (card.querySelector(".song-title")?.textContent || "").replace(/^제목:\s*/, "").trim();
+  ytEditCtx = { card, songKey, title, kind: defaultKind };
+  document.getElementById("yt-modal-song").textContent = title;
+  selectYtEditKind(defaultKind);
+  document.getElementById("yt-edit-modal").classList.add("open");
+}
+
+function selectYtEditKind(kind) {
+  if (!ytEditCtx) return;
+  ytEditCtx.kind = kind;
+  document.getElementById("yt-kind-mv").className = kind === "mv" ? "btn primary" : "btn";
+  document.getElementById("yt-kind-kar").className = kind === "kar" ? "btn primary" : "btn";
+  document.getElementById("yt-edit-input").value = getEffectiveYtUrl(ytEditCtx.card, ytEditCtx.songKey, kind) || "";
+}
+
+function closeYtEditModal() {
+  document.getElementById("yt-edit-modal").classList.remove("open");
+  ytEditCtx = null;
+}
+
+function saveYtEditModal() {
+  if (!ytEditCtx) return;
+  const val = (document.getElementById("yt-edit-input").value || "").trim();
+  if (!val) return;
+  try {
+    localStorage.setItem(`vn_yt_ov_${ytEditCtx.songKey}_${ytEditCtx.kind}`, val);
+  } catch (e) {}
+  const a = ytEditCtx.card.querySelector(ytEditCtx.kind === "mv" ? ".act-mv-link" : ".act-kar-link");
+  if (a) a.setAttribute("href", val);
+  const { card, songKey, kind } = ytEditCtx;
+  closeYtEditModal();
+  const wrap = card.querySelector(".yt-player-wrap");
+  if (wrap && wrap.classList.contains("open")) {
+    openCardPlayer(card.querySelector(kind === "mv" ? ".act-mv-play" : ".act-kar-play"), songKey, kind);
+  }
+}
+
+async function deleteTrainSong(sIdx) {
+  const song = trainSongs[sIdx];
+  if (!song) return;
+  trainSongs.splice(sIdx, 1);
+  renderTrainingCards();
+  if (typeof song.id === "number") {
+    try {
+      await fetch("api/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: song.id })
+      });
+    } catch (e) {}
+  }
+}
+
+function copyAivPrompt() {
+  const rel = document.getElementById("aiv-rel").value;
+  const sit = document.getElementById("aiv-sit").value;
+  const my = document.getElementById("aiv-my").value;
+  const ai = document.getElementById("aiv-ai").value;
+  const promptText = `베트남어 회화 롤플레이를 해줘. 관계: ${rel} / 상황: ${sit} / 내 역할: ${my} / AI 역할: ${ai}. 베트남어 1줄+한국어 1줄로 대화하고, 내 답변엔 발음·표현 피드백을 줘.`;
+  const m = document.getElementById("aiv-copy-msg");
+  if (m) {
+    m.style.display = "block";
+    m.innerHTML = `<div style="margin-bottom:4px;">👇 아래 프롬프트를 길게 눌러 복사해서 ChatGPT/Gemini에 붙여넣어 봐!</div><div style="padding:8px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);color:var(--text);font-size:11.5px;user-select:text;-webkit-user-select:text;">${promptText}</div>`;
+  }
+}
+
+function pickAivPreset(rel, sit, my, ai, btn) {
+  document.getElementById("aiv-rel").value = rel;
+  document.getElementById("aiv-sit").value = sit;
+  document.getElementById("aiv-my").value = my;
+  document.getElementById("aiv-ai").value = ai;
+  btn.parentElement.querySelectorAll(".filter-pill").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+}
+let aivSpeedIdx = 0;
+function getAivSpeed() { return TRAIN_SPEEDS[aivSpeedIdx] || 1.0; }
+function cycleAivSpeed() {
+  aivSpeedIdx = (aivSpeedIdx + 1) % TRAIN_SPEEDS.length;
+  const spd = getAivSpeed();
+  const icons = { 1.0: "⚡", 0.7: "🐢", 0.5: "🐌" };
+  const b = document.getElementById("aiv-speed-btn");
+  if (b) b.textContent = `${icons[spd] || "⚡"} 속도: ${spd}x`;
+}
+/* ── 정적 빌드용 롤플레이: 준비된 방송 회화 문장 풀에서 AI 대사를 이어 간다 ── */
+let aivLocalPool = [];
+let aivLocalHintIdx = 0;
+function aivLocalByWho(who) {
+  const out = [];
+  Object.keys(CONV_POOLS).forEach(k => {
+    (CONV_POOLS[k] || []).forEach(s => { if (s.who === who) out.push(s); });
+  });
+  return out;
+}
+function aivLocalShuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+function aivMsgBox() { return document.getElementById("aiv-messages"); }
+function aivBubbleHtml(prefix, vi, ko, accent) {
+  const d = document.createElement("div");
+  d.style.cssText = `padding:10px 12px;border-radius:12px;background:var(--surface-2);border:1px solid ${accent || "var(--border)"};cursor:pointer;`;
+  d.innerHTML = `<div style="font-size:11px;color:${accent ? "var(--gold)" : "var(--jade)"};font-weight:800;margin-bottom:3px;">${prefix} (눌러서 듣기)</div>`
+    + `<div style="font-size:14.5px;font-weight:800;color:var(--text);">🔊 ${vi}</div>`
+    + `<div style="font-size:12px;color:var(--muted);margin-top:2px;">${ko || ""}</div>`;
+  d.onclick = () => playTrainTTS(vi, "vi", null, getAivSpeed());
+  const box = aivMsgBox();
+  box.appendChild(d);
+  box.scrollTop = box.scrollHeight;
+  return d;
+}
+function aivNote(html) {
+  const d = document.createElement("div");
+  d.style.cssText = "font-size:11.5px;color:var(--muted);padding:2px 4px;line-height:1.5;";
+  d.innerHTML = html;
+  const box = aivMsgBox();
+  box.appendChild(d);
+  box.scrollTop = box.scrollHeight;
+}
+function localAivTurn(txt, isInit) {
+  const aiRole = (document.getElementById("aiv-ai").value || "베트남 시청자").trim();
+  if (isInit) {
+    aivLocalPool = aivLocalShuffle(aivLocalByWho("시청자"));
+    aivLocalHintIdx = 0;
+    aivNote("🌐 웹 버전은 미리 담긴 방송 회화 문장으로 대화를 이어 가요. (실시간 AI 대화는 피클 앱에서) 대사 카드를 누르면 발음이 나와요.");
+    const openers = [
+      { vi: "Chào bạn! Hôm nay bạn hát bài gì vậy?", ko: "안녕하세요! 오늘은 무슨 노래 불러요?" },
+      { vi: "Chào mừng bạn đến với live của mình nhé!", ko: "제 라이브에 오신 걸 환영해요!" },
+      { vi: "Bạn mới đến à? Ngồi chơi nghe nhạc nhé!", ko: "처음 오셨어요? 앉아서 음악 들어요!" }
+    ];
+    const op = openers[Math.floor(Math.random() * openers.length)];
+    aivBubbleHtml(`🤖 ${aiRole}`, op.vi, op.ko);
+    playTrainTTS(op.vi, "vi", null, getAivSpeed());
+    return;
+  }
+  const asked = /모르겠|힌트|help/i.test(txt);
+  const spokeVi = /[àáảãạăâđêôơưÀÁẢÃẠĂÂĐÊÔƠƯ]/.test(txt);
+  if (!asked) {
+    aivNote(spokeVi
+      ? "✅ 베트남어로 말했어요! 이어서 대화를 계속해 봐요."
+      : "💡 한국어로 답했네요. 이번엔 베트남어 문장으로 한 번 더 말해 볼까요?");
+  }
+  const hints = aivLocalByWho("나");
+  if (asked || !spokeVi) {
+    if (hints.length) {
+      const h = hints[(aivLocalHintIdx++) % hints.length];
+      const b = aivBubbleHtml("🎯 이렇게 말해 보세요", h.vi, h.ko, "var(--gold)");
+      playTrainTTS(h.vi, "vi", null, getAivSpeed());
+    }
+  }
+  if (!aivLocalPool.length) aivLocalPool = aivLocalShuffle(aivLocalByWho("시청자"));
+  const reply = aivLocalPool.pop();
+  if (reply) {
+    aivBubbleHtml(`🤖 ${aiRole}`, reply.vi, reply.ko);
+    playTrainTTS(reply.vi, "vi", null, getAivSpeed());
+  }
+}
+
+let aivTurnIdx = 0;
+function resetAivChat() {
+  document.getElementById("aiv-chat-card").style.display = "none";
+  document.getElementById("aiv-setup-card").style.display = "block";
+}
+function appendAivBubble(html) {
+  const box = document.getElementById("aiv-messages");
+  const d = document.createElement("div");
+  d.innerHTML = html;
+  box.appendChild(d);
+  box.scrollTop = box.scrollHeight;
+}
+async function startAivChat() {
+  aivTurnIdx = 0;
+  document.getElementById("aiv-messages").innerHTML = "";
+  document.getElementById("aiv-setup-card").style.display = "none";
+  document.getElementById("aiv-chat-card").style.display = "block";
+  const sit = document.getElementById("aiv-sit").value;
+  const ai = document.getElementById("aiv-ai").value;
+  document.getElementById("aiv-badge").textContent = `🎭 ${ai} · ${sit}`;
+  await sendAivText("__START__", true);
+}
+function sendAivInput() {
+  const inp = document.getElementById("aiv-input");
+  const val = (inp.value || "").trim();
+  if (!val) return;
+  inp.value = "";
+  sendAivText(val, false);
+}
+async function sendAivText(txt, isInit = false) {
+  if (!isInit) {
+    appendAivBubble(`<div style="align-self:flex-end;margin-left:auto;max-width:88%;padding:9px 12px;border-radius:12px;background:rgba(255,107,107,0.16);border:1px solid rgba(255,107,107,0.35);font-size:13.5px;color:var(--text);">${txt}</div>`);
+  }
+  if (IS_STATIC_BUILD) { localAivTurn(txt, isInit); return; }
+  try {
+    const res = await fetch("api/ai_chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        relation: document.getElementById("aiv-rel").value,
+        situation: document.getElementById("aiv-sit").value,
+        my_role: document.getElementById("aiv-my").value,
+        ai_role: document.getElementById("aiv-ai").value,
+        user_text: txt,
+        turn_idx: aivTurnIdx
+      })
+    });
+    const d = await res.json();
+    if (!d.ok) return;
+    aivTurnIdx += 1;
+    if (d.feedback) {
+      const safeBetter = (d.better_vi || "").replace(/'/g, "\\'");
+      appendAivBubble(`<div style="padding:9px 11px;border-radius:10px;background:rgba(250,204,21,0.08);border:1px solid rgba(250,204,21,0.3);font-size:12.5px;">
+        <div style="color:var(--gold);font-weight:700;">${d.feedback}</div>
+        ${d.better_vi ? `<div style="margin-top:5px;cursor:pointer;color:var(--text);font-weight:700;" onclick="playTrainTTS('${safeBetter}','vi',null,getAivSpeed())">🔊 추천 표현: ${d.better_vi}</div>` : ""}
+        ${d.better_ko ? `<div style="color:var(--muted);font-size:11.5px;">${d.better_ko}</div>` : ""}
+      </div>`);
+    }
+    if (d.reply_vi) {
+      const safeReply = d.reply_vi.replace(/'/g, "\\'");
+      appendAivBubble(`<div style="padding:10px 12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);cursor:pointer;" onclick="playTrainTTS('${safeReply}','vi',null,getAivSpeed())">
+        <div style="font-size:11px;color:var(--jade);font-weight:800;margin-bottom:3px;">🤖 ${document.getElementById("aiv-ai").value} (눌러서 듣기)</div>
+        <div style="font-size:14.5px;font-weight:800;color:var(--text);">🔊 ${d.reply_vi}</div>
+        <div style="font-size:12px;color:#c9d1d9;margin-top:2px;">${d.reply_ko}</div>
+      </div>`);
+      playTrainTTS(d.reply_vi, "vi", null, getAivSpeed());
+    }
+  } catch (e) {}
+}
+function startAivMic() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const inp = document.getElementById("aiv-input");
+  if (!SR) {
+    inp.focus();
+    inp.placeholder = "앱 내에선 키보드 오른쪽 🎤 마이크 버튼으로 말하면 바로 입력돼요!";
+    return;
+  }
+  try {
+    const rec = new SR();
+    rec.lang = "vi-VN";
+    rec.onresult = (ev) => {
+      const tr = ev.results?.[0]?.[0]?.transcript || "";
+      if (tr) { inp.value = tr; sendAivInput(); }
+    };
+    rec.onerror = () => { inp.focus(); };
+    rec.start();
+  } catch (e) { inp.focus(); }
+}
+</script>
+<script>
+/* ===== 정적 웹 배포 마무리 장치 ===== */
+(function () {
+  if (!IS_STATIC_BUILD) return;
+
+  // 1) 바깥 링크는 새 탭에서: 학습 화면을 잃지 않게
+  let queued = false;
+  function hardenLinks() {
+    queued = false;
+    document.querySelectorAll('a[href^="http"]').forEach(a => {
+      if (a.dataset.staticLink === "1") return;
+      a.dataset.staticLink = "1";
+      if (!a.target) a.target = "_blank";
+      a.rel = "noopener noreferrer";
+    });
+  }
+  function scheduleHarden() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(hardenLinks);
+  }
+
+  // 2) 홈 화면 추가 안내 (앱처럼 전체화면)
+  function addInstallTip() {
+    const ua = navigator.userAgent;
+    if (!/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return;
+    const standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || navigator.standalone;
+    try { if (standalone || localStorage.getItem("vn_install_tip") === "hidden") return; } catch (e) {}
+    const how = /iPhone|iPad|iPod/i.test(ua)
+      ? "Safari 공유 → 홈 화면에 추가"
+      : (/SamsungBrowser/i.test(ua) ? "삼성인터넷 ☰ → 홈 화면에 추가" : "크롬 ⋮ → 홈 화면에 추가");
+    const bar = document.createElement("div");
+    bar.className = "notice-bar";
+    bar.style.cssText = "display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px;";
+    bar.innerHTML = '<span>📲 홈 화면에 추가하면 앱처럼 전체화면으로 열려요 · <b>' + how + '</b></span>'
+      + '<button class="btn" type="button" style="padding:3px 8px;font-size:11px;flex:none;">✕</button>';
+    bar.querySelector("button").onclick = () => {
+      try { localStorage.setItem("vn_install_tip", "hidden"); } catch (e) {}
+      bar.remove();
+    };
+    const hero = document.querySelector(".hero");
+    if (hero && hero.parentNode) hero.parentNode.insertBefore(bar, hero.nextSibling);
+  }
+
+  // 3) 오프라인에서도 열리도록 (index + 라이브 MP3 캐시)
+  function registerSW() {
+    if (!("serviceWorker" in navigator)) return;
+    if (location.protocol !== "https:") return;
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+
+  function boot() {
+    hardenLinks();
+    try { new MutationObserver(scheduleHarden).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+    addInstallTip();
+    registerSW();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
+</script>
+</body>
+</html>
