@@ -476,6 +476,15 @@
     flex-shrink: 0;
   }
   .btn-inline-speak:active { transform: scale(0.95); }
+  .yt-player-wrap {
+    position: sticky;
+    top: 8px;
+    z-index: 45;
+    background: var(--surface);
+    border-radius: 12px;
+    padding: 4px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.72);
+  }
 </style>
 </head>
 <body>
@@ -641,11 +650,13 @@
         <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(0)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Như Một Người Dưng (Như Một Người Rưng)</div></div>
         <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca0', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: OSAD &amp; Hà An Huy</div></div>
         <div class="song-desc">2026년 12월 현재 애플뮤직 베트남 1위권 화제곡. 세련된 멜로디와 감성적인 보컬 조합으로 젊은 층 반응이 폭발적이에요.</div>
-        <div class="btn-row">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
           <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-0', 'mv')">▶ 가사·뮤비 바로보기</button>
           <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-0', 'kar')">🎤 가라오케 바로보기</button>
-          <a class="btn act-mv-link" href="https://www.youtube.com/results?search_query=Nhu+Mot+Nguoi+Rung+OSAD+Ha+An+Huy" style="display:none;"></a>
-          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Nhu+Mot+Nguoi+Dung+tone+nam" style="display:none;"></a>
+        </div>
+        <a class="btn act-mv-link" href="https://www.youtube.com/results?search_query=Nhu+Mot+Nguoi+Rung+OSAD+Ha+An+Huy" style="display:none;"></a>
+        <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Nhu+Mot+Nguoi+Dung+tone+nam" style="display:none;"></a>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
           <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 0)">🔁 중복단어 보기</button>
           <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 0)">📖 가사 보기</button>
         </div>
@@ -655,11 +666,13 @@
         <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(1)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Tìm Em</div></div>
         <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca1', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: Hngle ft. Bảo Anh</div></div>
         <div class="song-desc">2026년 발매작 중 유일하게 유튜브 1억 뷰를 돌파한 초대형 히트곡. 이별 후 대화 형식이라 남녀 듀엣·커버로 인기가 높아요.</div>
-        <div class="btn-row">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
           <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-1', 'mv')">▶ 가사·뮤비 바로보기</button>
           <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-1', 'kar')">🎤 가라오케 바로보기</button>
-          <a class="btn act-mv-link" href="https://www.youtube.com/watch?v=gJAbDSse5WM" style="display:none;"></a>
-          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Tim+Em+Hngle+Bao+Anh" style="display:none;"></a>
+        </div>
+        <a class="btn act-mv-link" href="https://www.youtube.com/watch?v=gJAbDSse5WM" style="display:none;"></a>
+        <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Tim+Em+Hngle+Bao+Anh" style="display:none;"></a>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
           <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 1)">🔁 중복단어 보기</button>
           <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 1)">📖 가사 보기</button>
         </div>
@@ -669,11 +682,13 @@
         <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(2)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Chờ Chút...</div></div>
         <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca2', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: CONGB</div></div>
         <div class="song-desc">한국 연습생 출신 CONGB가 2026년 하반기 빌보드 베트남·스포티파이 1위를 석권한 팝/R&amp;B. 어쿠스틱 기타 사운드가 매력적!</div>
-        <div class="btn-row">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
           <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-2', 'mv')">▶ 가사·뮤비 바로보기</button>
           <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-2', 'kar')">🎤 가라오케 바로보기</button>
-          <a class="btn act-mv-link" href="https://www.youtube.com/results?search_query=Cho+Chut+CONGB+Official" style="display:none;"></a>
-          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Cho+Chut+CONGB" style="display:none;"></a>
+        </div>
+        <a class="btn act-mv-link" href="https://www.youtube.com/results?search_query=Cho+Chut+CONGB+Official" style="display:none;"></a>
+        <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Cho+Chut+CONGB" style="display:none;"></a>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
           <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 2)">🔁 중복단어 보기</button>
           <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 2)">📖 가사 보기</button>
         </div>
@@ -683,11 +698,13 @@
         <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(3)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: SUPERCAR</div></div>
         <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca3', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: Sơn Tùng M-TP</div></div>
         <div class="song-desc">2026년 12월 초 공개되자마자 최상위권에 오른 베트남 최고 스타의 신곡. 트렌드 체크용으로 꼭 들어보세요.</div>
-        <div class="btn-row">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
           <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-3', 'mv')">▶ 가사·뮤비 바로보기</button>
           <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-3', 'kar')">🎤 가라오케 바로보기</button>
-          <a class="btn act-mv-link" href="https://www.youtube.com/results?search_query=SUPERCAR+Son+Tung+M-TP" style="display:none;"></a>
-          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+SUPERCAR+Son+Tung+M-TP" style="display:none;"></a>
+        </div>
+        <a class="btn act-mv-link" href="https://www.youtube.com/results?search_query=SUPERCAR+Son+Tung+M-TP" style="display:none;"></a>
+        <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+SUPERCAR+Son+Tung+M-TP" style="display:none;"></a>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
           <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 3)">🔁 중복단어 보기</button>
           <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 3)">📖 가사 보기</button>
         </div>
@@ -697,11 +714,13 @@
         <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(4)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Không Buông</div></div>
         <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca4', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: Hngle ft. Ari</div></div>
         <div class="song-desc">틱톡에서 시작해 스포티파이 6,300만·유튜브 1억 뷰를 넘긴 역주행 감성곡. 잔잔하면서도 애절해서 커버하기 좋아요.</div>
-        <div class="btn-row">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
           <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-4', 'mv')">▶ 가사·뮤비 바로보기</button>
           <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-4', 'kar')">🎤 가라오케 바로보기</button>
-          <a class="btn act-mv-link" href="https://www.youtube.com/watch?v=9UcQ7ddVjoc" style="display:none;"></a>
-          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Khong+Buong+Hngle+Ari" style="display:none;"></a>
+        </div>
+        <a class="btn act-mv-link" href="https://www.youtube.com/watch?v=9UcQ7ddVjoc" style="display:none;"></a>
+        <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Khong+Buong+Hngle+Ari" style="display:none;"></a>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
           <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 4)">🔁 중복단어 보기</button>
           <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 4)">📖 가사 보기</button>
         </div>
@@ -711,11 +730,13 @@
         <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(5)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Tôi Đã Dốt (Toidaidot)</div></div>
         <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca5', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: GREY D</div></div>
         <div class="song-desc">잔잔하고 치유되는 감성 멜로디로 2026년 틱톡 브이로그·감성 영상 배경음악으로 가장 많이 쓰이는 곡 중 하나예요.</div>
-        <div class="btn-row">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
           <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-5', 'mv')">▶ 가사·뮤비 바로보기</button>
           <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-5', 'kar')">🎤 가라오케 바로보기</button>
-          <a class="btn act-mv-link" href="https://www.youtube.com/results?search_query=GREY+D+Toidaidot" style="display:none;"></a>
-          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Toidaidot+GREY+D" style="display:none;"></a>
+        </div>
+        <a class="btn act-mv-link" href="https://www.youtube.com/results?search_query=GREY+D+Toidaidot" style="display:none;"></a>
+        <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Toidaidot+GREY+D" style="display:none;"></a>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
           <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 5)">🔁 중복단어 보기</button>
           <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 5)">📖 가사 보기</button>
         </div>
@@ -725,11 +746,13 @@
         <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(6)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Có Chàng Trai Viết Lên Cây</div></div>
         <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca6', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: Phan Mạnh Quỳnh</div></div>
         <div class="song-desc">화려한 기교보다 중저음의 진정성과 스토리텔링이 살아나는 명곡. 40대 한국 보컬 톤에 가장 잘 어울립니다!</div>
-        <div class="btn-row">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
           <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-6', 'mv')">▶ 가사·뮤비 바로보기</button>
           <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-6', 'kar')">🎤 가라오케 바로보기</button>
-          <a class="btn act-mv-link" href="https://www.youtube.com/watch?v=8C8YW6ssMf0" style="display:none;"></a>
-          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Co+Chang+Trai+Viet+Len+Cay+tone+nam" style="display:none;"></a>
+        </div>
+        <a class="btn act-mv-link" href="https://www.youtube.com/watch?v=8C8YW6ssMf0" style="display:none;"></a>
+        <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Co+Chang+Trai+Viet+Len+Cay+tone+nam" style="display:none;"></a>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
           <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 6)">🔁 중복단어 보기</button>
           <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 6)">📖 가사 보기</button>
         </div>
@@ -739,11 +762,13 @@
         <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(7)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Nàng Thơ</div></div>
         <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca7', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: Hoàng Dũng</div></div>
         <div class="song-desc">베트남 어쿠스틱/노래방 부동의 인기곡. 기타나 피아노 반주 하나만 깔고 틱톡 라이브에서 부르면 호응이 엄청나요.</div>
-        <div class="btn-row">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
           <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-7', 'mv')">▶ 가사·뮤비 바로보기</button>
           <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-7', 'kar')">🎤 가라오케 바로보기</button>
-          <a class="btn act-mv-link" href="https://www.youtube.com/watch?v=Zzn9-ATB9aU" style="display:none;"></a>
-          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Nang+Tho+Hoang+Dung+tone+nam" style="display:none;"></a>
+        </div>
+        <a class="btn act-mv-link" href="https://www.youtube.com/watch?v=Zzn9-ATB9aU" style="display:none;"></a>
+        <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Nang+Tho+Hoang+Dung+tone+nam" style="display:none;"></a>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
           <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 7)">🔁 중복단어 보기</button>
           <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 7)">📖 가사 보기</button>
         </div>
@@ -753,11 +778,13 @@
         <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(8)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Sau Tất Cả</div></div>
         <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca8', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: ERIK</div></div>
         <div class="song-desc">발음 속도가 적당하고 멜로디가 뚜렷해서 한국인이 첫 베트남어 발라드로 완곡 연습하기 가장 좋은 국민곡.</div>
-        <div class="btn-row">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
           <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-8', 'mv')">▶ 가사·뮤비 바로보기</button>
           <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-8', 'kar')">🎤 가라오케 바로보기</button>
-          <a class="btn act-mv-link" href="https://www.youtube.com/results?search_query=Sau+Tat+Ca+ERIK+Official" style="display:none;"></a>
-          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Sau+Tat+Ca+ERIK+tone+nam" style="display:none;"></a>
+        </div>
+        <a class="btn act-mv-link" href="https://www.youtube.com/results?search_query=Sau+Tat+Ca+ERIK+Official" style="display:none;"></a>
+        <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Sau+Tat+Ca+ERIK+tone+nam" style="display:none;"></a>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
           <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 8)">🔁 중복단어 보기</button>
           <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 8)">📖 가사 보기</button>
         </div>
@@ -767,11 +794,13 @@
         <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(9)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Chắc Ai Đó Sẽ Về</div></div>
         <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca9', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: Sơn Tùng M-TP</div></div>
         <div class="song-desc">전 세대가 다 아는 애절한 발라드. 라이브에서 전주만 나와도 베트남 시청자들이 반가워하며 댓글을 달아요.</div>
-        <div class="btn-row">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
           <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-9', 'mv')">▶ 가사·뮤비 바로보기</button>
           <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-9', 'kar')">🎤 가라오케 바로보기</button>
-          <a class="btn act-mv-link" href="https://www.youtube.com/results?search_query=Chac+Ai+Do+Se+Ve+Son+Tung+M-TP" style="display:none;"></a>
-          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Chac+Ai+Do+Se+Ve+tone+nam" style="display:none;"></a>
+        </div>
+        <a class="btn act-mv-link" href="https://www.youtube.com/results?search_query=Chac+Ai+Do+Se+Ve+Son+Tung+M-TP" style="display:none;"></a>
+        <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Chac+Ai+Do+Se+Ve+tone+nam" style="display:none;"></a>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
           <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 9)">🔁 중복단어 보기</button>
           <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 9)">📖 가사 보기</button>
         </div>
@@ -781,11 +810,13 @@
         <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(10)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Nơi Này Có Anh</div></div>
         <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca10', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: Sơn Tùng M-TP</div></div>
         <div class="song-desc">유튜브 4.7억 뷰의 국민 러브송! 무겁지 않고 달달해서 방송 분위기를 밝게 바꿀 때 부르기 딱 좋아요.</div>
-        <div class="btn-row">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
           <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-10', 'mv')">▶ 가사·뮤비 바로보기</button>
           <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-10', 'kar')">🎤 가라오케 바로보기</button>
-          <a class="btn act-mv-link" href="https://www.youtube.com/watch?v=FN7ALfpGxiI" style="display:none;"></a>
-          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Noi+Nay+Co+Anh+tone+nam" style="display:none;"></a>
+        </div>
+        <a class="btn act-mv-link" href="https://www.youtube.com/watch?v=FN7ALfpGxiI" style="display:none;"></a>
+        <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Noi+Nay+Co+Anh+tone+nam" style="display:none;"></a>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
           <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 10)">🔁 중복단어 보기</button>
           <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 10)">📖 가사 보기</button>
         </div>
@@ -795,11 +826,13 @@
         <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(11)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Tuyết Rơi Mùa Hè</div></div>
         <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca11', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: Trần Lập (Bức Tường)</div></div>
         <div class="song-desc">베트남 전설적인 록밴드 보컬의 감성 록 발라드! 한국 록밴드 리더인 수완 님이 부르면 3040 형님·누님들이 열광합니다.</div>
-        <div class="btn-row">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
           <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-11', 'mv')">▶ 가사·뮤비 바로보기</button>
           <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-11', 'kar')">🎤 가라오케 바로보기</button>
-          <a class="btn act-mv-link" href="https://www.youtube.com/results?search_query=Tuyet+Roi+Mua+He+Tran+Lap" style="display:none;"></a>
-          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Tuyet+Roi+Mua+He+Tran+Lap" style="display:none;"></a>
+        </div>
+        <a class="btn act-mv-link" href="https://www.youtube.com/results?search_query=Tuyet+Roi+Mua+He+Tran+Lap" style="display:none;"></a>
+        <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Tuyet+Roi+Mua+He+Tran+Lap" style="display:none;"></a>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
           <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 11)">🔁 중복단어 보기</button>
           <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 11)">📖 가사 보기</button>
         </div>
@@ -809,11 +842,13 @@
         <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(12)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Mưa Chiều (Rock ver.) / Say Một Đời Vì Em</div></div>
         <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca12', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: VN Rock &amp; AI Trend</div></div>
         <div class="song-desc">2026년 말 베트남 유튜브에서 올드 발라드/볼레로를 록 편곡한 버전이 300만 뷰 이상 역주행 중! 밴드 편곡 아이디어에 딱.</div>
-        <div class="btn-row">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
           <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-12', 'mv')">▶ 가사·뮤비 바로보기</button>
           <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-12', 'kar')">🎤 가라오케 바로보기</button>
-          <a class="btn act-mv-link" href="https://www.youtube.com/results?search_query=Mua+Chieu+Rock+version" style="display:none;"></a>
-          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Mua+Chieu+Rock" style="display:none;"></a>
+        </div>
+        <a class="btn act-mv-link" href="https://www.youtube.com/results?search_query=Mua+Chieu+Rock+version" style="display:none;"></a>
+        <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Mua+Chieu+Rock" style="display:none;"></a>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
           <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 12)">🔁 중복단어 보기</button>
           <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 12)">📖 가사 보기</button>
         </div>
@@ -823,11 +858,13 @@
         <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(13)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Duyên Phận</div></div>
         <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca13', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: Như Quỳnh / Lệ Quyên</div></div>
         <div class="song-desc">베트남 부모님 세대와 4050+가 가장 사랑하는 트루띤(서정/볼레로) 대표곡. 한 소절만 불러도 세대 통합 완료!</div>
-        <div class="btn-row">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
           <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-13', 'mv')">▶ 가사·뮤비 바로보기</button>
           <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-13', 'kar')">🎤 가라오케 바로보기</button>
-          <a class="btn act-mv-link" href="https://www.youtube.com/results?search_query=Duyen+Phan+Nhu+Quynh" style="display:none;"></a>
-          <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Duyen+Phan+tone+nam" style="display:none;"></a>
+        </div>
+        <a class="btn act-mv-link" href="https://www.youtube.com/results?search_query=Duyen+Phan+Nhu+Quynh" style="display:none;"></a>
+        <a class="btn act-kar-link" href="https://www.youtube.com/results?search_query=Karaoke+Duyen+Phan+tone+nam" style="display:none;"></a>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
           <button class="btn act-idioms" type="button" onclick="toggleChartIdioms(this, 13)">🔁 중복단어 보기</button>
           <button class="btn act-lyrics" type="button" onclick="toggleLyrics(this, 13)">📖 가사 보기</button>
         </div>
@@ -2214,11 +2251,13 @@ function renderTrainingCards() {
         <button class="btn-inline-speak" type="button" onclick="${song.artistAudioKey ? `playAudioFile('${song.artistAudioKey}', 1.0)` : `playTrainTTS('${safeArtist}', 'vi', null, 1.0)`}" title="가수 발음">🔊</button>
         <div class="song-artist">가수: ${song.artist}</div>
       </div>
-      <div class="btn-row" style="margin-top:8px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
         <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'train-${song.id}', 'mv')">▶ 가사·뮤비 바로보기</button>
         <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'train-${song.id}', 'kar')">🎤 가라오케 바로보기</button>
-        <a class="btn act-mv-link" href="${mvHref}" style="display:none;"></a>
-        <a class="btn act-kar-link" href="${karHref}" style="display:none;"></a>
+      </div>
+      <a class="btn act-mv-link" href="${mvHref}" style="display:none;"></a>
+      <a class="btn act-kar-link" href="${karHref}" style="display:none;"></a>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
         <button class="btn act-train-idioms" type="button" onclick="toggleTrainIdioms(this, ${sIdx})">🔁 중복단어 보기</button>
         <button class="btn act-train-lyrics" type="button" onclick="toggleTrainLyrics(this, ${sIdx})">📖 가사 보기</button>
       </div>
@@ -2749,7 +2788,7 @@ function startAivMic() {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
 
-  // 4) 홈 화면 바로가기(#chart · #training)로 열어도 그 탭이 열리게
+  // 홈 화면 바로가기(#chart · #training)로 열어도 그 탭이 열리게
   function applyTabHash() {
     const h = (location.hash || "").replace("#", "");
     if (!h) return;
@@ -2757,7 +2796,6 @@ function startAivMic() {
     if (btn) btn.click();
   }
   function followTabHash() {
-    if (!IS_STATIC_BUILD) return;
     document.querySelectorAll(".tab-btn").forEach(b => {
       if (b.dataset.staticHash === "1") return;
       b.dataset.staticHash = "1";
