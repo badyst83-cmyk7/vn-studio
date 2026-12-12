@@ -146,6 +146,102 @@
     color: #fff;
     border-color: var(--accent);
   }
+
+  /* 계정(로그인·회원가입) 바와 모달 */
+  .auth-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 9px 12px;
+    margin-bottom: 10px;
+    box-shadow: var(--shadow);
+    font-size: 12.5px;
+  }
+  .auth-bar .auth-who { font-weight: 800; }
+  .auth-bar .auth-hint { color: var(--muted); font-size: 12px; flex: 1; min-width: 120px; }
+  .auth-btn {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    border-radius: 999px;
+    padding: 6px 13px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+  }
+  .auth-btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .auth-btn.ghost { background: transparent; color: var(--muted); }
+  .auth-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(12, 10, 9, 0.5);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 70;
+  }
+  .auth-modal-backdrop.open { display: flex; }
+  .auth-modal {
+    width: 100%;
+    max-width: 380px;
+    max-height: 92vh;
+    overflow-y: auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 16px;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.35);
+  }
+  .auth-modal h2 { font-size: 17px; margin: 0 0 3px; }
+  .auth-tabs { display: flex; gap: 6px; margin: 12px 0; }
+  .auth-tabs button {
+    flex: 1;
+    padding: 8px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--muted);
+    font-weight: 800;
+    font-size: 13px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .auth-tabs button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .auth-field { margin-bottom: 9px; }
+  .auth-field label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 3px; }
+  .auth-field input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 14px;
+    font-family: inherit;
+  }
+  .auth-msg { font-size: 12px; min-height: 16px; margin: 2px 0 8px; color: var(--muted); }
+  .auth-msg.err { color: #f87171; }
+  .auth-msg.ok { color: var(--jade); }
+  .auth-submit {
+    width: 100%;
+    padding: 11px;
+    border-radius: 11px;
+    border: 0;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 800;
+    font-size: 14px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .auth-submit:disabled { opacity: 0.6; }
   .panel { display: none; }
   .panel.active { display: block; }
 
@@ -510,6 +606,19 @@
   <div class="hero">
     <h1>베트남 방송 회화 노래 트레이닝</h1>
     <p>방송 멘트 듣고 말하기 · 단어·숙어 분해 · 매일 20단어 매칭 · 장르/연령별 최신 차트</p>
+  </div>
+
+  <div class="auth-bar" id="auth-bar">
+    <span id="auth-guest-view" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;">
+      <span class="auth-hint">🔐 로그인하면 분석한 곡이 <b>내 계정에 영구 저장</b>되고, 폰·PC 어디서든 그대로 불러와요</span>
+      <button class="auth-btn" type="button" onclick="openAuthModal('login')">로그인</button>
+      <button class="auth-btn primary" type="button" onclick="openAuthModal('register')">회원가입</button>
+    </span>
+    <span id="auth-user-view" style="display:none;align-items:center;gap:8px;flex-wrap:wrap;width:100%;">
+      <span class="auth-who" id="auth-who">👤 내 계정</span>
+      <span class="auth-hint" id="auth-song-count">저장곡 0곡</span>
+      <button class="auth-btn ghost" type="button" onclick="logoutAuth()">로그아웃</button>
+    </span>
   </div>
 
   <div class="tabs">
@@ -911,6 +1020,37 @@
     </div>
     <div class="grid" id="training-cards"></div>
   </section>
+</div>
+
+<div class="auth-modal-backdrop" id="auth-modal">
+  <div class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+      <div>
+        <h2 id="auth-modal-title">로그인</h2>
+        <div style="font-size:11.5px;color:var(--muted);" id="auth-modal-sub">내 계정에 저장된 트레이닝 곡을 불러와요</div>
+      </div>
+      <button class="auth-btn ghost" type="button" onclick="closeAuthModal()" aria-label="닫기">✕</button>
+    </div>
+    <div class="auth-tabs">
+      <button type="button" id="auth-tab-login" class="active" onclick="setAuthMode('login')">로그인</button>
+      <button type="button" id="auth-tab-register" onclick="setAuthMode('register')">회원가입</button>
+    </div>
+    <div class="auth-field">
+      <label for="auth-id">아이디 또는 이메일</label>
+      <input id="auth-id" type="text" autocomplete="username" autocapitalize="none" placeholder="예: suwan 또는 badyst83@gmail.com" />
+    </div>
+    <div class="auth-field" id="auth-nick-field" style="display:none;">
+      <label for="auth-nick">닉네임 (선택)</label>
+      <input id="auth-nick" type="text" maxlength="24" placeholder="케이" />
+    </div>
+    <div class="auth-field">
+      <label for="auth-pw">비밀번호</label>
+      <input id="auth-pw" type="password" autocomplete="current-password" placeholder="4자 이상" />
+    </div>
+    <div class="auth-msg" id="auth-msg"></div>
+    <button class="auth-submit" id="auth-submit" type="button" onclick="submitAuth()">로그인</button>
+    <div style="font-size:11px;color:var(--muted);margin-top:9px;line-height:1.45;">분석한 곡과 가사가 계정에 저장되고, 로그인할 때마다 자동으로 불러와요. 지운 곡은 다시 나타나지 않아요.</div>
+  </div>
 </div>
 
 <div class="yt-modal-backdrop" id="yt-edit-modal">
@@ -2153,6 +2293,180 @@ function renderTrainPresets() {
   });
 }
 
+/* ===== 계정(회원가입·로그인)과 계정별 저장곡 =====
+   로그인 토큰은 localStorage 에 보관해 새로고침·재방문에도 유지되고,
+   로그인할 때마다 /api/load 로 그 계정의 저장곡을 불러온다. */
+const AUTH_TOKEN_KEY = "vn_auth_token";
+const AUTH_USER_KEY = "vn_auth_user";
+let authToken = "";
+let authUser = null;
+let authMode = "login";
+
+function vnApiBase() {
+  try { if (typeof API_BASE === "string" && API_BASE) return API_BASE; } catch (e) {}
+  return "";
+}
+function vnApiUrl(path) { return vnApiBase() + String(path).replace(/^\/+/, ""); }
+function authHeaders(extra) {
+  const h = Object.assign({}, extra || {});
+  if (authToken) h["Authorization"] = "Bearer " + authToken;
+  return h;
+}
+function loadStoredAuth() {
+  try {
+    authToken = localStorage.getItem(AUTH_TOKEN_KEY) || "";
+    authUser = JSON.parse(localStorage.getItem(AUTH_USER_KEY) || "null");
+  } catch (e) { authToken = ""; authUser = null; }
+  if (!authToken) authUser = null;
+}
+function saveAuth(token, user) {
+  authToken = token || "";
+  authUser = user || null;
+  try {
+    if (authToken) localStorage.setItem(AUTH_TOKEN_KEY, authToken); else localStorage.removeItem(AUTH_TOKEN_KEY);
+    if (authUser) localStorage.setItem(AUTH_USER_KEY, JSON.stringify(authUser)); else localStorage.removeItem(AUTH_USER_KEY);
+  } catch (e) {}
+  renderAuthBar();
+}
+function countSavedSongs() {
+  try { return trainSongs.filter(s => s && s.saved).length; } catch (e) { return 0; }
+}
+function renderAuthBar() {
+  const guest = document.getElementById("auth-guest-view");
+  const mine = document.getElementById("auth-user-view");
+  if (!guest || !mine) return;
+  if (authUser) {
+    guest.style.display = "none";
+    mine.style.display = "flex";
+    const who = document.getElementById("auth-who");
+    if (who) who.textContent = "👤 " + (authUser.nickname || authUser.email || "내 계정") + " 님";
+    const cnt = document.getElementById("auth-song-count");
+    if (cnt) cnt.textContent = "저장곡 " + countSavedSongs() + "곡 · 어느 기기에서든 불러와요";
+  } else {
+    guest.style.display = "flex";
+    mine.style.display = "none";
+  }
+}
+function authMsg(text, kind) {
+  const el = document.getElementById("auth-msg");
+  if (!el) return;
+  el.textContent = text || "";
+  el.className = "auth-msg" + (kind ? " " + kind : "");
+}
+function setAuthMode(mode) {
+  authMode = mode === "register" ? "register" : "login";
+  const isReg = authMode === "register";
+  const tl = document.getElementById("auth-tab-login");
+  const tr = document.getElementById("auth-tab-register");
+  if (tl) tl.className = isReg ? "" : "active";
+  if (tr) tr.className = isReg ? "active" : "";
+  const title = document.getElementById("auth-modal-title");
+  if (title) title.textContent = isReg ? "회원가입" : "로그인";
+  const sub = document.getElementById("auth-modal-sub");
+  if (sub) sub.textContent = isReg ? "아이디(또는 이메일)와 비밀번호만 있으면 바로 시작해요" : "내 계정에 저장된 트레이닝 곡을 불러와요";
+  const nick = document.getElementById("auth-nick-field");
+  if (nick) nick.style.display = isReg ? "block" : "none";
+  const submit = document.getElementById("auth-submit");
+  if (submit) submit.textContent = isReg ? "가입하고 시작하기" : "로그인";
+  authMsg("");
+}
+function openAuthModal(mode) {
+  setAuthMode(mode || "login");
+  const m = document.getElementById("auth-modal");
+  if (m) m.classList.add("open");
+  setTimeout(() => { const el = document.getElementById("auth-id"); if (el) el.focus(); }, 80);
+}
+function closeAuthModal() {
+  const m = document.getElementById("auth-modal");
+  if (m) m.classList.remove("open");
+  authMsg("");
+}
+async function submitAuth() {
+  const idEl = document.getElementById("auth-id");
+  const pwEl = document.getElementById("auth-pw");
+  const nickEl = document.getElementById("auth-nick");
+  const btn = document.getElementById("auth-submit");
+  const ident = (idEl && idEl.value || "").trim();
+  const pw = (pwEl && pwEl.value || "");
+  const isReg = authMode === "register";
+  if (!ident || !pw) { authMsg("아이디(또는 이메일)와 비밀번호를 입력해 줘!", "err"); return; }
+  if (btn) { btn.disabled = true; btn.textContent = isReg ? "가입 중..." : "로그인 중..."; }
+  authMsg("");
+  try {
+    const r = await fetch(vnApiUrl(isReg ? "api/auth/register" : "api/auth/login"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: ident,
+        password: pw,
+        nickname: isReg ? ((nickEl && nickEl.value) || "").trim() : ""
+      })
+    });
+    const d = await r.json().catch(() => null);
+    if (!d || !d.ok) {
+      authMsg((d && d.error) || "지금은 연결이 안 돼. 잠시 뒤 다시 시도해 줘!", "err");
+      return;
+    }
+    saveAuth(d.token, d.user);
+    closeAuthModal();
+    if (pwEl) pwEl.value = "";
+    await loadMySongs();
+    const st = document.getElementById("train-status");
+    if (st) {
+      const name = (d.user && (d.user.nickname || d.user.email)) || "";
+      st.textContent = (isReg ? "🎉 가입 완료! " : "👋 로그인 완료! ") + (name ? name + " 님, " : "")
+        + "저장곡 " + countSavedSongs() + "곡을 불러왔어.";
+    }
+  } catch (e) {
+    authMsg("네트워크 연결을 확인해 줘!", "err");
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = authMode === "register" ? "가입하고 시작하기" : "로그인"; }
+  }
+}
+async function loadMySongs() {
+  if (!authToken) return false;
+  try {
+    const r = await fetch(vnApiUrl("api/load"), { headers: authHeaders(), cache: "no-store" });
+    if (r.status === 401 || r.status === 403) { saveAuth("", null); return false; }
+    const d = await r.json().catch(() => null);
+    if (!d || !d.ok) return false;
+    if (d.user) { authUser = d.user; saveAuth(authToken, d.user); }
+    const server = (d.songs || []).map(s => Object.assign({}, s, { saved: true }));
+    const keep = trainSongs.filter(s => s && !s.saved);
+    trainSongs = server.concat(keep);
+    renderTrainingCards();
+    renderAuthBar();
+    return true;
+  } catch (e) { return false; }
+}
+function logoutAuth() {
+  saveAuth("", null);
+  trainSongs = trainSongs.filter(s => s && !s.saved);
+  renderTrainingCards();
+  renderAuthBar();
+  const st = document.getElementById("train-status");
+  if (st) st.textContent = "로그아웃했어. 저장곡은 계정에 그대로 남아 있으니까 다시 로그인하면 불러와져!";
+}
+(async function initAuth() {
+  loadStoredAuth();
+  renderAuthBar();
+  if (!authToken) return;
+  try {
+    const r = await fetch(vnApiUrl("api/auth/me"), { headers: authHeaders(), cache: "no-store" });
+    if (r.status === 401 || r.status === 403) { saveAuth("", null); return; }
+    const d = await r.json().catch(() => null);
+    if (d && d.ok) {
+      authUser = d.user;
+      const server = (d.songs || []).map(s => Object.assign({}, s, { saved: true }));
+      const keep = trainSongs.filter(s => s && !s.saved);
+      trainSongs = server.concat(keep);
+      try { localStorage.setItem(AUTH_USER_KEY, JSON.stringify(d.user)); } catch (e) {}
+      renderTrainingCards();
+      renderAuthBar();
+    }
+  } catch (e) {}
+})();
+
 async function analyzeYouTubeSong() {
   const input = document.getElementById("yt-input");
   const status = document.getElementById("train-status");
@@ -2174,18 +2488,28 @@ async function analyzeYouTubeSong() {
   try {
     const res = await fetch(`${API_BASE}api/analyze`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ query: q })
     });
     const data = await res.json();
     if (!data.ok || !data.song) {
       status.textContent = data.error || "분석에 실패했어요.";
     } else {
+      if (data.song && !data.saved) data.song.saved = false;
       trainSongs.unshift(data.song);
       input.value = "";
-      status.textContent = data.song.lyrics.length
-        ? `✅ "${data.song.title}" 가사·중복표현까지 준비 완료!`
-        : `⚠️ "${data.song.title}" 공개 가사를 못 찾았어요. 아래 곡 카드 하단에서 가사를 직접 붙여넣을 수 있어요!`;
+      const title = data.song.title || q;
+      if (data.saved) {
+        status.innerHTML = data.song.lyrics.length
+          ? `✅ "${title}" 가사·중복표현까지 준비 완료! <b style="color:var(--jade);">계정에 저장했어요.</b>`
+          : `⚠️ "${title}" 공개 가사를 못 찾았어요. 카드 하단에서 가사를 직접 붙여넣어 저장해 봐!`;
+      } else {
+        status.innerHTML = (data.song.lyrics.length
+          ? `✅ "${title}" 분석 완료! `
+          : `⚠️ "${title}" 공개 가사를 못 찾았어요. `)
+          + `<b style="color:var(--gold);">로그인하면 이 곡이 계정에 영구 저장돼요.</b> `
+          + `<button class="auth-btn primary" type="button" style="margin-top:6px;" onclick="openAuthModal('login')">지금 로그인</button>`;
+      }
       renderTrainingCards();
     }
   } catch (e) {
@@ -2212,13 +2536,17 @@ async function saveCardCustomLyrics(sIdx) {
   try {
     const res = await fetch(`${API_BASE}api/update_lyrics`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ id: song.id, custom_lyrics: raw })
     });
     const data = await res.json();
     if (data.ok) {
       song.lyrics = data.lyrics || [];
       song.idioms = data.idioms || [];
+      if (data.login_required) {
+        const st = document.getElementById("train-status");
+        if (st) st.innerHTML = `<b style="color:var(--gold);">${data.notice || "로그인하면 이 가사가 계정에 저장돼요."}</b> <button class="auth-btn primary" type="button" onclick="openAuthModal('login')">지금 로그인</button>`;
+      }
       renderTrainingCards();
     }
   } catch (e) {}
@@ -2631,14 +2959,27 @@ async function deleteTrainSong(sIdx) {
   if (!song) return;
   trainSongs.splice(sIdx, 1);
   renderTrainingCards();
+  renderAuthBar();
   if (typeof song.id === "number") {
     try {
-      await fetch(`${API_BASE}api/delete`, {
+      const r = await fetch(`${API_BASE}api/delete`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ id: song.id })
       });
-    } catch (e) {}
+      const d = await r.json().catch(() => null);
+      if (!r.ok || (d && !d.ok)) {
+        trainSongs.splice(sIdx, 0, song);
+        renderTrainingCards();
+        renderAuthBar();
+        const st = document.getElementById("train-status");
+        if (st) st.textContent = (d && d.error) || "삭제하지 못했어요. 잠시 뒤 다시 시도해 줘!";
+      }
+    } catch (e) {
+      trainSongs.splice(sIdx, 0, song);
+      renderTrainingCards();
+      renderAuthBar();
+    }
   }
 }
 
