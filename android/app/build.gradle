@@ -1,0 +1,80 @@
+// 베트남 트레이닝 - 앱 모듈
+// 웹앱(https://badyst83-cmyk7.github.io/vn-studio/)을 WebView로 감싼 껍데기 앱.
+// 웹 쪽을 고치면 앱 재설치 없이 바로 반영된다.
+plugins {
+    id 'com.android.application'
+}
+
+def keystorePropsFile = rootProject.file("keystore.properties")
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
+android {
+    namespace 'com.klba.vnstudio'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.klba.vnstudio'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0.0'
+        // 한국어 앱. 기기 언어와 무관하게 한국어 리소스를 쓴다.
+        resourceConfigurations += ['ko', 'en']
+    }
+
+    signingConfigs {
+        release {
+            if (keystorePropsFile.exists()) {
+                storeFile rootProject.file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+                storeType keystoreProps['storeType'] ?: 'PKCS12'
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (keystorePropsFile.exists()) {
+                signingConfig signingConfigs.release
+            }
+        }
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+
+    // 산출물 이름을 고정 (CI 스크립트가 이 이름으로 업로드한다)
+    applicationVariants.all { variant ->
+        variant.outputs.all { output ->
+            if (variant.buildType.name == 'release') {
+                outputFileName = "vn-studio-release.apk"
+            }
+        }
+    }
+}
+
+dependencies {
+    // 프레임워크 API만 사용한다 (androidx 의존성 없음) - 빌드가 가볍고 빠르다.
+}

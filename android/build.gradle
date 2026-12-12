@@ -1,0 +1,4 @@
+// 베트남 트레이닝 앱 (WebView 래퍼) - 루트 빌드 스크립트
+plugins {
+    id 'com.android.application' version '8.5.2' apply false
+}
