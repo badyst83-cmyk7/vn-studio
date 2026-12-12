@@ -69,3 +69,6 @@ GitHub Pages는 `gh-pages` 브랜치를 바라봅니다.
 - 유튜브·번역·챗지피티 같은 외부 링크는 앱 밖(유튜브 앱·브라우저)에서 열립니다.
 - 소스: `android/` (패키지 `com.klba.vnstudio`, 앱 이름 `베트남 트레이닝`, minSdk 24 / targetSdk 34)
 - 다시 빌드: Actions → **Build APK** 실행, 또는 `cd android && ./gradlew assembleRelease`
+
+> 참고: GitHub은 릴리스 파일 이름에 한글을 허용하지 않아(비ASCII 문자를 지움) 배포 파일은
+> `vn-studio-1.0.0.apk` 처럼 영문 이름으로 올라갑니다. 내려받은 뒤 이름을 바꿔도 설치는 그대로 됩니다.
