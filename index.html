@@ -2448,6 +2448,13 @@ function logoutAuth() {
   if (st) st.textContent = "로그아웃했어. 저장곡은 계정에 그대로 남아 있으니까 다시 로그인하면 불러와져!";
 }
 (async function initAuth() {
+  try {
+    const isStatic = (typeof IS_STATIC_BUILD !== "undefined") && !!IS_STATIC_BUILD;
+    if (!isStatic) {
+      const hint = document.querySelector("#auth-guest-view .auth-hint");
+      if (hint) hint.textContent = "🔐 로그인하면 분석한 곡이 이 기기의 내 계정에 저장되고, 다시 열 때 그대로 불러와요";
+    }
+  } catch (e) {}
   loadStoredAuth();
   renderAuthBar();
   if (!authToken) return;
