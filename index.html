@@ -58,7 +58,7 @@
     color: var(--text);
     font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
     line-height: 1.48;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
   .app {
     max-width: 960px;
@@ -484,6 +484,11 @@
     border-radius: 12px;
     padding: 4px;
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.72);
+  }
+  .lyrics-box.open, .train-lyrics-box.open {
+    max-height: 52vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 </style>
 </head>
@@ -2467,7 +2472,7 @@ async function openCardPlayer(btn, songKey, kind) {
   const isWebViewBrowser = (location.protocol === "http:" || location.protocol === "https:") && !/pickle/i.test(navigator.userAgent);
   if (vid && isWebViewBrowser) {
     // 일반 브라우저(크롬·삼성인터넷)에서는 화면 안에서 바로 재생
-    box.innerHTML = `<iframe src="https://www.youtube.com/embed/${vid}?autoplay=1&playsinline=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+    box.innerHTML = `<iframe src="https://www.youtube.com/embed/${vid}?autoplay=1&playsinline=1&rel=0" referrerpolicy="origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
   } else {
     const why = vid
       ? (IS_STATIC_BUILD
