@@ -2134,6 +2134,15 @@ function syncHomeHero() {
   hero.style.display = onHome ? "block" : "none";
 }
 
+/* 단계가 바뀌어 히어로가 사라질 때 화면이 엉뚱한 곳에 남지 않도록 머리글로 이동 */
+function scrollToConvHead() {
+  const h = document.querySelector("#panel-talk .conv-head");
+  if (!h) return;
+  const y = h.getBoundingClientRect().top + window.scrollY - 62;
+  if (y < 0) return;
+  window.scrollTo({ top: y, behavior: "smooth" });
+}
+
 function renderTalkCats() {
   showConvStep(1);
   document.getElementById("conv-step-badge").textContent = "STEP 1 · 상황 선택";
@@ -2176,6 +2185,7 @@ function renderTalkCats() {
       renderConvSentences(false);
     });
   }
+  if (document.readyState !== "loading") scrollToConvHead();
 }
 
 function renderConvLevels() {
@@ -2207,6 +2217,7 @@ function renderConvLevels() {
       renderConvSentences(true);
     });
   });
+  scrollToConvHead();
 }
 
 function pickRandomSentences() {
