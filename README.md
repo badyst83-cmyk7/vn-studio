@@ -60,3 +60,15 @@ GitHub Pages는 `gh-pages` 브랜치를 바라봅니다.
 - `index.html` — 앱 전체(한 파일)
 - `audio/` — 원어민 녹음 MP3 78개 (곡 제목·가수·핵심 단어·회화 문장)
 - `server/` — 무료 백엔드(Vercel) 배포용 소스
+
+## 안드로이드 앱 (APK)
+- 설치 파일: [Releases](https://github.com/badyst83-cmyk7/vn-studio/releases) 에서 **`베트남-트레이닝.apk`** 를 내려받아 휴대폰에서 열면 설치됩니다.
+  (처음 한 번은 "출처를 알 수 없는 앱" 설치 허용을 켜야 합니다.)
+- 앱은 이 웹앱을 WebView로 띄우는 껍데기라서, **웹을 고치면 앱 재설치 없이 바로 반영**됩니다.
+- 마이크(발음 채점)는 앱에서도 동작합니다 — 첫 사용 때 마이크 권한을 허용해 주세요.
+- 유튜브·번역·챗지피티 같은 외부 링크는 앱 밖(유튜브 앱·브라우저)에서 열립니다.
+- 소스: `android/` (패키지 `com.klba.vnstudio`, 앱 이름 `베트남 트레이닝`, minSdk 24 / targetSdk 34)
+- 다시 빌드: Actions → **Build APK** 실행, 또는 `cd android && ./gradlew assembleRelease`
+
+> 참고: GitHub은 릴리스 파일 이름에 한글을 허용하지 않아(비ASCII 문자를 지움) 배포 파일은
+> `vn-studio-1.0.0.apk` 처럼 영문 이름으로 올라갑니다. 내려받은 뒤 이름을 바꿔도 설치는 그대로 됩니다.
