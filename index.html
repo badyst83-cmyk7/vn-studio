@@ -966,19 +966,8 @@
   .dock .tab-btn.active {
     border: 0;
     color: var(--rose);
-    background: radial-gradient(130% 92% at 50% 0%, rgba(225, 29, 72, 0.10) 0%, rgba(225, 29, 72, 0.035) 55%, rgba(225, 29, 72, 0) 80%);
-  }
-  .dock .tab-btn.active::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 44px;
-    height: 3px;
-    border-radius: 0 0 3px 3px;
-    background: var(--rose);
-    box-shadow: 0 2px 8px rgba(225, 29, 72, 0.35);
+    background: radial-gradient(130% 92% at 50% 0%, rgba(225, 29, 72, 0.11) 0%, rgba(225, 29, 72, 0.035) 55%, rgba(225, 29, 72, 0) 80%);
+    box-shadow: inset 0 3px 0 var(--rose);   /* 활성 탭 표시: 칸 폭 전체 상단 라인 */
   }
   .dock-ico { font-size: 22px; line-height: 1.1; opacity: 0.9; }
   .dock-label {
@@ -994,13 +983,11 @@
   @media (prefers-color-scheme: dark) {
     .dock .tab-btn { color: #cbd5e1; }
     .dock .tab-btn.active { background: radial-gradient(130% 92% at 50% 0%, rgba(251, 113, 133, 0.18) 0%, rgba(251, 113, 133, 0.05) 55%, rgba(251, 113, 133, 0) 80%); }
-    .dock .tab-btn.active::before { box-shadow: 0 2px 8px rgba(251, 113, 133, 0.45); }
   }
   /* 초소형(≤330px) 화면: 한 줄을 지키면서도 칸을 넘지 않게 살짝 줄인다 */
   @media (max-width: 330px) {
     .dock .tab-btn { padding: 11px 2px 12px; }
     .dock .tab-btn, .dock-label { font-size: 14px; letter-spacing: -0.4px; }
-    .dock .tab-btn.active::before { width: 38px; }
   }
   @media (min-width: 720px) {
     .dock { background: transparent; border-top: 0; box-shadow: none; padding: 0 0 16px; }
