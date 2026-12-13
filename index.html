@@ -69,7 +69,7 @@
   .app {
     max-width: 960px;
     margin: 0 auto;
-    padding: 6px 14px calc(104px + env(safe-area-inset-bottom));
+    padding: 6px 14px calc(118px + env(safe-area-inset-bottom));
   }
   .hero {
     background: linear-gradient(135deg, #991b1b 0%, #c82820 55%, #b45309 100%);
@@ -949,22 +949,57 @@
   }
   .dock-inner { max-width: 960px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); }
   .dock .tab-btn {
+    position: relative;
     border: 0;
     background: transparent;
     border-radius: 0;
-    padding: 9px 4px 8px;
+    padding: 12px 4px 13px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 3px;
-    color: var(--muted);
-    font-size: 10.5px;
+    gap: 5px;
+    color: #4a4054;          /* 비활성도 또렷하게 읽히도록 진한 차콜 */
+    font-size: 15px;
     font-weight: 800;
     letter-spacing: -0.2px;
   }
-  .dock .tab-btn.active { background: transparent; color: var(--rose); border: 0; }
-  .dock-ico { font-size: 19px; line-height: 1.1; opacity: 0.82; }
+  .dock .tab-btn.active {
+    border: 0;
+    color: var(--rose);
+    background: linear-gradient(180deg, rgba(225, 29, 72, 0.09) 0%, rgba(225, 29, 72, 0) 66%);
+  }
+  .dock .tab-btn.active::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 44px;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    background: var(--rose);
+  }
+  .dock-ico { font-size: 22px; line-height: 1.1; opacity: 0.9; }
+  .dock-label {
+    display: block;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1.25;
+    letter-spacing: -0.2px;
+    white-space: nowrap;      /* 좁은 화면에서도 두 줄로 접히지 않게 */
+  }
   .dock .tab-btn.active .dock-ico { opacity: 1; }
+  .dock .tab-btn.active .dock-label { letter-spacing: -0.3px; }
+  @media (prefers-color-scheme: dark) {
+    .dock .tab-btn { color: #cbd5e1; }
+    .dock .tab-btn.active { background: linear-gradient(180deg, rgba(251, 113, 133, 0.16) 0%, rgba(251, 113, 133, 0) 66%); }
+  }
+  /* 초소형(≤330px) 화면: 한 줄을 지키면서도 칸을 넘지 않게 살짝 줄인다 */
+  @media (max-width: 330px) {
+    .dock .tab-btn { padding: 11px 2px 12px; }
+    .dock .tab-btn, .dock-label { font-size: 14px; letter-spacing: -0.4px; }
+    .dock .tab-btn.active::before { width: 38px; }
+  }
   @media (min-width: 720px) {
     .dock { background: transparent; border-top: 0; box-shadow: none; padding: 0 0 16px; }
     .dock-inner {
