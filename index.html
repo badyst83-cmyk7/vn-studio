@@ -3614,6 +3614,12 @@ function openResetView(mode) {
   const idEl = document.getElementById("reset-id");
   const authIdEl = document.getElementById("auth-id");
   if (idEl && authIdEl && !idEl.value) idEl.value = (authIdEl.value || "").trim();
+  /* 화면을 열 때마다 비밀번호 칸은 비우고 시작한다(앞서 친 값이 남아 있지 않게) */
+  ["reset-code", "reset-pw", "reset-pw2"].forEach(function (fid) {
+    const el = document.getElementById(fid);
+    if (el) el.value = "";
+  });
+  setPwHint("reset-pw2-msg", "", "");
   const isToken = resetMode === "token";
   if (idField) idField.style.display = isToken ? "none" : "block";
   if (codeField) codeField.style.display = isToken ? "none" : "block";
