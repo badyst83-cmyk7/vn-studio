@@ -2,7 +2,7 @@
 <html lang="ko" data-wide>
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>베트남 가수 만들기</title>
 <meta name="description" content="베트남 방송 멘트와 회화 문장을 원어민 음성으로 듣고, 마이크로 따라 말해 발음을 채점받고, V-POP 인기곡의 뮤비·가라오케를 바로 보는 트레이닝 웹앱">
 <meta name="theme-color" content="#e11d48">
@@ -1621,7 +1621,7 @@
         <button class="btn jade" type="button" onclick="startAivMic()" style="font-size:11.5px;padding:6px 10px;">🎤 마이크로 말하기</button>
       </div>
       <div style="display:flex;gap:6px;">
-        <input id="aiv-input" type="text" placeholder="베트남어나 한국어로 편하게 대답해 봐! (키보드 마이크도 OK)" style="flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:13px;" onkeydown="if(event.key==='Enter')sendAivInput()">
+        <input id="aiv-input" type="text" placeholder="베트남어나 한국어로 편하게 대답해 봐! (키보드 마이크도 OK)" style="flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:13px;" onkeydown="if(event.key==='Enter'&&!event.isComposing&&event.keyCode!==229)sendAivInput()">
         <button class="btn primary" id="aiv-send-btn" type="button" onclick="sendAivInput()">전송</button>
       </div>
     </div>
@@ -3308,7 +3308,16 @@ function openAuthModal(mode) {
   setAuthMode(mode || "login");
   const m = document.getElementById("auth-modal");
   if (m) m.classList.add("open");
-  setTimeout(() => { const el = document.getElementById("auth-id"); if (el) el.focus(); }, 80);
+  /* 안드로이드 WebView·크롬은 사용자 제스처 밖에서(타이머로) 포커스를 옮기면
+     키보드가 붙지 않거나, 방금 열린 키보드의 입력 연결이 끊겨 글자가 안 들어간다.
+     그래서 터치 기기에서는 자동 포커스를 주지 않고, 칸을 직접 눌렀을 때만 키보드가 열리게 둔다.
+     (마우스·키보드로 쓰는 화면에서는 바로 입력할 수 있게 포커스를 준다) */
+  let touch = false;
+  try { touch = ("ontouchstart" in window) || (window.matchMedia && window.matchMedia("(pointer: coarse)").matches); } catch (e) {}
+  if (!touch) {
+    const el = document.getElementById("auth-id");
+    if (el) { try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (e2) {} } }
+  }
 }
 function closeAuthModal() {
   const m = document.getElementById("auth-modal");
@@ -5408,9 +5417,25 @@ function startAivMic() {
     }
     var input = document.getElementById("chat-input");
     if (input) {
-      input.addEventListener("keydown", function (e) { if (e.key === "Enter") chatSend(); });
-      input.addEventListener("focus", function () {
-        if (!loggedIn()) { input.blur(); openAuthModal("login"); }
+      input.setAttribute("enterkeyhint", "send");
+      input.setAttribute("autocomplete", "off");
+      input.setAttribute("autocorrect", "off");
+      input.setAttribute("spellcheck", "false");
+      input.addEventListener("keydown", function (e) {
+        /* 한글·베트남어를 조합하는 중의 Enter는 조합 확정용이므로 전송하지 않는다 */
+        if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
+        e.preventDefault();
+        chatSend();
+      });
+      /* 로그인 전: 예전에는 focus → blur → 모달 자동 포커스로 키보드의 입력 연결이 끊겨
+         글자가 안 들어갔다. 이제는 입력칸에 포커스를 잡지 않고 바로 로그인 창을 띄운다. */
+      input.addEventListener("pointerdown", function (e) {
+        if (loggedIn()) return;
+        e.preventDefault();
+        openAuthModal("login");
+      });
+      input.addEventListener("click", function () {
+        if (!loggedIn()) openAuthModal("login");
       });
     }
     var send = document.getElementById("chat-send");
@@ -5729,6 +5754,138 @@ function startAivMic() {
 })();
 </script>
 <!-- vn7:features:end -->
+<!-- vn9:input-fix:start -->
+<style>
+  /* ── v9: 입력 즉시 반응 — 입력창이 막히거나 늦게 들어가는 문제 ───────────────
+     미니앱 WebView·안드로이드 크롬이 user-select:none 이나 포인터 차단을 걸어도
+     입력칸에서는 항상 선택·포커스·입력이 되게 한다. */
+  input, textarea, select, [contenteditable="true"] {
+    -webkit-user-select: text !important;
+    -moz-user-select: text !important;
+    -ms-user-select: text !important;
+    user-select: text !important;
+    -webkit-touch-callout: default !important;
+    pointer-events: auto !important;
+    touch-action: manipulation;
+    scroll-margin: 96px 0 150px;
+  }
+  input:not([type="checkbox"]):not([type="radio"]), textarea {
+    opacity: 1 !important;
+    -webkit-text-fill-color: currentColor;
+  }
+  /* 지금 치는 칸이 한눈에 보이게 (입력이 되고 있는지 바로 확인되도록) */
+  input:focus, textarea:focus {
+    outline: none;
+    border-color: var(--rose, #e11d48) !important;
+    box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.18);
+  }
+  /* 키를 누를 때마다 다시 그리는 반투명 블러는 안드로이드 WebView에서 글자를 늦춘다 */
+  .topbar, .yt-player-bar.floating, .auth-modal-backdrop, .auth-modal-backdrop.open {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .auth-modal-backdrop, .auth-modal-backdrop.open { background: rgba(22, 18, 26, 0.62); }
+</style>
+<script>
+/* ===== v9: 입력 즉시 반응 ====================================================
+   1) 터치 기기에서 타이머로 포커스를 옮기지 않는다 — 키보드 입력 연결이 끊기는 원인.
+   2) 입력칸마다 user-select / pointer-events 를 인라인 !important 로 한 번 더 보장.
+   3) 키보드가 올라와 지금 치는 칸이 가려지면 화면을 맞춘다.
+   4) 한글·베트남어를 조합하는 중의 Enter 로 반쪽 글자가 전송되지 않게 한다.
+   ========================================================================== */
+(function () {
+  "use strict";
+
+  function isField(el) {
+    if (!el || el.disabled) return false;
+    var t = el.tagName;
+    return t === "INPUT" || t === "TEXTAREA" || el.isContentEditable === true;
+  }
+
+  function unlock(el) {
+    if (!isField(el)) return;
+    try {
+      el.style.setProperty("-webkit-user-select", "text", "important");
+      el.style.setProperty("user-select", "text", "important");
+      el.style.setProperty("pointer-events", "auto", "important");
+    } catch (e) {}
+  }
+
+  /* 키보드(visualViewport)가 올라와 칸이 가려지면 화면 가운데로 끌어 올린다 */
+  function keepInView(el, delay) {
+    if (!isField(el)) return;
+    setTimeout(function () {
+      try {
+        var vv = window.visualViewport;
+        var r = el.getBoundingClientRect();
+        var bottom = vv ? vv.height : (window.innerHeight || 0);
+        if (r.bottom > bottom - 16 || r.top < 8) {
+          el.scrollIntoView({ block: "center", behavior: "auto" });
+        }
+      } catch (e) {}
+    }, delay || 260);
+  }
+
+  document.addEventListener("focusin", function (e) {
+    unlock(e.target);
+    keepInView(e.target, 280);
+  }, true);
+  document.addEventListener("pointerdown", function (e) {
+    if (isField(e.target)) unlock(e.target);
+  }, true);
+  if (window.visualViewport) {
+    try {
+      window.visualViewport.addEventListener("resize", function () {
+        keepInView(document.activeElement, 60);
+      });
+    } catch (e) {}
+  }
+
+  /* 아이디·비밀번호 칸: Enter 로 바로 다음 칸 / 로그인 진행 (조합 중 Enter는 무시) */
+  function onEnter(el, fn) {
+    if (!el || el.dataset.vn9Enter === "1") return;
+    el.dataset.vn9Enter = "1";
+    el.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
+      e.preventDefault();
+      try { fn(); } catch (e2) {}
+    });
+  }
+
+  function tuneAuthFields() {
+    var id = document.getElementById("auth-id");
+    var nick = document.getElementById("auth-nick");
+    var pw = document.getElementById("auth-pw");
+    [id, nick, pw].forEach(unlock);
+    if (id) {
+      id.setAttribute("enterkeyhint", "next");
+      id.setAttribute("autocapitalize", "none");
+      id.setAttribute("autocorrect", "off");
+      id.setAttribute("spellcheck", "false");
+    }
+    if (nick) { nick.setAttribute("enterkeyhint", "next"); nick.setAttribute("spellcheck", "false"); }
+    if (pw) { pw.setAttribute("enterkeyhint", "go"); pw.setAttribute("spellcheck", "false"); }
+    onEnter(id, function () {
+      if (nick && nick.offsetParent !== null) { nick.focus(); return; }
+      if (pw) pw.focus();
+    });
+    onEnter(nick, function () { if (pw) pw.focus(); });
+    onEnter(pw, function () { if (typeof submitAuth === "function") submitAuth(); });
+  }
+
+  function tuneAll() {
+    tuneAuthFields();
+    document
+      .querySelectorAll('input[type="text"], input[type="password"], input[type="search"], input[type="url"], input:not([type]), textarea')
+      .forEach(unlock);
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", tuneAll);
+  else tuneAll();
+  setTimeout(tuneAll, 700);   /* 화면이 다 만들어진 뒤 생기는 입력칸까지 */
+})();
+</script>
+<!-- vn9:input-fix:end -->
 </script>
 <script>
 /* ===== 정적 웹 배포 마무리 장치 ===== */
