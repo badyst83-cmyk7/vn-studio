@@ -4126,12 +4126,57 @@ function startAivMic() {
     }
     return chartSong(card);
   }
-  function findTrainingSong(key) {
+  function findTrainingSong(key, title, artist) {
     var list = (typeof trainSongs !== "undefined" && trainSongs) || [];
+    var nt = normKey(title);
+    var na = normKey(artist);
     for (var i = 0; i < list.length; i++) {
-      if (list[i] && songKeyOf(list[i]) === key) return list[i];
+      var s = list[i];
+      if (!s) continue;
+      if (songKeyOf(s) === key) return s;
+      if (nt && normKey(s.title) === nt && (!na || !s.artist || normKey(s.artist) === na)) return s;
     }
     return null;
+  }
+  function normKey(s) {
+    return String(s == null ? "" : s).toLowerCase().replace(/[^0-9a-z\u00c0-\u1ef9\uac00-\ud7a3]/g, "");
+  }
+  // 서버에서 불러온 곡에도 인기차트 키(song_key)·가사를 붙여 준다.
+  function prepareTrainSongs() {
+    if (typeof trainSongs === "undefined" || !trainSongs) return;
+    var seen = {}, keep = [];
+    trainSongs.forEach(function (s) {
+      if (!s) return;
+      if (s.id != null) {
+        var k = "id:" + s.id;
+        if (seen[k]) return;
+        seen[k] = 1;
+      }
+      keep.push(s);
+    });
+    if (keep.length !== trainSongs.length) {
+      trainSongs.length = 0;
+      keep.forEach(function (x) { trainSongs.push(x); });
+    }
+    var charts = (typeof CHARTS !== "undefined" && Array.isArray(CHARTS)) ? CHARTS : [];
+    trainSongs.forEach(function (s) {
+      if (!s) return;
+      if (!s.song_key && charts.length) {
+        for (var i = 0; i < charts.length; i++) {
+          if (normKey(charts[i].title) === normKey(s.title)) {
+            s.song_key = "chart-" + i;
+            s.chart_idx = i;
+            if (typeof CHART_TITLE_KO !== "undefined" && !s.title_ko) s.title_ko = CHART_TITLE_KO[i] || "";
+            if ((!s.lyrics || !s.lyrics.length) && typeof LYRICS_DATA !== "undefined" && LYRICS_DATA[i]) {
+              s.lyrics = LYRICS_DATA[i];
+              var pairs = s.lyrics.filter(function (x) { return x[0] !== "SEC"; });
+              if (typeof computeClientIdioms === "function") s.idioms = computeClientIdioms(pairs);
+            }
+            break;
+          }
+        }
+      }
+    });
   }
   function localSaved() {
     try { return JSON.parse(localStorage.getItem(LS_SAVED) || "[]") || []; } catch (e) { return []; }
@@ -4161,7 +4206,7 @@ function startAivMic() {
   function saveSongToTraining(song) {
     if (!song || !song.title) { toast("곡 정보를 찾지 못했어요."); return false; }
     var key = songKeyOf(song);
-    if (findTrainingSong(key)) {
+    if (findTrainingSong(key, song.title, song.artist)) {
       toast("이미 내 트레이닝에 있어요.");
       return true;
     }
@@ -5307,7 +5352,17 @@ function startAivMic() {
       return r;
     };
   }
-  wrapFn("renderTrainingCards", function () { enhanceTrainCards(); });
+  // render: 먼저 곡 목록을 정리한 뒤 원래 렌더를 부르고, 끝나면 카드에 버튼을 붙인다.
+  (function () {
+    var orig = window.renderTrainingCards;
+    if (typeof orig !== "function") return;
+    window.renderTrainingCards = function () {
+      try { prepareTrainSongs(); } catch (e) {}
+      var r = orig.apply(this, arguments);
+      try { enhanceTrainCards(); } catch (e) {}
+      return r;
+    };
+  })();
   wrapFn("saveAuth", function () { onAuthChanged(); });
   wrapFn("renderAuthBar", function () { renderChatGate(); });
   // 플레이어 안의 기존 '경로 수정' 팝업으로 바꿔도 계정에도 저장되게
