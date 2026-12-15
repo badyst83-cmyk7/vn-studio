@@ -229,6 +229,63 @@
   .auth-msg { font-size: 12px; min-height: 16px; margin: 2px 0 8px; color: var(--muted); }
   .auth-msg.err { color: #f87171; }
   .auth-msg.ok { color: var(--jade); }
+  /* 비밀번호 확인·복구 코드 안내 (v10) */
+  .auth-hint { font-size: 11px; color: var(--muted); line-height: 1.45; margin-top: 4px; }
+  .auth-hint.bad { color: #f87171; font-weight: 700; }
+  .auth-hint.good { color: var(--jade); }
+  .auth-tip {
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--text);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin: 12px 0 10px;
+  }
+  .auth-link {
+    display: block;
+    width: 100%;
+    margin-top: 9px;
+    padding: 8px 6px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    text-align: center;
+    cursor: pointer;
+  }
+  .auth-link:active { color: var(--text); }
+  .auth-mini-btn {
+    width: 100%;
+    padding: 9px;
+    border-radius: 11px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .auth-mini-btn:disabled { opacity: 0.6; }
+  .auth-code {
+    margin: 4px 0 10px;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px dashed var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 19px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    text-align: center;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    -webkit-user-select: text !important;
+    user-select: text !important;
+  }
   .auth-submit {
     width: 100%;
     padding: 11px;
@@ -693,7 +750,7 @@
     color: #fff;
     box-shadow: 0 6px 16px rgba(225, 29, 72, 0.26);
   }
-  .auth-who {
+  .auth-who, .auth-tap {
     font-size: 12.5px;
     font-weight: 800;
     white-space: nowrap;
@@ -701,6 +758,8 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  .auth-tap { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .auth-tap:active { opacity: 0.6; }
   #auth-song-count { font-size: 11px; color: var(--muted); white-space: nowrap; }
   @media (max-width: 440px) { #auth-song-count { display: none; } }
   @media (max-width: 370px) {
@@ -1258,7 +1317,7 @@
       <button class="auth-btn primary" type="button" onclick="openAuthModal('register')">회원가입</button>
     </span>
     <span id="auth-user-view" class="auth-slot" style="display:none;">
-      <span class="auth-who" id="auth-who">👤 내 계정</span>
+      <span class="auth-tap" id="auth-who" role="button" tabindex="0" onclick="openAccountView()" title="내 계정 · 복구 코드와 비밀번호">👤 내 계정</span>
       <span class="auth-hint" id="auth-song-count">저장곡 0곡</span>
       <button class="auth-btn ghost" type="button" onclick="logoutAuth()">로그아웃</button>
     </span>
@@ -1918,13 +1977,14 @@
       </div>
       <button class="auth-btn ghost" type="button" onclick="closeAuthModal()" aria-label="닫기">✕</button>
     </div>
-    <div class="auth-tabs">
+    <div id="auth-form-view">
+    <div class="auth-tabs" id="auth-mode-tabs">
       <button type="button" id="auth-tab-login" class="active" onclick="setAuthMode('login')">로그인</button>
       <button type="button" id="auth-tab-register" onclick="setAuthMode('register')">회원가입</button>
     </div>
     <div class="auth-field">
       <label for="auth-id">아이디 또는 이메일</label>
-      <input id="auth-id" type="text" autocomplete="username" autocapitalize="none" placeholder="예: suwan 또는 badyst83@gmail.com" />
+      <input id="auth-id" type="text" autocomplete="username" autocapitalize="none" placeholder="예: hanoi_fan 또는 hello@example.com" />
     </div>
     <div class="auth-field" id="auth-nick-field" style="display:none;">
       <label for="auth-nick">닉네임 (선택)</label>
@@ -1934,9 +1994,80 @@
       <label for="auth-pw">비밀번호</label>
       <input id="auth-pw" type="password" autocomplete="current-password" placeholder="4자 이상" />
     </div>
+    <div class="auth-field" id="auth-pw2-field" style="display:none;">
+      <label for="auth-pw2">비밀번호 확인</label>
+      <input id="auth-pw2" type="password" autocomplete="new-password" placeholder="같은 비밀번호를 한 번 더" />
+      <div class="auth-hint" id="auth-pw2-msg"></div>
+    </div>
     <div class="auth-msg" id="auth-msg"></div>
     <button class="auth-submit" id="auth-submit" type="button" onclick="submitAuth()">로그인</button>
+    <button class="auth-link" id="auth-forgot-btn" type="button" onclick="openResetView('code')">🔑 비밀번호를 잊었어요</button>
     <div style="font-size:11px;color:var(--muted);margin-top:9px;line-height:1.45;">분석한 곡과 가사가 계정에 저장되고, 로그인할 때마다 자동으로 불러와요. 지운 곡은 다시 나타나지 않아요.</div>
+    </div>
+
+    <!-- ② 비밀번호 찾기 -->
+    <div id="auth-reset-view" style="display:none;">
+      <div class="auth-tip" id="reset-tip">가입할 때 받은 <b>복구 코드</b>로 새 비밀번호를 정할 수 있어.</div>
+      <div class="auth-field" id="reset-id-field">
+        <label for="reset-id">아이디 또는 이메일</label>
+        <input id="reset-id" type="text" autocomplete="username" autocapitalize="none" placeholder="예: hanoi_fan 또는 hello@example.com" />
+      </div>
+      <div class="auth-field" id="reset-code-field">
+        <label for="reset-code">복구 코드</label>
+        <input id="reset-code" type="text" autocapitalize="characters" placeholder="예: ABCD-EFGH-JKLM" />
+      </div>
+      <div class="auth-field">
+        <label for="reset-pw">새 비밀번호</label>
+        <input id="reset-pw" type="password" autocomplete="new-password" placeholder="4자 이상" />
+      </div>
+      <div class="auth-field">
+        <label for="reset-pw2">새 비밀번호 확인</label>
+        <input id="reset-pw2" type="password" autocomplete="new-password" placeholder="같은 비밀번호를 한 번 더" />
+        <div class="auth-hint" id="reset-pw2-msg"></div>
+      </div>
+      <div class="auth-msg" id="reset-msg"></div>
+      <button class="auth-submit" id="reset-submit" type="button" onclick="submitReset()">비밀번호 바꾸기</button>
+      <button class="auth-link" id="reset-mail-btn" type="button" onclick="requestResetMail()">📧 이메일로 재설정 링크 받기</button>
+      <div class="auth-hint" id="reset-mail-hint" style="margin-bottom:8px;">이메일로 받는 방식은 계정이 이메일일 때만 되고, 메일 발송 설정이 되어 있어야 해.</div>
+      <button class="auth-link" type="button" onclick="backToAuthForm()">← 로그인으로 돌아가기</button>
+    </div>
+
+    <!-- ③ 복구 코드 안내(가입 직후 · 재설정 직후) -->
+    <div id="auth-code-view" style="display:none;">
+      <div class="auth-tip" id="auth-code-tip">이 <b>복구 코드</b>는 비밀번호를 잊었을 때 필요해. 지금 꼭 저장해 둬!</div>
+      <div class="auth-code" id="auth-code-text">—</div>
+      <button class="auth-submit" type="button" id="auth-code-copy" onclick="copyAuthCode('auth-code-text', this)">복사하기</button>
+      <button class="auth-link" type="button" onclick="closeAuthModal()">저장했어, 시작하기</button>
+    </div>
+
+    <!-- ④ 로그인 뒤 내 계정 -->
+    <div id="auth-account-view" style="display:none;">
+      <div class="auth-tip" id="acc-who-tip">내 계정이야.</div>
+      <div class="auth-field">
+        <label>복구 코드</label>
+        <div class="auth-code" id="acc-code-text" style="display:none;">—</div>
+        <div class="auth-hint" id="acc-code-hint">비밀번호를 잊었을 때 쓰는 코드야. 새로 만들면 예전 코드는 안 통해.</div>
+      </div>
+      <button class="auth-mini-btn" id="acc-code-btn" type="button" onclick="issueRecoveryCode()">복구 코드 새로 만들기</button>
+      <button class="auth-link" id="acc-code-copy" type="button" style="display:none;" onclick="copyAuthCode('acc-code-text', this)">복사하기</button>
+      <div style="height:1px;background:var(--border);margin:12px 0;"></div>
+      <div class="auth-field">
+        <label for="acc-pw-cur">지금 비밀번호</label>
+        <input id="acc-pw-cur" type="password" autocomplete="current-password" placeholder="지금 쓰는 비밀번호" />
+      </div>
+      <div class="auth-field">
+        <label for="acc-pw-new">새 비밀번호</label>
+        <input id="acc-pw-new" type="password" autocomplete="new-password" placeholder="4자 이상" />
+      </div>
+      <div class="auth-field">
+        <label for="acc-pw-new2">새 비밀번호 확인</label>
+        <input id="acc-pw-new2" type="password" autocomplete="new-password" placeholder="같은 비밀번호를 한 번 더" />
+        <div class="auth-hint" id="acc-pw2-msg"></div>
+      </div>
+      <div class="auth-msg" id="acc-msg"></div>
+      <button class="auth-submit" id="acc-pw-submit" type="button" onclick="submitChangePassword()">비밀번호 바꾸기</button>
+      <button class="auth-link" type="button" onclick="logoutAuth(); closeAuthModal();">로그아웃</button>
+    </div>
   </div>
 </div>
 
@@ -3287,24 +3418,54 @@ function authMsg(text, kind) {
   el.textContent = text || "";
   el.className = "auth-msg" + (kind ? " " + kind : "");
 }
+/* ── 모달 안 화면 바꾸기: form(로그인·회원가입) · reset(비밀번호 찾기) · code(복구 코드) · account(내 계정) ── */
+const AUTH_VIEWS = { form: "auth-form-view", reset: "auth-reset-view", code: "auth-code-view", account: "auth-account-view" };
+let authView = "form";
+let resetMode = "code";   /* code: 아이디+복구 코드 / token: 메일 링크로 들어온 경우 */
+let resetToken = "";
+function showAuthView(name) {
+  authView = AUTH_VIEWS[name] ? name : "form";
+  Object.keys(AUTH_VIEWS).forEach(k => {
+    const el = document.getElementById(AUTH_VIEWS[k]);
+    if (el) el.style.display = (k === authView ? "block" : "none");
+  });
+  const tabs = document.getElementById("auth-mode-tabs");
+  if (tabs) tabs.style.display = authView === "form" ? "flex" : "none";
+}
+function setAuthHeading(title, sub) {
+  const t = document.getElementById("auth-modal-title");
+  const s = document.getElementById("auth-modal-sub");
+  if (t && title) t.textContent = title;
+  if (s && sub !== undefined) s.textContent = sub;
+}
 function setAuthMode(mode) {
   authMode = mode === "register" ? "register" : "login";
   const isReg = authMode === "register";
+  if (authView !== "form") showAuthView("form");
   const tl = document.getElementById("auth-tab-login");
   const tr = document.getElementById("auth-tab-register");
   if (tl) tl.className = isReg ? "" : "active";
   if (tr) tr.className = isReg ? "active" : "";
-  const title = document.getElementById("auth-modal-title");
-  if (title) title.textContent = isReg ? "회원가입" : "로그인";
-  const sub = document.getElementById("auth-modal-sub");
-  if (sub) sub.textContent = isReg ? "아이디(또는 이메일)와 비밀번호만 있으면 바로 시작해요" : "내 계정에 저장된 트레이닝 곡을 불러와요";
+  setAuthHeading(isReg ? "회원가입" : "로그인",
+    isReg ? "아이디(또는 이메일)와 비밀번호만 있으면 바로 시작해요" : "내 계정에 저장된 트레이닝 곡을 불러와요");
   const nick = document.getElementById("auth-nick-field");
   if (nick) nick.style.display = isReg ? "block" : "none";
+  const pw2Field = document.getElementById("auth-pw2-field");
+  if (pw2Field) pw2Field.style.display = isReg ? "block" : "none";
+  const pwEl = document.getElementById("auth-pw");
+  if (pwEl) pwEl.setAttribute("autocomplete", isReg ? "new-password" : "current-password");
+  const pw2 = document.getElementById("auth-pw2");
+  if (pw2 && !isReg) pw2.value = "";
+  setPwHint("auth-pw2-msg", isReg ? ((document.getElementById("auth-pw") || {}).value || "") : "",
+            isReg ? ((pw2 || {}).value || "") : "");
+  const forgot = document.getElementById("auth-forgot-btn");
+  if (forgot) forgot.style.display = isReg ? "none" : "block";
   const submit = document.getElementById("auth-submit");
   if (submit) submit.textContent = isReg ? "가입하고 시작하기" : "로그인";
   authMsg("");
 }
 function openAuthModal(mode) {
+  showAuthView("form");
   setAuthMode(mode || "login");
   const m = document.getElementById("auth-modal");
   if (m) m.classList.add("open");
@@ -3323,18 +3484,306 @@ function closeAuthModal() {
   const m = document.getElementById("auth-modal");
   if (m) m.classList.remove("open");
   authMsg("");
+  const rm = document.getElementById("reset-msg");
+  if (rm) { rm.textContent = ""; rm.className = "auth-msg"; }
+  const am = document.getElementById("acc-msg");
+  if (am) { am.textContent = ""; am.className = "auth-msg"; }
+  resetToken = "";
+  showAuthView("form");
 }
+
+/* ── 비밀번호 확인 칸: 두 칸이 다를 때 바로 알려 준다 ── */
+function setPwHint(elId, pw, pw2) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  if (!pw2) { el.textContent = ""; el.className = "auth-hint"; return; }
+  if (pw !== pw2) { el.textContent = "⚠️ 비밀번호가 서로 달라요"; el.className = "auth-hint bad"; }
+  else { el.textContent = "✓ 비밀번호가 같아요"; el.className = "auth-hint good"; }
+}
+(function wirePwConfirm() {
+  function wire(idA, idB, hintId) {
+    const a = document.getElementById(idA), b = document.getElementById(idB);
+    if (!a || !b) return;
+    const upd = () => setPwHint(hintId, a.value || "", b.value || "");
+    a.addEventListener("input", upd);
+    b.addEventListener("input", upd);
+  }
+  const run = () => {
+    wire("auth-pw", "auth-pw2", "auth-pw2-msg");
+    wire("reset-pw", "reset-pw2", "reset-pw2-msg");
+    wire("acc-pw-new", "acc-pw-new2", "acc-pw2-msg");
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run);
+  else run();
+})();
+
+/* ── 복구 코드: 복사 ── */
+function copyAuthCode(elId, btn) {
+  const el = document.getElementById(elId);
+  const text = ((el && el.textContent) || "").trim();
+  if (!text) return;
+  const done = () => {
+    if (!btn) return;
+    const old = btn.textContent;
+    btn.textContent = "복사했어 ✓";
+    setTimeout(() => { btn.textContent = old; }, 1600);
+  };
+  const fallback = () => {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "-1000px";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      const ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      if (ok) done();
+    } catch (e) {}
+  };
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, fallback);
+      return;
+    }
+  } catch (e) {}
+  fallback();
+}
+
+/* ── 복구 코드 안내 화면 ── */
+function showRecoveryCode(code, title, tip) {
+  const el = document.getElementById("auth-code-text");
+  if (el) el.textContent = code || "—";
+  setAuthHeading(title || "복구 코드", "비밀번호를 잊었을 때 쓰는 코드예요");
+  const tp = document.getElementById("auth-code-tip");
+  if (tp) tp.innerHTML = tip || "이 <b>복구 코드</b>는 비밀번호를 잊었을 때 필요해. 지금 꼭 저장해 둬!";
+  showAuthView("code");
+}
+
+/* ── 비밀번호 찾기: 화면 열기 ── */
+function authEsc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function resetMsg(text, kind) {
+  const el = document.getElementById("reset-msg");
+  if (!el) return;
+  el.textContent = text || "";
+  el.className = "auth-msg" + (kind ? " " + kind : "");
+}
+function accMsg(text, kind) {
+  const el = document.getElementById("acc-msg");
+  if (!el) return;
+  el.textContent = text || "";
+  el.className = "auth-msg" + (kind ? " " + kind : "");
+}
+function openResetView(mode) {
+  resetMode = mode === "token" ? "token" : "code";
+  const m = document.getElementById("auth-modal");
+  if (m) m.classList.add("open");
+  const idField = document.getElementById("reset-id-field");
+  const codeField = document.getElementById("reset-code-field");
+  const mailBtn = document.getElementById("reset-mail-btn");
+  const mailHint = document.getElementById("reset-mail-hint");
+  const tip = document.getElementById("reset-tip");
+  const submit = document.getElementById("reset-submit");
+  const idEl = document.getElementById("reset-id");
+  const authIdEl = document.getElementById("auth-id");
+  if (idEl && authIdEl && !idEl.value) idEl.value = (authIdEl.value || "").trim();
+  const isToken = resetMode === "token";
+  if (idField) idField.style.display = isToken ? "none" : "block";
+  if (codeField) codeField.style.display = isToken ? "none" : "block";
+  if (mailBtn) mailBtn.style.display = isToken ? "none" : "block";
+  if (mailHint) mailHint.style.display = isToken ? "none" : "block";
+  if (tip) {
+    tip.innerHTML = isToken
+      ? "메일로 받은 링크로 들어왔어. <b>새 비밀번호</b>를 정해 주면 바로 바뀌어!"
+      : "가입할 때 받은 <b>복구 코드</b>로 새 비밀번호를 바로 정할 수 있어. 복구 코드가 없으면 내 계정에서 새로 만들거나, 이메일 계정이면 링크를 받아 와.";
+  }
+  setAuthHeading(isToken ? "새 비밀번호 정하기" : "비밀번호 찾기",
+    isToken ? "링크는 30분 동안만 쓸 수 있어요" : "복구 코드로 새 비밀번호를 정해요");
+  if (submit) submit.textContent = isToken ? "새 비밀번호 저장" : "비밀번호 바꾸기";
+  resetMsg("");
+  showAuthView("reset");
+}
+function backToAuthForm() {
+  resetToken = "";
+  showAuthView("form");
+  setAuthMode(authMode);
+}
+async function submitReset() {
+  const idEl = document.getElementById("reset-id");
+  const codeEl = document.getElementById("reset-code");
+  const pwEl = document.getElementById("reset-pw");
+  const pw2El = document.getElementById("reset-pw2");
+  const btn = document.getElementById("reset-submit");
+  const ident = ((idEl && idEl.value) || "").trim();
+  const code = ((codeEl && codeEl.value) || "").trim();
+  const pw = (pwEl && pwEl.value) || "";
+  const pw2 = (pw2El && pw2El.value) || "";
+  if (resetMode === "code" && (!ident || !code)) {
+    resetMsg("아이디와 복구 코드를 입력해 줘!", "err");
+    return;
+  }
+  if (!pw) { resetMsg("새 비밀번호를 입력해 줘!", "err"); return; }
+  if (!pw2) { resetMsg("새 비밀번호 확인칸에 한 번 더 입력해 줘!", "err"); return; }
+  if (pw !== pw2) { resetMsg("새 비밀번호가 서로 달라요. 두 칸을 똑같이 맞춰 줘!", "err"); return; }
+  if (!resetToken && resetMode === "token") { resetMsg("링크가 없어졌어. 처음부터 다시 열어 줘!", "err"); return; }
+  if (btn) { btn.disabled = true; btn.textContent = "바꾸는 중..."; }
+  resetMsg("");
+  try {
+    const body = resetMode === "token"
+      ? { token: resetToken, password: pw }
+      : { identifier: ident, recovery_code: code, password: pw };
+    const r = await fetch(vnApiUrl(resetMode === "token" ? "api/auth/reset/confirm" : "api/auth/reset/code"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    const d = await r.json().catch(() => null);
+    if (!d || !d.ok) {
+      resetMsg((d && d.error) || "지금은 연결이 안 돼. 잠시 후 다시 시도해 줘!", "err");
+      return;
+    }
+    if (pwEl) pwEl.value = "";
+    if (pw2El) pw2El.value = "";
+    if (codeEl) codeEl.value = "";
+    setPwHint("reset-pw2-msg", "", "");
+    resetToken = "";
+    saveAuth(d.token, d.user);
+    await loadMySongs();
+    const st = document.getElementById("train-status");
+    if (st) st.textContent = "🔑 비밀번호를 바꿨어. " + ((d.user && (d.user.nickname || d.user.email)) || "") + " 님으로 로그인됤 있어.";
+    if (d.recovery_code) {
+      showRecoveryCode(d.recovery_code, "비밀번호를 바꿨어!",
+        "보안을 위해 <b>복구 코드도 새로 바꿨어</b>. 앞으로는 이 코드를 써 줘! (예전 코드는 이제 안 통해)");
+    } else {
+      closeAuthModal();
+      toast("🔑 비밀번호를 바꾸고 로그인했어!");
+    }
+  } catch (e) {
+    resetMsg("네트워크 연결을 확인해 줘!", "err");
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = resetMode === "token" ? "새 비밀번호 저장" : "비밀번호 바꾸기"; }
+  }
+}
+async function requestResetMail() {
+  const idEl = document.getElementById("reset-id");
+  const authIdEl = document.getElementById("auth-id");
+  const ident = ((idEl && idEl.value) || "").trim() || ((authIdEl && authIdEl.value) || "").trim();
+  if (!ident) { resetMsg("아이디(또는 이메일)를 먼저 입력해 줘!", "err"); return; }
+  const btn = document.getElementById("reset-mail-btn");
+  const old = btn ? btn.textContent : "";
+  if (btn) { btn.disabled = true; btn.textContent = "보내는 중..."; }
+  try {
+    const r = await fetch(vnApiUrl("api/auth/reset/request"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ identifier: ident })
+    });
+    const d = await r.json().catch(() => null);
+    if (d && d.ok) resetMsg(d.message || "메일을 보냈어! 메일함을 확인해 줘.", "ok");
+    else resetMsg((d && d.error) || "메일을 보내지 못했어. 잠시 후 다시 시도해 줘!", "err");
+  } catch (e) {
+    resetMsg("네트워크 연결을 확인해 줘!", "err");
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = old; }
+  }
+}
+
+/* ── 로그인 뒤 내 계정(복구 코드 · 비밀번호 변경) ── */
+function openAccountView() {
+  if (!authUser) { openAuthModal("login"); return; }
+  const m = document.getElementById("auth-modal");
+  if (m) m.classList.add("open");
+  const tip = document.getElementById("acc-who-tip");
+  if (tip) tip.innerHTML = "👤 <b>" + authEsc(authUser.nickname || authUser.email || "내 계정") + "</b> 님으로 로그인됤 있어.";
+  const box = document.getElementById("acc-code-text");
+  if (box) { box.style.display = "none"; box.textContent = "—"; }
+  const copyBtn = document.getElementById("acc-code-copy");
+  if (copyBtn) copyBtn.style.display = "none";
+  ["acc-pw-cur", "acc-pw-new", "acc-pw-new2"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+  setPwHint("acc-pw2-msg", "", "");
+  accMsg("");
+  setAuthHeading("내 계정", "복구 코드와 비밀번호를 여기서 바꿀 수 있어요");
+  showAuthView("account");
+}
+async function issueRecoveryCode() {
+  if (!authToken) { accMsg("다시 로그인해 줘!", "err"); return; }
+  const btn = document.getElementById("acc-code-btn");
+  if (btn) { btn.disabled = true; btn.textContent = "만드는 중..."; }
+  accMsg("");
+  try {
+    const r = await fetch(vnApiUrl("api/auth/recovery/new"), {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: "{}"
+    });
+    const d = await r.json().catch(() => null);
+    if (!d || !d.ok) {
+      accMsg((d && d.error) || "복구 코드를 만들지 못했어.", "err");
+      if (d && d.login_required) saveAuth("", null);
+      return;
+    }
+    const box = document.getElementById("acc-code-text");
+    if (box) { box.textContent = d.recovery_code; box.style.display = "block"; }
+    const copyBtn = document.getElementById("acc-code-copy");
+    if (copyBtn) copyBtn.style.display = "block";
+    accMsg("새 복구 코드를 만들었어. 꼭 저장해 둬! 예전 코드는 이제 안 통해.", "ok");
+  } catch (e) {
+    accMsg("네트워크 연결을 확인해 줘!", "err");
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "복구 코드 새로 만들기"; }
+  }
+}
+async function submitChangePassword() {
+  const cur = ((document.getElementById("acc-pw-cur") || {}).value || "").trim();
+  const pw = (document.getElementById("acc-pw-new") || {}).value || "";
+  const pw2 = (document.getElementById("acc-pw-new2") || {}).value || "";
+  if (!cur || !pw) { accMsg("지금 비밀번호와 새 비밀번호를 입력해 줘!", "err"); return; }
+  if (!pw2) { accMsg("새 비밀번호 확인칸에 한 번 더 입력해 줘!", "err"); return; }
+  if (pw !== pw2) { accMsg("새 비밀번호가 서로 달라요. 두 칸을 똑같이 맞춰 줘!", "err"); return; }
+  const btn = document.getElementById("acc-pw-submit");
+  if (btn) { btn.disabled = true; btn.textContent = "바꾸는 중..."; }
+  accMsg("");
+  try {
+    const r = await fetch(vnApiUrl("api/auth/change_password"), {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ current_password: cur, new_password: pw })
+    });
+    const d = await r.json().catch(() => null);
+    if (!d || !d.ok) { accMsg((d && d.error) || "비밀번호를 바꾸지 못했어.", "err"); return; }
+    ["acc-pw-cur", "acc-pw-new", "acc-pw-new2"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+    setPwHint("acc-pw2-msg", "", "");
+    accMsg("비밀번호를 바꿨어!", "ok");
+  } catch (e) {
+    accMsg("네트워크 연결을 확인해 줘!", "err");
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "비밀번호 바꾸기"; }
+  }
+}
+
 async function submitAuth() {
   const idEl = document.getElementById("auth-id");
   const pwEl = document.getElementById("auth-pw");
+  const pw2El = document.getElementById("auth-pw2");
   const nickEl = document.getElementById("auth-nick");
   const btn = document.getElementById("auth-submit");
   const ident = (idEl && idEl.value || "").trim();
   const pw = (pwEl && pwEl.value || "");
+  const pw2 = (pw2El && pw2El.value || "");
   const isReg = authMode === "register";
   if (!ident || !pw) { authMsg("아이디(또는 이메일)와 비밀번호를 입력해 줘!", "err"); return; }
+  if (isReg) {
+    if (!pw2) { authMsg("비밀번호 확인칸에 같은 비밀번호를 한 번 더 입력해 줘!", "err"); return; }
+    if (pw !== pw2) { authMsg("비밀번호가 서로 달라요. 두 칸을 똑같이 맞춰 줘!", "err"); return; }
+  }
   if (btn) { btn.disabled = true; btn.textContent = isReg ? "가입 중..." : "로그인 중..."; }
   authMsg("");
+  let registered = false;
   try {
     const r = await fetch(vnApiUrl(isReg ? "api/auth/register" : "api/auth/login"), {
       method: "POST",
@@ -3351,8 +3800,10 @@ async function submitAuth() {
       return;
     }
     saveAuth(d.token, d.user);
-    closeAuthModal();
+    registered = true;
     if (pwEl) pwEl.value = "";
+    if (pw2El) pw2El.value = "";
+    setPwHint("auth-pw2-msg", "", "");
     await loadMySongs();
     const st = document.getElementById("train-status");
     if (st) {
@@ -3360,10 +3811,17 @@ async function submitAuth() {
       st.textContent = (isReg ? "🎉 가입 완료! " : "👋 로그인 완료! ") + (name ? name + " 님, " : "")
         + "저장곡 " + countSavedSongs() + "곡을 불러왔어.";
     }
+    if (isReg && d.recovery_code) {
+      /* 가입 직후 한 번만 보이는 복구 코드 */
+      showRecoveryCode(d.recovery_code, "가입 완료!",
+        "이 <b>복구 코드</b>는 비밀번호를 잊었을 때 필요해. 지금 꼭 저장해 둬! (나중에 내 계정에서 새로 만들 수도 있어)");
+    } else {
+      closeAuthModal();
+    }
   } catch (e) {
     authMsg("네트워크 연결을 확인해 줘!", "err");
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = authMode === "register" ? "가입하고 시작하기" : "로그인"; }
+    if (btn) { btn.disabled = false; btn.textContent = authMode === "register" && !registered ? "가입하고 시작하기" : "로그인"; }
   }
 }
 async function loadMySongs() {
@@ -3415,6 +3873,23 @@ function logoutAuth() {
       renderAuthBar();
     }
   } catch (e) {}
+})();
+
+/* 메일로 받은 재설정 링크(?reset=...)로 들어오면 새 비밀번호 화면을 바로 연다 */
+(function initResetLink() {
+  function run() {
+    let token = "";
+    try {
+      const qs = new URLSearchParams(location.search || "");
+      token = qs.get("reset") || "";
+    } catch (e) { token = ""; }
+    if (!token) return;
+    resetToken = token;
+    try { history.replaceState(null, "", location.pathname + (location.hash || "")); } catch (e) {}
+    openResetView("token");
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run);
+  else run();
 })();
 
 async function analyzeYouTubeSong() {
@@ -5915,7 +6390,12 @@ function startAivMic() {
     var id = document.getElementById("auth-id");
     var nick = document.getElementById("auth-nick");
     var pw = document.getElementById("auth-pw");
-    [id, nick, pw].forEach(unlock);
+    var pw2 = document.getElementById("auth-pw2");
+    var rid = document.getElementById("reset-id");
+    var rcode = document.getElementById("reset-code");
+    var rpw = document.getElementById("reset-pw");
+    var rpw2 = document.getElementById("reset-pw2");
+    [id, nick, pw, pw2, rid, rcode, rpw, rpw2].forEach(unlock);
     if (id) {
       id.setAttribute("enterkeyhint", "next");
       id.setAttribute("autocapitalize", "none");
@@ -5923,13 +6403,26 @@ function startAivMic() {
       id.setAttribute("spellcheck", "false");
     }
     if (nick) { nick.setAttribute("enterkeyhint", "next"); nick.setAttribute("spellcheck", "false"); }
-    if (pw) { pw.setAttribute("enterkeyhint", "go"); pw.setAttribute("spellcheck", "false"); }
+    if (pw) { pw.setAttribute("enterkeyhint", "next"); pw.setAttribute("spellcheck", "false"); }
+    if (pw2) { pw2.setAttribute("enterkeyhint", "go"); pw2.setAttribute("spellcheck", "false"); }
+    if (rid) { rid.setAttribute("enterkeyhint", "next"); rid.setAttribute("autocapitalize", "none"); rid.setAttribute("spellcheck", "false"); }
+    if (rcode) { rcode.setAttribute("enterkeyhint", "next"); rcode.setAttribute("autocapitalize", "characters"); rcode.setAttribute("spellcheck", "false"); }
+    if (rpw) { rpw.setAttribute("enterkeyhint", "next"); rpw.setAttribute("spellcheck", "false"); }
+    if (rpw2) { rpw2.setAttribute("enterkeyhint", "go"); rpw2.setAttribute("spellcheck", "false"); }
     onEnter(id, function () {
       if (nick && nick.offsetParent !== null) { nick.focus(); return; }
       if (pw) pw.focus();
     });
     onEnter(nick, function () { if (pw) pw.focus(); });
-    onEnter(pw, function () { if (typeof submitAuth === "function") submitAuth(); });
+    onEnter(pw, function () {
+      if (pw2 && pw2.offsetParent !== null) { pw2.focus(); return; }
+      if (typeof submitAuth === "function") submitAuth();
+    });
+    onEnter(pw2, function () { if (typeof submitAuth === "function") submitAuth(); });
+    onEnter(rid, function () { if (rcode && rcode.offsetParent !== null) { rcode.focus(); return; } if (rpw) rpw.focus(); });
+    onEnter(rcode, function () { if (rpw) rpw.focus(); });
+    onEnter(rpw, function () { if (rpw2) rpw2.focus(); });
+    onEnter(rpw2, function () { if (typeof submitReset === "function") submitReset(); });
   }
 
   function tuneAll() {
