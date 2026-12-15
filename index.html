@@ -5997,7 +5997,8 @@ function startAivMic() {
     urlBtn.setAttribute("aria-label", "뮤비주소수정");
     urlBtn.title = "가사뮤비·가라오케 주소 수정";
     urlBtn.textContent = "뮤비주소수정";
-    bar.appendChild(circ);
+    if (bar.querySelector(".vn-paste-btn")) bar.insertBefore(circ, bar.firstChild);
+    else bar.appendChild(circ);
     bar.appendChild(urlBtn);
     bar.addEventListener("click", function (e) {
       var btn = e.target.closest("button[data-act]");
