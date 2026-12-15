@@ -4117,8 +4117,10 @@ function renderTrainingCards() {
           <button class="btn" type="button" onclick="toggleTrainLyrics(this, ${sIdx})">▲ 가사 접어두기</button>
         </div>
       </div>
-      <div style="margin-top:10px;border-top:1px dashed var(--border);padding-top:10px;">
-        <button class="btn" type="button" onclick="toggleCardPasteBox(${sIdx})" style="font-size:11.5px;padding:6px 10px;">📋 가사 직접 붙여넣기 / 수정</button>
+      <div class="vn-bottom" style="margin-top:10px;border-top:1px dashed var(--border);padding-top:10px;">
+        <div class="vn-actions" data-vn-kind="train">
+          <button class="btn vn-paste-btn" type="button" onclick="toggleCardPasteBox(${sIdx})">📋 가사 직접 붙여넣기 / 수정</button>
+        </div>
         <div id="card-paste-${sIdx}" style="display:${(song.lyrics && song.lyrics.length) ? 'none' : 'block'};margin-top:8px;">
           <textarea id="card-paste-ta-${sIdx}" placeholder="여기에 이 곡의 베트남어 가사를 붙여넣으면 한 줄씩 한국어 번역·음성·중복단어까지 자동 생성돼요!" style="min-height:80px;"></textarea>
           <div style="margin-top:6px;text-align:right;">
@@ -4658,24 +4660,45 @@ function startAivMic() {
   }
 
   .vn-actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+    display: flex;
+    align-items: center;
     gap: 6px;
+    flex-wrap: wrap;
+  }
+  .vn-actions.standalone {
     margin-top: 8px;
     padding-top: 8px;
     border-top: 1px dashed var(--border);
   }
-  .vn-actions .vn-btn {
-    font-size: 12px;
-    padding: 8px 8px;
-    line-height: 1.2;
-    word-break: keep-all;
+  .vn-circ { display: flex; align-items: center; gap: 8px; }
+  .vn-paste-btn + .vn-circ { margin-left: auto; }
+  .vn-actions.standalone .vn-url-btn { margin-left: auto; }
+  .vn-ico {
+    width: 38px; height: 38px; padding: 0; flex: 0 0 auto; position: relative;
+    border-radius: 50%; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text);
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+    transition: transform .12s ease, background .15s ease, border-color .15s ease;
   }
-  .vn-actions .vn-btn.wide { grid-column: 1 / -1; }
-  .vn-actions .vn-btn.save { border-color: rgba(244, 63, 94, 0.45); color: var(--accent); font-weight: 800; }
-  .vn-actions .vn-btn.save.done { background: rgba(244, 63, 94, 0.12); border-color: rgba(244, 63, 94, 0.5); }
-  .vn-actions .vn-btn.done { opacity: 0.95; }
-  .vn-actions .vn-btn.ov-set { border-color: rgba(56, 189, 248, 0.5); color: #38bdf8; }
+  .vn-ico:hover { background: var(--surface); }
+  .vn-ico:active { transform: scale(0.93); }
+  .vn-ico svg { width: 19px; height: 19px; display: block; }
+  .vn-ico.vn-ico-train { border-color: rgba(244, 63, 94, 0.4); color: var(--accent); }
+  .vn-ico.vn-ico-train.done { background: rgba(244, 63, 94, 0.14); border-color: rgba(244, 63, 94, 0.55); }
+  .vn-ico.vn-ico-train.done::after {
+    content: "✓"; position: absolute; transform: translate(13px, -13px);
+    font-size: 10px; font-weight: 900; color: var(--accent);
+  }
+  .vn-actions .vn-btn.vn-url-btn {
+    font-size: 11.5px; font-weight: 700; padding: 8px 10px; line-height: 1.15;
+    white-space: nowrap; border-radius: 10px;
+  }
+  .vn-actions .vn-btn.vn-url-btn.ov-set { border-color: rgba(56, 189, 248, 0.5); color: #38bdf8; }
+  .vn-paste-btn {
+    font-size: 11.5px; padding: 7px 10px; line-height: 1.2;
+    white-space: nowrap; border-radius: 10px;
+  }
 
   .vn-toast {
     position: fixed; left: 50%; bottom: calc(78px + env(safe-area-inset-bottom));
@@ -5773,44 +5796,190 @@ function startAivMic() {
     }, "image/png");
   }
 
-  /* ── 카드에 버튼 붙이기 ─────────────────────────────────────────── */
-  function buildToolbar(card, getSong) {
-    if (card.querySelector(".vn-actions")) return;
-    var bar = document.createElement("div");
-    bar.className = "vn-actions";
-    bar.innerHTML =
-      '<button class="btn vn-btn save" type="button" data-act="save">💾 트레이닝 저장</button>' +
-      '<button class="btn vn-btn" type="button" data-act="share">📤 공유</button>' +
-      '<button class="btn vn-btn" type="button" data-act="mv">🎬 가사뮤비 주소</button>' +
-      '<button class="btn vn-btn" type="button" data-act="kar">🎤 가라오케 주소</button>' +
-      '<button class="btn vn-btn wide" type="button" data-act="card">🖼️ 요약 이미지 보기 (QR)</button>';
-    var anchor = card.querySelector(".act-kar-play");
-    var row = anchor ? anchor.parentElement : null;
-    if (row && row.parentElement) row.parentElement.insertBefore(bar, row.nextSibling);
-    else card.appendChild(bar);
+  /* ── 공유·요약이미지·트레이닝 등록 팝업 ────────────────────────────── */
+  function imageFileName(song) {
+    return (song.title || "vpop").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 40) + "-card.png";
+  }
+  /* 동그라미 공유: 누르는 즉시 카카오톡·시스템 공유 창 */
+  function quickShare(song) {
+    var text = shareText(song);
+    if (navigator.share) {
+      try {
+        var p = navigator.share({ title: song.title, text: text, url: APP_URL });
+        if (p && p.catch) {
+          p.catch(function (err) {
+            if (err && err.name === "AbortError") return;
+            copyText(text);
+            toast("📋 공유 창을 열지 못해 문구를 복사했어요. 카카오톡에 붙여넣어 주세요.");
+          });
+        }
+        return;
+      } catch (e) {}
+    }
+    copyText(text);
+    toast("📋 공유 문구를 복사했어요. 카카오톡 대화창에 붙여넣어 주세요.");
+  }
+  /* 요약 이미지를 PNG 파일로 바로 저장 */
+  function saveImageDirect(canvas, fileName) {
+    canvas.toBlob(function (blob) {
+      if (!blob) { toast("이미지를 만들지 못했어요."); return; }
+      try {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url; a.download = fileName; a.rel = "noopener";
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 5000);
+        toast("🖼️ 앨범(다운로드 폴더)에 저장했어요. 안 보이면 이미지를 길게 눌러 저장해 주세요.");
+      } catch (e) {
+        toast("이 브라우저에서는 자동 저장이 안 돼요. '이미지보기'에서 길게 눌러 저장해 주세요.");
+      }
+    }, "image/png");
+  }
+  /* 요약 이미지를 이미지 파일로 카카오톡·다른 앱에 공유 */
+  function shareSummaryImage(song) {
+    var text = shareText(song);
+    var canvas;
+    try { canvas = renderSummary(song); } catch (e) { canvas = null; }
+    if (!canvas) {
+      if (navigator.share) navigator.share({ title: song.title, text: text, url: APP_URL }).catch(function () {});
+      else { copyText(text); toast("📋 공유 문구를 복사했어요. 카카오톡에 붙여넣어 주세요."); }
+      return;
+    }
+    var fileName = imageFileName(song);
+    canvas.toBlob(function (blob) {
+      if (!blob) { copyText(text); toast("📋 공유 문구를 복사했어요. 카카오톡에 붙여넣어 주세요."); return; }
+      var file = new File([blob], fileName, { type: "image/png" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: song.title, text: text }).catch(function (err) {
+          if (err && err.name === "AbortError") return;
+          if (navigator.share) navigator.share({ title: song.title, text: text, url: APP_URL }).catch(function () {});
+          else { copyText(text); toast("📋 공유 문구를 복사했어요. 카카오톡에 붙여넣어 주세요."); }
+        });
+        return;
+      }
+      if (navigator.share) {
+        navigator.share({ title: song.title, text: text, url: APP_URL }).catch(function () {});
+        return;
+      }
+      copyText(text);
+      toast("📋 이 브라우저는 이미지 공유가 안 돼 문구를 복사했어요. 카카오톡에 붙여넣어 주세요.");
+    }, "image/png");
+  }
+  function openImageMenu(card, song) {
+    var id = "vn-imgmenu-modal";
+    var old = document.getElementById(id);
+    if (old) old.remove();
+    var wrap = document.createElement("div");
+    wrap.id = id;
+    wrap.className = "auth-modal-backdrop open";
+    wrap.innerHTML =
+      '<div class="vn-share-box" style="max-width:360px;">' +
+        '<h3>🖼️ 요약 이미지</h3>' +
+        '<div class="vn-sub">' + esc(song.title) + (song.artist ? " · " + esc(song.artist) : "") +
+          '<br>중복 단어·가사·QR을 한 장 이미지로 담아요.</div>' +
+        '<div class="vn-share-actions">' +
+          '<button class="btn primary" type="button" id="vn-im-view">이미지보기</button>' +
+          '<button class="btn" type="button" id="vn-im-save">이미지저장</button>' +
+          '<button class="btn jade" type="button" id="vn-im-share">공유 (카카오톡)</button>' +
+          '<button class="btn" type="button" id="vn-im-cancel">취소</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    wrap.addEventListener("click", function (e) { if (e.target === wrap) wrap.remove(); });
+    $("#vn-im-cancel", wrap).onclick = function () { wrap.remove(); };
+    $("#vn-im-view", wrap).onclick = function () {
+      wrap.remove();
+      openSummaryImage(card, song);
+    };
+    $("#vn-im-save", wrap).onclick = function () {
+      wrap.remove();
+      try { saveImageDirect(renderSummary(song), imageFileName(song)); }
+      catch (e) { toast("이미지를 만들지 못했어요. 잠시 뒤 다시 눌러 주세요."); }
+    };
+    $("#vn-im-share", wrap).onclick = function () {
+      wrap.remove();
+      shareSummaryImage(song);
+    };
+  }
+  function openTrainingConfirm(song) {
+    var id = "vn-ask-modal";
+    var old = document.getElementById(id);
+    if (old) old.remove();
+    var key = songKeyOf(song);
+    var already = !!findTrainingSong(key, song.title, song.artist);
+    var wrap = document.createElement("div");
+    wrap.id = id;
+    wrap.className = "auth-modal-backdrop open";
+    wrap.innerHTML =
+      '<div class="vn-share-box" style="max-width:330px;">' +
+        '<h3>🎓 곡 트레이닝</h3>' +
+        '<div style="font-size:14px;font-weight:800;color:var(--text);margin:2px 0 10px;">곡트레이닝 게시판에 등록할까요?</div>' +
+        '<div class="vn-hint" style="margin-bottom:12px;">' + esc(song.title) + (song.artist ? " · " + esc(song.artist) : "") +
+          (already ? '<br>이미 등록된 곡이에요.' : '') + '</div>' +
+        '<div style="display:flex;gap:8px;">' +
+          '<button class="btn primary" type="button" id="vn-ask-yes" style="flex:1;">예</button>' +
+          '<button class="btn" type="button" id="vn-ask-no" style="flex:1;">아니오</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    wrap.addEventListener("click", function (e) { if (e.target === wrap) wrap.remove(); });
+    $("#vn-ask-no", wrap).onclick = function () { wrap.remove(); };
+    $("#vn-ask-yes", wrap).onclick = function () {
+      wrap.remove();
+      if (already) {
+        var tabBtn = document.querySelector('.dock .tab-btn[data-tab="training"]');
+        if (tabBtn) tabBtn.click();
+        toast("🎓 이미 곡 트레이닝 게시판에 있어요.");
+        return;
+      }
+      saveSongToTraining(song);
+    };
+  }
+
+  /* ── 카드에 동그라미 아이콘 버튼 붙이기 ─────────────────────────── */
+  var ICON_SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>';
+  var ICON_IMAGE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M21 15.5L16.5 11 7 20.5"/></svg>';
+  var ICON_ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h14"/><path d="M12.5 6l6 6-6 6"/></svg>';
+
+  function buildToolbar(card, getSong, kind) {
+    var bar = card.querySelector(".vn-actions");
+    if (bar && bar.querySelector(".vn-circ")) return;
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.className = "vn-actions standalone";
+      var anchor = card.querySelector(".act-kar-play");
+      var row = anchor ? anchor.parentElement : null;
+      if (row && row.parentElement) row.parentElement.insertBefore(bar, row.nextSibling);
+      else card.appendChild(bar);
+    }
+    var circ = document.createElement("div");
+    circ.className = "vn-circ";
+    circ.innerHTML =
+      '<button class="vn-ico" type="button" data-act="share" aria-label="곡 공유" title="공유 (카카오톡 등)">' + ICON_SHARE + '</button>' +
+      '<button class="vn-ico" type="button" data-act="card" aria-label="요약 이미지" title="요약 이미지 보기·저장·공유">' + ICON_IMAGE + '</button>' +
+      (kind === "chart"
+        ? '<button class="vn-ico vn-ico-train" type="button" data-act="save" aria-label="트레이닝 게시판에 등록" title="곡 트레이닝 게시판에 등록">' + ICON_ARROW + '</button>'
+        : '');
+    var urlBtn = document.createElement("button");
+    urlBtn.className = "btn vn-btn vn-url-btn";
+    urlBtn.type = "button";
+    urlBtn.setAttribute("data-act", "url");
+    urlBtn.setAttribute("aria-label", "뮤비주소수정");
+    urlBtn.title = "가사뮤비·가라오케 주소 수정";
+    urlBtn.textContent = "뮤비주소수정";
+    bar.appendChild(circ);
+    bar.appendChild(urlBtn);
     bar.addEventListener("click", function (e) {
       var btn = e.target.closest("button[data-act]");
       if (!btn) return;
       var act = btn.getAttribute("data-act");
       var song = getSong();
       if (!song) return;
-      if (act === "save") {
-        if (findTrainingSong(songKeyOf(song))) {
-          var tabBtn = document.querySelector('.dock .tab-btn[data-tab="training"]');
-          if (tabBtn) tabBtn.click();
-          toast("🎓 곡 트레이닝 게시판에 있어요.");
-          return;
-        }
-        saveSongToTraining(song);
-      } else if (act === "share") {
-        openShare(song);
-      } else if (act === "mv" || act === "kar") {
-        openUrlEditor(card, song);
-        var kindBtn = document.getElementById(act === "mv" ? "vn-url-kind-mv" : "vn-url-kind-kar");
-        if (kindBtn) kindBtn.click();
-      } else if (act === "card") {
-        openSummaryImage(card, song);
-      }
+      if (act === "save") openTrainingConfirm(song);
+      else if (act === "share") quickShare(song);
+      else if (act === "card") openImageMenu(card, song);
+      else if (act === "url") openUrlEditor(card, song);
     });
   }
 
@@ -5822,7 +5991,7 @@ function startAivMic() {
       }
       if (card.dataset.vn7) return;
       card.dataset.vn7 = "1";
-      buildToolbar(card, function () { return chartSong(card); });
+      buildToolbar(card, function () { return chartSong(card); }, "chart");
     });
     refreshCardStates();
   }
@@ -5845,45 +6014,31 @@ function startAivMic() {
       }
       if (card.dataset.vn7) return;
       card.dataset.vn7 = "1";
-      buildToolbar(card, function () { return songOfCard(card, song); });
+      buildToolbar(card, function () { return songOfCard(card, song); }, "train");
     });
     refreshCardStates();
   }
   function refreshCardStates() {
     chartCards().forEach(function (card) {
       var key = "chart-" + chartIndex(card);
-      var btn = card.querySelector('.vn-actions [data-act="save"]');
-      var has = !!findTrainingSong(key);
-      if (btn) {
-        btn.textContent = has ? "✅ 트레이닝에 저장됨" : "💾 트레이닝 저장";
-        btn.classList.toggle("done", has);
-      }
-      var mv = card.querySelector('.vn-actions [data-act="mv"]');
-      var kar = card.querySelector('.vn-actions [data-act="kar"]');
-      if (mv) {
-        mv.textContent = isCustomUrl(key, "mv") ? "🎬 가사뮤비 주소 ✔" : "🎬 가사뮤비 주소";
-        mv.classList.toggle("ov-set", isCustomUrl(key, "mv"));
-      }
-      if (kar) {
-        kar.textContent = isCustomUrl(key, "kar") ? "🎤 가라오케 주소 ✔" : "🎤 가라오케 주소";
-        kar.classList.toggle("ov-set", isCustomUrl(key, "kar"));
+      var save = card.querySelector('.vn-actions [data-act="save"]');
+      if (save) save.classList.toggle("done", !!findTrainingSong(key));
+      var url = card.querySelector('.vn-actions [data-act="url"]');
+      if (url) {
+        var custom = isCustomUrl(key, "mv") || isCustomUrl(key, "kar");
+        url.textContent = custom ? "뮤비주소수정 ✔" : "뮤비주소수정";
+        url.classList.toggle("ov-set", custom);
       }
     });
     trainCards().forEach(function (card, i) {
       var song = (typeof trainSongs !== "undefined" && trainSongs) ? trainSongs[i] : null;
       if (!song) return;
       var key = songKeyOf(song);
-      var mv = card.querySelector('.vn-actions [data-act="mv"]');
-      var kar = card.querySelector('.vn-actions [data-act="kar"]');
-      var save = card.querySelector('.vn-actions [data-act="save"]');
-      if (save) { save.textContent = "✅ 내 트레이닝 곡"; save.classList.add("done"); }
-      if (mv) {
-        mv.textContent = isCustomUrl(key, "mv") ? "🎬 가사뮤비 주소 ✔" : "🎬 가사뮤비 주소";
-        mv.classList.toggle("ov-set", isCustomUrl(key, "mv"));
-      }
-      if (kar) {
-        kar.textContent = isCustomUrl(key, "kar") ? "🎤 가라오케 주소 ✔" : "🎤 가라오케 주소";
-        kar.classList.toggle("ov-set", isCustomUrl(key, "kar"));
+      var url = card.querySelector('.vn-actions [data-act="url"]');
+      if (url) {
+        var custom = isCustomUrl(key, "mv") || isCustomUrl(key, "kar");
+        url.textContent = custom ? "뮤비주소수정 ✔" : "뮤비주소수정";
+        url.classList.toggle("ov-set", custom);
       }
     });
   }
