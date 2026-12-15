@@ -4592,6 +4592,7 @@ function startAivMic() {
     return { matrix: matrix };
   })();
 
+  window.vnQRCode = QRCode;
   function qrFor(url) {
     if (!url) return null;
     try { return QRCode.matrix(url); } catch (e) {}
@@ -4725,7 +4726,7 @@ function startAivMic() {
     y += 26;
     text("🎬  영상 QR 코드", PAD, y + 6, FO.sec, "#e11d48");
     y += 50;
-    var boxW = (CW - 40) / 2, boxH = 418, qrTop = y;
+    var boxW = (CW - 40) / 2, boxH = 492, qrTop = y;
     var items = [
       { label: "가사 · 뮤비", qr: mvQr, url: song.mv_url },
       { label: "가라오케", qr: karQr, url: song.kar_url }
@@ -4740,7 +4741,7 @@ function startAivMic() {
         rrect(c, bx, qrTop, boxW, boxH, 20);
         c.stroke();
       }
-      var qrPx = 268, side = qrPx;
+      var qrPx = 342, side = qrPx;
       if (items[i].qr) {
         var totalMods = items[i].qr.size + 8;
         var px = Math.max(2, Math.floor(side / totalMods));
@@ -5309,6 +5310,20 @@ function startAivMic() {
   wrapFn("renderTrainingCards", function () { enhanceTrainCards(); });
   wrapFn("saveAuth", function () { onAuthChanged(); });
   wrapFn("renderAuthBar", function () { renderChatGate(); });
+  // 플레이어 안의 기존 '경로 수정' 팝업으로 바꿔도 계정에도 저장되게
+  (function () {
+    var orig = window.saveYtEditModal;
+    if (typeof orig !== "function") return;
+    window.saveYtEditModal = function () {
+      var ctx = null;
+      try { if (typeof ytEditCtx !== "undefined" && ytEditCtx) ctx = { songKey: ytEditCtx.songKey }; } catch (e) {}
+      var r = orig.apply(this, arguments);
+      try {
+        if (ctx && ctx.songKey) { pushOverride(ctx.songKey); refreshCardStates(); }
+      } catch (e) {}
+      return r;
+    };
+  })();
 
   /* ── 시작 ───────────────────────────────────────────────────────── */
   function boot() {
