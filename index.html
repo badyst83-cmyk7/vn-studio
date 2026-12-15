@@ -3810,5 +3810,1533 @@ function startAivMic() {
   else boot();
 })();
 </script>
+<!-- vn7:features:start -->
+<style>
+  /* ── v7: 하단 4탭 · 카드 도구 · 공유/주소/요약이미지 · V 채팅 ───────── */
+  .dock-inner { grid-template-columns: repeat(4, 1fr) !important; }
+  @media (max-width: 400px) {
+    .dock .tab-btn { padding: 10px 2px 11px !important; gap: 4px; }
+    .dock-ico { font-size: 20px !important; }
+    .dock-label, .dock .tab-btn { font-size: 13px !important; letter-spacing: -0.7px !important; }
+  }
+  @media (min-width: 401px) {
+    .dock-label, .dock .tab-btn { font-size: 14px !important; letter-spacing: -0.6px !important; }
+  }
+  @media (min-width: 480px) {
+    .dock-label, .dock .tab-btn { font-size: 15px !important; letter-spacing: -0.3px !important; }
+  }
+  @media (max-width: 330px) {
+    .dock-label, .dock .tab-btn { font-size: 12.5px !important; letter-spacing: -0.8px !important; }
+  }
+
+  .vn-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border);
+  }
+  .vn-actions .vn-btn {
+    font-size: 12px;
+    padding: 8px 8px;
+    line-height: 1.2;
+    word-break: keep-all;
+  }
+  .vn-actions .vn-btn.wide { grid-column: 1 / -1; }
+  .vn-actions .vn-btn.save { border-color: rgba(244, 63, 94, 0.45); color: var(--accent); font-weight: 800; }
+  .vn-actions .vn-btn.save.done { background: rgba(244, 63, 94, 0.12); border-color: rgba(244, 63, 94, 0.5); }
+  .vn-actions .vn-btn.done { opacity: 0.95; }
+  .vn-actions .vn-btn.ov-set { border-color: rgba(56, 189, 248, 0.5); color: #38bdf8; }
+
+  .vn-toast {
+    position: fixed; left: 50%; bottom: calc(78px + env(safe-area-inset-bottom));
+    transform: translate(-50%, 12px);
+    max-width: min(92vw, 460px);
+    background: rgba(23, 18, 29, 0.95); color: #fff;
+    border: 1px solid rgba(251, 113, 133, 0.35);
+    border-radius: 14px; padding: 11px 15px;
+    font-size: 12.5px; font-weight: 700; line-height: 1.45;
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.35);
+    opacity: 0; pointer-events: none; z-index: 90;
+    transition: opacity .18s ease, transform .18s ease;
+    text-align: center;
+  }
+  .vn-toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .vn-share-box {
+    max-width: 420px; width: 100%; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 18px; padding: 16px;
+    max-height: 88vh; overflow-y: auto; box-shadow: 0 16px 48px rgba(0, 0, 0, .35);
+  }
+  .vn-share-box h3 { margin: 0 0 4px; font-size: 16px; color: var(--text); }
+  .vn-share-box .vn-sub { font-size: 12px; color: var(--muted); margin-bottom: 12px; line-height: 1.5; }
+  .vn-share-preview {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+    padding: 10px 12px; font-size: 12px; line-height: 1.6; color: var(--text);
+    white-space: pre-wrap; word-break: break-all; max-height: 200px; overflow-y: auto;
+    margin-bottom: 12px;
+  }
+  .vn-share-actions { display: grid; gap: 8px; }
+  .vn-share-actions .btn { font-size: 13px; padding: 11px; }
+  .vn-field {
+    width: 100%; padding: 11px 12px; border-radius: 11px;
+    border: 1px solid var(--border); background: var(--surface-2);
+    color: var(--text); font-size: 13px; font-family: inherit; margin-bottom: 10px;
+  }
+  .vn-hint { font-size: 11.5px; color: var(--muted); line-height: 1.5; margin-bottom: 10px; }
+  .vn-modal-close { margin-top: 12px; }
+
+  .vn-img-wrap {
+    background: #fff; border-radius: 12px; overflow: auto;
+    max-height: 62vh; border: 1px solid var(--border);
+    -webkit-overflow-scrolling: touch;
+  }
+  .vn-img-wrap img { display: block; width: 100%; height: auto; }
+
+  .chat-shell { display: flex; flex-direction: column; gap: 10px; }
+  .chat-list {
+    display: flex; flex-direction: column; gap: 9px;
+    max-height: 54vh; min-height: 180px; overflow-y: auto;
+    padding: 4px 2px; -webkit-overflow-scrolling: touch;
+  }
+  .chat-empty { font-size: 12.5px; color: var(--muted); text-align: center; padding: 26px 10px; line-height: 1.6; }
+  .chat-msg { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+  .chat-msg.mine { align-items: flex-end; }
+  .chat-meta { font-size: 10.5px; color: var(--muted); font-weight: 700; padding: 0 4px; }
+  .chat-bubble {
+    max-width: 84%; padding: 9px 12px; border-radius: 14px;
+    background: var(--surface-2); border: 1px solid var(--border);
+    color: var(--text); font-size: 13px; line-height: 1.5; word-break: break-word;
+    white-space: pre-wrap;
+  }
+  .chat-msg.mine .chat-bubble { background: rgba(225, 29, 72, 0.1); border-color: rgba(225, 29, 72, 0.28); }
+  .chat-song {
+    max-width: 90%; width: 300px; padding: 11px 12px; border-radius: 14px;
+    background: linear-gradient(160deg, rgba(225, 29, 72, 0.1), rgba(225, 29, 72, 0.03));
+    border: 1px solid rgba(225, 29, 72, 0.3);
+    display: flex; flex-direction: column; gap: 7px;
+  }
+  .chat-song .cs-title { font-size: 13.5px; font-weight: 800; color: var(--text); line-height: 1.35; }
+  .chat-song .cs-sub { font-size: 11.5px; color: var(--muted); }
+  .chat-song .cs-links { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chat-song .cs-links a {
+    font-size: 11px; padding: 5px 8px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    text-decoration: none; font-weight: 700;
+  }
+  .chat-song .cs-save { font-size: 11.5px; padding: 7px 9px; }
+  .chat-compose { display: flex; gap: 6px; }
+  .chat-compose input {
+    flex: 1; min-width: 0; padding: 11px 12px; border-radius: 11px;
+    border: 1px solid var(--border); background: var(--surface-2);
+    color: var(--text); font-size: 13px; font-family: inherit;
+  }
+  .chat-gate { border-color: rgba(244, 63, 94, 0.35); }
+  .chat-status { font-size: 11px; color: var(--muted); text-align: center; padding: 2px 0 0; }
+</style>
+<script>
+/* ============================================================================
+   v7 기능 묶음
+   ① 새 소리·영상이 시작되면 이전 것은 모두 정지  ② 인기차트 → 곡 트레이닝 저장
+   ③ 카카오톡 등으로 곡 공유                       ④ 가사뮤비/가라오케 주소 변경·복원
+   ⑤ 4번째 탭 V 채팅(4초 폴링)                     ⑥ 채팅 곡카드 → 내 트레이닝에 저장
+   ⑦ 중복단어+가사+QR 2개를 한 장 고화질 이미지로 생성·앨범 저장
+   ========================================================================== */
+(function () {
+  "use strict";
+
+  var APP_URL = "https://badyst83-cmyk7.github.io/vn-studio/";
+  var LS_SAVED = "vn_saved_songs_v2";
+  var LS_META = "vn_card_meta_";
+  var CHAT_POLL_MS = 4000;
+  var chatLastId = 0;
+  var chatTimer = null;
+  var chatBusy = false;
+  var chatStarted = false;
+
+  /* ── 작은 도구들 ───────────────────────────────────────────────────── */
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function toast(msg) {
+    var el = document.getElementById("vn-toast");
+    if (!el) { el = document.createElement("div"); el.id = "vn-toast"; document.body.appendChild(el); }
+    el.className = "vn-toast show";
+    el.innerHTML = msg;
+    clearTimeout(window.__vnToastT);
+    window.__vnToastT = setTimeout(function () { el.className = "vn-toast"; }, 3200);
+  }
+  function copyText(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(function () { fallbackCopy(text); });
+        return true;
+      }
+    } catch (e) {}
+    fallbackCopy(text);
+    return true;
+  }
+  function fallbackCopy(text) {
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.cssText = "position:fixed;left:-9999px;top:0;";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    } catch (e) {}
+  }
+  function loggedIn() { return !!(typeof authToken !== "undefined" && authToken); }
+  function apiGet(path) {
+    return fetch(vnApiUrl(path), { headers: authHeaders(), cache: "no-store" })
+      .then(function (r) { return r.json().catch(function () { return null; }); });
+  }
+  function apiPost(path, body) {
+    return fetch(vnApiUrl(path), {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(body || {})
+    }).then(function (r) { return r.json().catch(function () { return null; }); });
+  }
+  function openBackdrop(id) {
+    var el = document.getElementById(id);
+    if (el) el.classList.add("open");
+  }
+  function closeBackdrop(id) {
+    var el = document.getElementById(id);
+    if (el) el.classList.remove("open");
+  }
+
+  /* ── ① 하나만 재생: 새 소리·영상이 시작되면 이전 것은 즉시 정지 ────── */
+  function stopAllPlayback() {
+    try {
+      document.querySelectorAll(".yt-player-wrap").forEach(function (w) {
+        try { if (typeof postYtCmd === "function") postYtCmd(w, "stopVideo"); } catch (e) {}
+        try {
+          var ifr = w.querySelector("iframe");
+          if (ifr) ifr.src = "about:blank";     // 소리까지 확실히 끊는다
+        } catch (e) {}
+        w.classList.remove("open");
+        w.innerHTML = "";
+      });
+    } catch (e) {}
+    try {
+      if (typeof viAudioEl !== "undefined" && viAudioEl) {
+        viAudioEl.onended = null;
+        viAudioEl.onerror = null;
+        try { viAudioEl.pause(); } catch (e) {}
+        try { viAudioEl.currentTime = 0; } catch (e) {}
+      }
+    } catch (e) {}
+    try {
+      document.querySelectorAll("audio, video").forEach(function (el) {
+        try { el.pause(); } catch (e) {}
+      });
+    } catch (e) {}
+    try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) {}
+  }
+  window.vnStopAllPlayback = stopAllPlayback;
+
+  ["speakText", "playStaticTTS", "speakBest", "speakVi", "playAudioFile", "playTrainTTS",
+   "playChartTitleWithMeaning", "playTrainTitleWithMeaning", "playIdiomWithMeaning",
+   "openCardPlayer", "startAivChat", "sendAivInput"].forEach(function (name) {
+    var orig = window[name];
+    if (typeof orig !== "function") return;
+    window[name] = function () {
+      try { stopAllPlayback(); } catch (e) {}
+      return orig.apply(this, arguments);
+    };
+  });
+
+  /* ── 곡 데이터 다루기 ─────────────────────────────────────────────── */
+  function linkOf(card, kind) {
+    if (!card) return "";
+    var a = card.querySelector(kind === "mv" ? ".act-mv-link" : ".act-kar-link");
+    return (a && a.getAttribute("href")) || "";
+  }
+  function defaultUrlOf(card, kind) {
+    if (!card) return "";
+    var d = kind === "mv" ? card.dataset.vnDefaultMv : card.dataset.vnDefaultKar;
+    return d || linkOf(card, kind);
+  }
+  function effUrl(card, songKey, kind) {
+    try {
+      var ov = localStorage.getItem("vn_yt_ov_" + songKey + "_" + kind);
+      if (ov) return ov;
+    } catch (e) {}
+    return defaultUrlOf(card, kind);
+  }
+  function isCustomUrl(songKey, kind) {
+    try { return !!localStorage.getItem("vn_yt_ov_" + songKey + "_" + kind); } catch (e) { return false; }
+  }
+  function songKeyOf(song) {
+    if (!song) return "";
+    if (song.song_key) return song.song_key;
+    var id = song.id == null ? "" : String(song.id);
+    if (/^preset-\d+$/.test(id)) return "chart-" + id.split("-")[1];
+    if (id) return "train-" + id;
+    return "local-" + (song.local_key || song.title || "");
+  }
+  function chartCards() { return Array.prototype.slice.call(document.querySelectorAll("#chart-list .chart-card")); }
+  function trainCards() { return Array.prototype.slice.call(document.querySelectorAll("#training-cards .train-card")); }
+  function chartIndex(card) { return chartCards().indexOf(card); }
+  function chartSong(card) {
+    var idx = chartIndex(card);
+    if (idx < 0) return null;
+    var c = (typeof CHARTS !== "undefined" && CHARTS[idx]) || {};
+    var title = (($(".song-title", card) || {}).textContent || c.title || "").replace(/^제목:\s*/, "").trim();
+    var artist = (($(".song-artist", card) || {}).textContent || c.artist || "").replace(/^가수:\s*/, "").trim();
+    var key = "chart-" + idx;
+    var lyr = (typeof LYRICS_DATA !== "undefined" && LYRICS_DATA[idx]) ? LYRICS_DATA[idx] : [];
+    var pairs = lyr.filter(function (x) { return x[0] !== "SEC"; });
+    return {
+      song_key: key,
+      chart_idx: idx,
+      title: title,
+      artist: artist,
+      title_ko: (typeof CHART_TITLE_KO !== "undefined" && CHART_TITLE_KO[idx]) || "",
+      lyrics: lyr,
+      idioms: (typeof computeClientIdioms === "function") ? computeClientIdioms(pairs) : [],
+      mv_url: effUrl(card, key, "mv"),
+      kar_url: effUrl(card, key, "kar")
+    };
+  }
+  function songOfCard(card, song) {
+    if (song) {
+      var key = songKeyOf(song);
+      return {
+        song_key: key,
+        chart_idx: (song.chart_idx != null) ? song.chart_idx : (function () {
+          var m = /^chart-(\d+)$/.exec(key); return m ? Number(m[1]) : null;
+        })(),
+        title: song.title || "",
+        artist: song.artist || "",
+        title_ko: song.title_ko || "",
+        lyrics: song.lyrics || [],
+        idioms: song.idioms || [],
+        mv_url: effUrl(card, key, "mv"),
+        kar_url: effUrl(card, key, "kar")
+      };
+    }
+    return chartSong(card);
+  }
+  function findTrainingSong(key) {
+    var list = (typeof trainSongs !== "undefined" && trainSongs) || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && songKeyOf(list[i]) === key) return list[i];
+    }
+    return null;
+  }
+  function localSaved() {
+    try { return JSON.parse(localStorage.getItem(LS_SAVED) || "[]") || []; } catch (e) { return []; }
+  }
+  function setLocalSaved(arr) {
+    try { localStorage.setItem(LS_SAVED, JSON.stringify(arr || [])); } catch (e) {}
+  }
+  function loadLocalSavedSongs() {
+    var arr = localSaved();
+    if (!arr.length) return;
+    if (typeof trainSongs === "undefined") return;
+    var have = {};
+    trainSongs.forEach(function (s) { if (s) have[songKeyOf(s)] = 1; });
+    arr.slice().reverse().forEach(function (s) {
+      if (!s || !s.title) return;
+      var k = songKeyOf(s);
+      if (have[k]) return;
+      s.local_only = true;
+      s.saved = false;
+      trainSongs.unshift(s);
+      have[k] = 1;
+    });
+    if (typeof renderTrainingCards === "function") renderTrainingCards();
+  }
+
+  /* ── ②⑥ 곡을 내 트레이닝에 저장 ─────────────────────────────────── */
+  function saveSongToTraining(song) {
+    if (!song || !song.title) { toast("곡 정보를 찾지 못했어요."); return false; }
+    var key = songKeyOf(song);
+    if (findTrainingSong(key)) {
+      toast("이미 내 트레이닝에 있어요.");
+      return true;
+    }
+    var clone = JSON.parse(JSON.stringify({
+      song_key: key,
+      chart_idx: (song.chart_idx != null ? song.chart_idx : null),
+      title: song.title,
+      artist: song.artist || "",
+      title_ko: song.title_ko || "",
+      lyrics: song.lyrics || [],
+      idioms: song.idioms || [],
+      saved: false
+    }));
+    if (song.id != null) clone.id = song.id;
+    if (typeof trainSongs !== "undefined") trainSongs.unshift(clone);
+    if (typeof renderTrainingCards === "function") renderTrainingCards();
+    if (!loggedIn()) {
+      var arr = localSaved();
+      arr.unshift(clone);
+      setLocalSaved(arr);
+      clone.local_only = true;
+      toast("💾 이 기기에 저장했어요. 로그인하면 계정에도 담아 둘게요.");
+      refreshCardStates();
+      return true;
+    }
+    apiPost("api/songs/save", {
+      title: clone.title, title_ko: clone.title_ko, artist: clone.artist,
+      url: song.mv_url || "", lyrics: clone.lyrics, idioms: clone.idioms
+    }).then(function (d) {
+      if (d && d.ok && d.saved && d.id != null) {
+        clone.id = d.id;
+        clone.saved = true;
+        if (d.duplicate) toast("☁️ 계정에 이미 있던 곡이에요. 트레이닝에 그대로 담았어요.");
+        else toast("☁️ 계정에 저장했어요. 다시 접속해도 그대로 남아 있어요.");
+      } else {
+        toast("💾 화면에는 담았어요. 계정 저장은 잠시 뒤 다시 시도해 주세요.");
+      }
+      refreshCardStates();
+      if (typeof renderAuthBar === "function") renderAuthBar();
+    }).catch(function () {
+      toast("💾 화면에는 담았어요. 네트워크가 오면 계정에 다시 저장할게요.");
+      refreshCardStates();
+    });
+    refreshCardStates();
+    return true;
+  }
+  window.vnSaveSongToTraining = saveSongToTraining;
+
+  /* ── ③ 공유 ──────────────────────────────────────────────────────── */
+  function shareText(song) {
+    var lines = ["🎵 " + song.title + (song.artist ? " — " + song.artist : "")];
+    if (song.title_ko) lines.push("(" + song.title_ko + ")");
+    lines.push("");
+    lines.push("베트남어 노래로 발음·가사를 함께 익히는 곡이에요 🇻🇳");
+    if (song.mv_url) lines.push("▶ 가사·뮤비: " + song.mv_url);
+    if (song.kar_url) lines.push("▶ 가라오케: " + song.kar_url);
+    lines.push("");
+    lines.push("📱 베트남 가수 만들기: " + APP_URL);
+    return lines.join("\n");
+  }
+  function openShare(song) {
+    var text = shareText(song);
+    var id = "vn-share-modal";
+    var old = document.getElementById(id);
+    if (old) old.remove();
+    var wrap = document.createElement("div");
+    wrap.id = id;
+    wrap.className = "auth-modal-backdrop open";
+    wrap.innerHTML =
+      '<div class="vn-share-box">' +
+        '<h3>📤 곡 공유하기</h3>' +
+        '<div class="vn-sub">' + esc(song.title) + (song.artist ? " · " + esc(song.artist) : "") + '</div>' +
+        '<div class="vn-share-preview" id="vn-share-text">' + esc(text) + '</div>' +
+        '<div class="vn-share-actions">' +
+          '<button class="btn primary" type="button" id="vn-share-sys">💬 카카오톡·다른 앱으로 공유</button>' +
+          '<button class="btn jade" type="button" id="vn-share-chat">🎙️ V 채팅으로 공유</button>' +
+          '<button class="btn" type="button" id="vn-share-copy">📋 공유 문구 복사 (카카오톡에 붙여넣기)</button>' +
+        '</div>' +
+        '<button class="btn vn-modal-close" type="button" id="vn-share-close">닫기</button>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    wrap.addEventListener("click", function (e) { if (e.target === wrap) wrap.remove(); });
+    $("#vn-share-close", wrap).onclick = function () { wrap.remove(); };
+    $("#vn-share-copy", wrap).onclick = function () {
+      copyText(text);
+      toast("📋 복사했어요. 카카오톡 대화창에 붙여넣어 주세요.");
+    };
+    $("#vn-share-sys", wrap).onclick = function () {
+      if (navigator.share) {
+        navigator.share({ title: song.title, text: text, url: APP_URL }).then(function () {
+          wrap.remove();
+        }).catch(function () { /* 사용자가 취소 */ });
+        return;
+      }
+      copyText(text);
+      toast("📋 이 브라우저에는 공유 창이 없어 문구를 복사했어요. 카카오톡에 붙여넣어 주세요.");
+    };
+    $("#vn-share-chat", wrap).onclick = function () {
+      shareSongToChat(song);
+      wrap.remove();
+    };
+  }
+  window.vnOpenShare = openShare;
+
+  /* ── ④ 가사뮤비·가라오케 주소 변경/복원 ──────────────────────────── */
+  var urlCtx = null;
+  function openUrlEditor(card, song) {
+    urlCtx = { card: card, songKey: songKeyOf(song), title: song.title, kind: "mv" };
+    var id = "vn-url-modal";
+    var old = document.getElementById(id);
+    if (old) old.remove();
+    var wrap = document.createElement("div");
+    wrap.id = id;
+    wrap.className = "auth-modal-backdrop open";
+    wrap.innerHTML =
+      '<div class="vn-share-box">' +
+        '<h3>🎬 영상 주소 바꾸기</h3>' +
+        '<div class="vn-sub" id="vn-url-song">' + esc(song.title) + '</div>' +
+        '<div style="display:flex;gap:6px;margin-bottom:10px;">' +
+          '<button class="btn primary" type="button" id="vn-url-kind-mv" style="flex:1;">가사·뮤비</button>' +
+          '<button class="btn" type="button" id="vn-url-kind-kar" style="flex:1;">가라오케</button>' +
+        '</div>' +
+        '<input class="vn-field" id="vn-url-input" type="text" inputmode="url" ' +
+          'placeholder="유튜브 주소를 붙여넣어 주세요 (watch·youtu.be·shorts 모두 가능)">' +
+        '<div class="vn-hint" id="vn-url-hint"></div>' +
+        '<div class="vn-share-actions">' +
+          '<button class="btn primary" type="button" id="vn-url-save">저장하고 바로 반영</button>' +
+          '<button class="btn" type="button" id="vn-url-reset">기본 주소로 되돌리기</button>' +
+        '</div>' +
+        '<button class="btn vn-modal-close" type="button" id="vn-url-close">닫기</button>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    wrap.addEventListener("click", function (e) { if (e.target === wrap) wrap.remove(); });
+    function paintKind(kind) {
+      urlCtx.kind = kind;
+      $("#vn-url-kind-mv", wrap).className = "btn " + (kind === "mv" ? "primary" : "");
+      $("#vn-url-kind-kar", wrap).className = "btn " + (kind === "kar" ? "primary" : "");
+      var cur = localStorage.getItem("vn_yt_ov_" + urlCtx.songKey + "_" + kind) || "";
+      var def = defaultUrlOf(card, kind);
+      $("#vn-url-input", wrap).value = cur || "";
+      $("#vn-url-input", wrap).placeholder = def ? ("기본값: " + def) : "유튜브 주소를 붙여넣어 주세요";
+      $("#vn-url-hint", wrap).innerHTML = (cur
+        ? "지금은 <b>내가 넣은 주소</b>로 재생돼요. " + (loggedIn() ? "계정에도 저장되어 있어요." : "로그인하면 계정에도 저장돼요.")
+        : "지금은 기본 주소로 재생돼요.") +
+        (kind === "kar" ? " 가라오케 주소는 QR에도 그대로 들어가요." : " 가사뮤비 주소는 QR에도 그대로 들어가요.");
+    }
+    $("#vn-url-kind-mv", wrap).onclick = function () { paintKind("mv"); };
+    $("#vn-url-kind-kar", wrap).onclick = function () { paintKind("kar"); };
+    $("#vn-url-close", wrap).onclick = function () { wrap.remove(); };
+    $("#vn-url-save", wrap).onclick = function () {
+      var val = ($("#vn-url-input", wrap).value || "").trim();
+      if (!val) { toast("주소를 먼저 넣어 주세요."); return; }
+      if (!/^https?:\/\//i.test(val) && !/youtu/i.test(val)) val = "https://" + val.replace(/^\/+/, "");
+      try { localStorage.setItem("vn_yt_ov_" + urlCtx.songKey + "_" + urlCtx.kind, val); } catch (e) {}
+      pushOverride(urlCtx.songKey);
+      wrap.remove();
+      refreshCardStates();
+      toast("🎬 " + (urlCtx.kind === "kar" ? "가라오케" : "가사·뮤비") + " 주소를 저장했어요. 열려 있던 영상은 새 주소로 다시 열게요.");
+      var btn = card.querySelector(urlCtx.kind === "kar" ? ".act-kar-play" : ".act-mv-play");
+      if (btn && typeof openCardPlayer === "function") openCardPlayer(btn, urlCtx.songKey, urlCtx.kind);
+    };
+    $("#vn-url-reset", wrap).onclick = function () {
+      try { localStorage.removeItem("vn_yt_ov_" + urlCtx.songKey + "_" + urlCtx.kind); } catch (e) {}
+      if (loggedIn()) apiPost("api/overrides/reset", { song_key: urlCtx.songKey }).catch(function () {});
+      paintKind(urlCtx.kind);
+      refreshCardStates();
+      toast("↩️ 기본 주소로 되돌렸어요.");
+    };
+    paintKind("mv");
+  }
+  function pushOverride(songKey, extraCard) {
+    if (!loggedIn()) return;
+    var mv = "";
+    var kar = "";
+    try {
+      mv = localStorage.getItem("vn_yt_ov_" + songKey + "_mv") || "";
+      kar = localStorage.getItem("vn_yt_ov_" + songKey + "_kar") || "";
+    } catch (e) {}
+    var card = null;
+    try { card = JSON.parse(localStorage.getItem(LS_META + songKey) || "null"); } catch (e) {}
+    if (extraCard && typeof extraCard === "object") card = Object.assign({}, card || {}, extraCard);
+    apiPost("api/overrides/save", { song_key: songKey, mv_url: mv, kar_url: kar, card: card })
+      .then(function (d) {
+        if (d && d.ok && d.saved) return;
+        if (d && d.login_required) toast("이 기기에 저장했어요. 로그인하면 계정에도 남아요.");
+      }).catch(function () {});
+  }
+  function saveCardMeta(songKey, meta) {
+    try {
+      var cur = JSON.parse(localStorage.getItem(LS_META + songKey) || "null") || {};
+      var next = Object.assign({}, cur, meta);
+      localStorage.setItem(LS_META + songKey, JSON.stringify(next));
+      return next;
+    } catch (e) { return meta; }
+  }
+
+  /* ── ⑦ 내장 QR 코드 생성기 (외부 CDN 없이) ───────────────────────── */
+  var QRCode = (function () {
+    var TOTAL = [0, 26, 44, 70, 100, 134, 172, 196, 242, 292, 346, 404, 466, 532, 581, 655];
+    var ECC = {
+      L: [-1, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22],
+      M: [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24]
+    };
+    var BLK = {
+      L: [-1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6],
+      M: [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10]
+    };
+    var ALIGN = [[], [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38],
+                 [6, 24, 42], [6, 26, 46], [6, 28, 50], [6, 30, 54], [6, 32, 58],
+                 [6, 34, 62], [6, 26, 46, 66], [6, 26, 48, 70]];
+
+    function mul(x, y) {
+      var z = 0;
+      for (var i = 7; i >= 0; i--) {
+        z = ((z << 1) ^ ((z >>> 7) * 0x11D)) & 0xFF;
+        z ^= (((y >>> i) & 1) * x) & 0xFF;
+      }
+      return z & 0xFF;
+    }
+    function rsDivisor(degree) {
+      var result = new Array(degree).fill(0);
+      result[degree - 1] = 1;
+      var root = 1;
+      for (var i = 0; i < degree; i++) {
+        for (var j = 0; j < degree; j++) {
+          result[j] = mul(result[j], root);
+          if (j + 1 < degree) result[j] ^= result[j + 1];
+        }
+        root = mul(root, 2);
+      }
+      return result;
+    }
+    function rsRemainder(data, divisor) {
+      var result = new Array(divisor.length).fill(0);
+      for (var k = 0; k < data.length; k++) {
+        var factor = data[k] ^ result[0];
+        result.shift();
+        result.push(0);
+        for (var i = 0; i < divisor.length; i++) result[i] ^= mul(divisor[i], factor);
+      }
+      return result;
+    }
+    function utf8Bytes(str) {
+      var out = [];
+      for (var i = 0; i < str.length; i++) {
+        var c = str.charCodeAt(i);
+        if (c < 0x80) out.push(c);
+        else if (c < 0x800) { out.push(0xC0 | (c >> 6), 0x80 | (c & 63)); }
+        else if (c >= 0xD800 && c <= 0xDBFF && i + 1 < str.length) {
+          var c2 = str.charCodeAt(++i);
+          var cp = 0x10000 + ((c - 0xD800) << 10) + (c2 - 0xDC00);
+          out.push(0xF0 | (cp >> 18), 0x80 | ((cp >> 12) & 63), 0x80 | ((cp >> 6) & 63), 0x80 | (cp & 63));
+        } else { out.push(0xE0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63)); }
+      }
+      return out;
+    }
+    function pickVersion(len, ecl) {
+      for (var v = 1; v < TOTAL.length; v++) {
+        var dataCw = TOTAL[v] - ECC[ecl][v] * BLK[ecl][v];
+        var countBits = v < 10 ? 8 : 16;
+        if (len <= Math.floor((dataCw * 8 - 4 - countBits) / 8)) return v;
+      }
+      return -1;
+    }
+    function penalty(m, size) {
+      var r = 0, x, y, run;
+      for (y = 0; y < size; y++) {
+        run = 1;
+        for (x = 1; x < size; x++) {
+          if (m[y][x] === m[y][x - 1]) { run++; if (run === 5) r += 3; else if (run > 5) r++; }
+          else run = 1;
+        }
+      }
+      for (x = 0; x < size; x++) {
+        run = 1;
+        for (y = 1; y < size; y++) {
+          if (m[y][x] === m[y - 1][x]) { run++; if (run === 5) r += 3; else if (run > 5) r++; }
+          else run = 1;
+        }
+      }
+      for (y = 0; y < size - 1; y++) {
+        for (x = 0; x < size - 1; x++) {
+          var c = m[y][x];
+          if (c === m[y][x + 1] && c === m[y + 1][x] && c === m[y + 1][x + 1]) r += 3;
+        }
+      }
+      var dark = 0;
+      for (y = 0; y < size; y++) for (x = 0; x < size; x++) if (m[y][x]) dark++;
+      var total = size * size;
+      r += Math.floor(Math.abs(dark * 20 - total * 10) / total) * 10;
+      return r;
+    }
+    function matrix(text) {
+      var ecl = "L", bytes = utf8Bytes(String(text));
+      var ver = pickVersion(bytes.length, ecl);
+      if (ver < 0) throw new Error("too-long");
+      var size = ver * 4 + 17;
+      var total = TOTAL[ver], numBlocks = BLK[ecl][ver], ecLen = ECC[ecl][ver];
+      var dataCw = total - ecLen * numBlocks;
+      var bits = [];
+      function push(val, n) { for (var i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1); }
+      push(4, 4);
+      push(bytes.length, ver < 10 ? 8 : 16);
+      for (var b = 0; b < bytes.length; b++) push(bytes[b], 8);
+      var capBits = dataCw * 8;
+      push(0, Math.min(4, Math.max(0, capBits - bits.length)));
+      while (bits.length % 8) bits.push(0);
+      var dataBytes = [];
+      for (var i = 0; i < bits.length; i += 8) {
+        var v = 0;
+        for (var j = 0; j < 8; j++) v = (v << 1) | bits[i + j];
+        dataBytes.push(v);
+      }
+      var pads = [0xEC, 0x11], pi = 0;
+      while (dataBytes.length < dataCw) dataBytes.push(pads[pi++ % 2]);
+      var numShort = numBlocks - (total % numBlocks);
+      var shortLen = Math.floor(total / numBlocks);
+      var blocks = [], pos = 0;
+      for (var bi = 0; bi < numBlocks; bi++) {
+        var dlen = shortLen - ecLen + (bi < numShort ? 0 : 1);
+        var d = dataBytes.slice(pos, pos + dlen);
+        pos += dlen;
+        blocks.push({ d: d, e: rsRemainder(d, rsDivisor(ecLen)) });
+      }
+      var out = [], maxD = shortLen - ecLen + 1;
+      for (i = 0; i < maxD; i++) for (bi = 0; bi < blocks.length; bi++) if (i < blocks[bi].d.length) out.push(blocks[bi].d[i]);
+      for (i = 0; i < ecLen; i++) for (bi = 0; bi < blocks.length; bi++) out.push(blocks[bi].e[i]);
+
+      var modules = [], isFn = [];
+      for (var yy = 0; yy < size; yy++) {
+        modules.push(new Array(size).fill(false));
+        isFn.push(new Array(size).fill(false));
+      }
+      function setFn(x, y, dark) {
+        if (x < 0 || y < 0 || x >= size || y >= size) return;
+        modules[y][x] = !!dark;
+        isFn[y][x] = true;
+      }
+      for (i = 0; i < size; i++) { setFn(6, i, i % 2 === 0); setFn(i, 6, i % 2 === 0); }
+      function finder(x, y) {
+        for (var dy = -4; dy <= 4; dy++) for (var dx = -4; dx <= 4; dx++) {
+          var dist = Math.max(Math.abs(dx), Math.abs(dy));
+          setFn(x + dx, y + dy, dist !== 2 && dist !== 4);
+        }
+      }
+      finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+      var apos = ALIGN[ver];
+      for (i = 0; i < apos.length; i++) {
+        for (j = 0; j < apos.length; j++) {
+          if ((i === 0 && j === 0) || (i === 0 && j === apos.length - 1) || (i === apos.length - 1 && j === 0)) continue;
+          for (var dy2 = -2; dy2 <= 2; dy2++) for (var dx2 = -2; dx2 <= 2; dx2++) {
+            setFn(apos[i] + dx2, apos[j] + dy2, Math.max(Math.abs(dx2), Math.abs(dy2)) !== 1);
+          }
+        }
+      }
+      for (i = 0; i < 9; i++) { setFn(8, i, false); setFn(i, 8, false); }
+      for (i = 0; i < 8; i++) { setFn(size - 1 - i, 8, false); setFn(8, size - 1 - i, false); }
+      setFn(8, size - 8, true);
+      if (ver >= 7) {
+        var rem = ver;
+        for (i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1F25);
+        var vbits = (ver << 12) | rem;
+        for (i = 0; i < 18; i++) {
+          var bit = (vbits >>> i) & 1;
+          setFn(size - 11 + (i % 3), Math.floor(i / 3), bit);
+          setFn(Math.floor(i / 3), size - 11 + (i % 3), bit);
+        }
+      }
+      var idx = 0;
+      for (var right = size - 1; right >= 1; right -= 2) {
+        if (right === 6) right = 5;
+        for (var vert = 0; vert < size; vert++) {
+          for (j = 0; j < 2; j++) {
+            var x3 = right - j;
+            var upward = ((right + 1) & 2) === 0;
+            var y3 = upward ? size - 1 - vert : vert;
+            if (!isFn[y3][x3] && idx < out.length * 8) {
+              modules[y3][x3] = ((out[idx >>> 3] >>> (7 - (idx & 7))) & 1) !== 0;
+              idx++;
+            }
+          }
+        }
+      }
+      function applyMask(mask) {
+        for (var y = 0; y < size; y++) {
+          for (var x = 0; x < size; x++) {
+            if (isFn[y][x]) continue;
+            var inv = false;
+            switch (mask) {
+              case 0: inv = ((x + y) % 2) === 0; break;
+              case 1: inv = (y % 2) === 0; break;
+              case 2: inv = (x % 3) === 0; break;
+              case 3: inv = ((x + y) % 3) === 0; break;
+              case 4: inv = ((Math.floor(x / 3) + Math.floor(y / 2)) % 2) === 0; break;
+              case 5: inv = (((x * y) % 2) + ((x * y) % 3)) === 0; break;
+              case 6: inv = ((((x * y) % 2) + ((x * y) % 3)) % 2) === 0; break;
+              case 7: inv = ((((x + y) % 2) + ((x * y) % 3)) % 2) === 0; break;
+            }
+            if (inv) modules[y][x] = !modules[y][x];
+          }
+        }
+      }
+      function drawFormat(mask) {
+        var data = (1 << 3) | mask;  // 오류정정 L = 01
+        var rem = data;
+        for (var i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+        var fbits = ((data << 10) | rem) ^ 0x5412;
+        var bit = function (n) { return ((fbits >>> n) & 1) !== 0; };
+        for (i = 0; i <= 5; i++) setFn(8, i, bit(i));
+        setFn(8, 7, bit(6)); setFn(8, 8, bit(7)); setFn(7, 8, bit(8));
+        for (i = 9; i < 15; i++) setFn(14 - i, 8, bit(i));
+        for (i = 0; i < 8; i++) setFn(size - 1 - i, 8, bit(i));
+        for (i = 8; i < 15; i++) setFn(8, size - 15 + i, bit(i));
+        setFn(8, size - 8, true);
+      }
+      var best = 0, bestScore = Infinity;
+      for (var mask = 0; mask < 8; mask++) {
+        applyMask(mask);
+        drawFormat(mask);
+        var sc = penalty(modules, size);
+        if (sc < bestScore) { bestScore = sc; best = mask; }
+        applyMask(mask);
+      }
+      applyMask(best);
+      drawFormat(best);
+      return { size: size, modules: modules, version: ver, mask: best };
+    }
+    return { matrix: matrix };
+  })();
+
+  function qrFor(url) {
+    if (!url) return null;
+    try { return QRCode.matrix(url); } catch (e) {}
+    try {
+      var u = new URL(url);
+      var shortUrl = u.origin + u.pathname;
+      return QRCode.matrix(shortUrl);
+    } catch (e) {}
+    return null;
+  }
+
+  /* ── ⑦ 한 장 요약 이미지 (중복단어 + 가사 + QR 2개) ──────────────── */
+  var FONT_STACK = 'Pretendard, "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
+  var FO = {
+    brand: '700 26px ' + FONT_STACK,
+    title: '800 54px ' + FONT_STACK,
+    sub: '600 29px ' + FONT_STACK,
+    sec: '800 31px ' + FONT_STACK,
+    vi: '700 30px ' + FONT_STACK,
+    ko: '400 26px ' + FONT_STACK,
+    chip: '700 25px ' + FONT_STACK,
+    chipKo: '400 23px ' + FONT_STACK,
+    small: '500 22px ' + FONT_STACK,
+    tiny: '500 19px ' + FONT_STACK
+  };
+  var scratch = document.createElement("canvas").getContext("2d");
+
+  function rrect(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.lineTo(x + w - r, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + r);
+    c.lineTo(x + w, y + h - r);
+    c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    c.lineTo(x + r, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - r);
+    c.lineTo(x, y + r);
+    c.quadraticCurveTo(x, y, x + r, y);
+    c.closePath();
+  }
+  function wrapLines(text, font, maxW) {
+    scratch.font = font;
+    var words = String(text == null ? "" : text).split(/\s+/).filter(Boolean);
+    var out = [];
+    for (var i = 0; i < words.length; i++) {
+      if (!out.length) { out.push(words[i]); continue; }
+      var test = out[out.length - 1] + " " + words[i];
+      if (scratch.measureText(test).width <= maxW) out[out.length - 1] = test;
+      else out.push(words[i]);
+    }
+    return out.length ? out : [""];
+  }
+  function planSummary(song, mvQr, karQr, c) {
+    var W = 1240, PAD = 62, CW = W - PAD * 2;
+    var y = 0;
+    function text(str, x, yy, font, color, align) {
+      if (!c) return;
+      c.font = font; c.fillStyle = color; c.textAlign = align || "left";
+      c.fillText(str, x, yy);
+    }
+    var HEAD = 148;
+    y = HEAD + 74;
+    var tLines = wrapLines(song.title, FO.title, CW).slice(0, 3);
+    for (var i = 0; i < tLines.length; i++) {
+      text(tLines[i], PAD, y, FO.title, "#1b1520");
+      y += 66;
+    }
+    var sub = [song.artist, song.title_ko].filter(Boolean).join("   ·   ");
+    if (sub) { text(sub, PAD, y, FO.sub, "#7d6b78"); y += 46; }
+    y += 6;
+
+    var idioms = (song.idioms || []).filter(function (x) { return x && x[0]; }).slice(0, 10);
+    if (idioms.length) {
+      text("🔁  중복 단어 · 숙어", PAD, y + 10, FO.sec, "#e11d48");
+      y += 50;
+      var cx = PAD, cy = y;
+      for (i = 0; i < idioms.length; i++) {
+        var w = String(idioms[i][0]);
+        var m = idioms[i][1] ? String(idioms[i][1]) : "";
+        var cnt = idioms[i][2];
+        var label = w + (cnt ? "  " + cnt + "회" : "");
+        scratch.font = FO.chip;
+        var w1 = scratch.measureText(label).width;
+        scratch.font = FO.chipKo;
+        var w2 = m ? scratch.measureText(m).width : 0;
+        var chipW = Math.min(CW, 26 + w1 + (m ? 16 + w2 : 0) + 26);
+        if (cx + chipW > PAD + CW) { cx = PAD; cy += 64; }
+        if (c) {
+          c.fillStyle = "#fff1f4";
+          rrect(c, cx, cy, chipW, 52, 15);
+          c.fill();
+          c.strokeStyle = "#f6c7d2"; c.lineWidth = 2;
+          rrect(c, cx, cy, chipW, 52, 15);
+          c.stroke();
+          c.textAlign = "left";
+          c.font = FO.chip; c.fillStyle = "#a3173b";
+          c.fillText(label, cx + 24, cy + 35, chipW - 48);
+          if (m) {
+            c.font = FO.chipKo; c.fillStyle = "#8a6d79";
+            c.fillText(m, cx + 24 + w1 + 14, cy + 35, Math.max(20, chipW - 48 - w1 - 14));
+          }
+        }
+        cx += chipW + 14;
+      }
+      y = cy + 52 + 44;
+    }
+
+    text("📖  가사 (베트남어 · 한국어)", PAD, y, FO.sec, "#e11d48");
+    y += 52;
+    var lyr = song.lyrics || [];
+    for (i = 0; i < lyr.length; i++) {
+      var pair = lyr[i];
+      if (!pair) continue;
+      if (pair[0] === "SEC") {
+        if (c) {
+          c.fillStyle = "#fbe4ea";
+          rrect(c, PAD, y - 4, Math.min(CW, 300), 42, 11);
+          c.fill();
+        }
+        text(pair[1], PAD + 16, y + 24, FO.sub, "#a3173b");
+        y += 58;
+        continue;
+      }
+      var vl = wrapLines(pair[0], FO.vi, CW);
+      for (var k = 0; k < vl.length; k++) { text(vl[k], PAD, y + 6, FO.vi, "#241c26"); y += 42; }
+      var kl = wrapLines(pair[1] || "", FO.ko, CW);
+      for (k = 0; k < kl.length; k++) { text(kl[k], PAD, y + 4, FO.ko, "#6f6270"); y += 36; }
+      y += 12;
+    }
+
+    y += 26;
+    text("🎬  영상 QR 코드", PAD, y + 6, FO.sec, "#e11d48");
+    y += 50;
+    var boxW = (CW - 40) / 2, boxH = 418, qrTop = y;
+    var items = [
+      { label: "가사 · 뮤비", qr: mvQr, url: song.mv_url },
+      { label: "가라오케", qr: karQr, url: song.kar_url }
+    ];
+    for (i = 0; i < items.length; i++) {
+      var bx = PAD + i * (boxW + 40);
+      if (c) {
+        c.fillStyle = "#fbf7f9";
+        rrect(c, bx, qrTop, boxW, boxH, 20);
+        c.fill();
+        c.strokeStyle = "#eedee5"; c.lineWidth = 2;
+        rrect(c, bx, qrTop, boxW, boxH, 20);
+        c.stroke();
+      }
+      var qrPx = 268, side = qrPx;
+      if (items[i].qr) {
+        var totalMods = items[i].qr.size + 8;
+        var px = Math.max(2, Math.floor(side / totalMods));
+        var drawn = px * totalMods;
+        var qx = bx + (boxW - drawn) / 2;
+        var qy = qrTop + 26 + (side - drawn) / 2;
+        if (c) {
+          c.fillStyle = "#ffffff";
+          c.fillRect(qx, qy, drawn, drawn);
+          c.fillStyle = "#161018";
+          for (var ry = 0; ry < items[i].qr.size; ry++) {
+            for (var rx = 0; rx < items[i].qr.size; rx++) {
+              if (items[i].qr.modules[ry][rx]) {
+                c.fillRect(qx + (rx + 4) * px, qy + (ry + 4) * px, px, px);
+              }
+            }
+          }
+        }
+      } else if (c) {
+        c.font = FO.small; c.fillStyle = "#9b8794"; c.textAlign = "center";
+        c.fillText("QR 없음", bx + boxW / 2, qrTop + 150);
+      }
+      text(items[i].label, bx + boxW / 2, qrTop + 26 + side + 46, FO.sec, "#241c26", "center");
+      var urlTxt = items[i].url || "";
+      if (urlTxt) {
+        text(urlTxt.replace(/^https?:\/\//, "").slice(0, 44), bx + boxW / 2, qrTop + 26 + side + 80, FO.tiny, "#9b8794", "center");
+      }
+    }
+    y = qrTop + boxH + 40;
+
+    if (c) {
+      c.textAlign = "left";
+      c.font = FO.small; c.fillStyle = "#b4a3ae";
+      c.fillText("베트남 가수 만들기 · V-POP 트레이닝", PAD, y + 16);
+      c.textAlign = "right";
+      c.fillText(new Date().toLocaleDateString("ko-KR"), W - PAD, y + 16);
+    }
+    y += 46;
+    return { height: Math.max(y, 900), W: W, PAD: PAD, CW: CW, HEAD: HEAD, header: function (ctx) {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, W, y + 60);
+      var g = ctx.createLinearGradient(0, 0, W, HEAD);
+      g.addColorStop(0, "#1d151f");
+      g.addColorStop(1, "#3a1522");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, HEAD);
+      ctx.textAlign = "left";
+      ctx.font = FO.brand; ctx.fillStyle = "#fb7185";
+      ctx.fillText("베트남 가수 만들기", PAD, 62);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#f9a8b6";
+      ctx.fillText("V-POP 트레이닝 카드", W - PAD, 62);
+      ctx.textAlign = "left";
+      ctx.fillStyle = "rgba(255,255,255,0.14)";
+      ctx.fillRect(PAD, 96, W - PAD * 2, 3);
+    } };
+  }
+
+  function renderSummary(song) {
+    var mvQr = qrFor(song.mv_url);
+    var karQr = qrFor(song.kar_url);
+    var measure = planSummary(song, mvQr, karQr, null);
+    var canvas = document.createElement("canvas");
+    canvas.width = measure.W;
+    canvas.height = measure.height;
+    var ctx = canvas.getContext("2d");
+    ctx.textBaseline = "alphabetic";
+    measure.header(ctx);
+    planSummary(song, mvQr, karQr, ctx);
+    return canvas;
+  }
+
+  function openSummaryImage(card, song) {
+    var id = "vn-img-modal";
+    var old = document.getElementById(id);
+    if (old) old.remove();
+    var wrap = document.createElement("div");
+    wrap.id = id;
+    wrap.className = "auth-modal-backdrop open";
+    wrap.innerHTML =
+      '<div class="vn-share-box" style="max-width:460px;">' +
+        '<h3>🖼️ 한 장 요약 카드</h3>' +
+        '<div class="vn-sub" id="vn-img-sub">중복 단어·숙어, 가사, 가사뮤비·가라오케 QR을 한 장 이미지로 만들어요.</div>' +
+        '<div class="vn-img-wrap" id="vn-img-wrap"><div style="padding:26px;text-align:center;color:var(--muted);font-size:12.5px;">이미지를 만드는 중...</div></div>' +
+        '<div class="vn-share-actions" style="margin-top:12px;">' +
+          '<button class="btn primary" type="button" id="vn-img-save">📥 이미지 앨범 저장</button>' +
+          '<button class="btn" type="button" id="vn-img-share">📤 이미지 공유</button>' +
+        '</div>' +
+        '<div class="vn-hint" id="vn-img-hint" style="margin:10px 0 0;"></div>' +
+        '<button class="btn vn-modal-close" type="button" id="vn-img-close">닫기</button>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    wrap.addEventListener("click", function (e) { if (e.target === wrap) wrap.remove(); });
+    $("#vn-img-close", wrap).onclick = function () { wrap.remove(); };
+
+    var meta = saveCardMeta(song.song_key, { count: 0 });
+    setTimeout(function () {
+      try {
+        var canvas = renderSummary(song);
+        var url = canvas.toDataURL("image/png");
+        $("#vn-img-wrap", wrap).innerHTML = '<img alt="' + esc(song.title) + ' 요약 카드" src="' + url + '">';
+        var fileName = (song.title || "vpop").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 40) + "-card.png";
+        var count = (meta.count || 0) + 1;
+        meta = saveCardMeta(song.song_key, { count: count, width: canvas.width, height: canvas.height, at: Date.now() });
+        pushOverride(song.song_key, { count: count, width: canvas.width, height: canvas.height });
+        $("#vn-img-hint", wrap).innerHTML = (loggedIn()
+          ? "☁️ 이 카드 설정을 <b>계정에 저장</b>했어요. (" + count + "번째 생성) 다시 로그인해도 같은 주소로 다시 만들 수 있어요."
+          : "💾 이 기기에 카드 설정을 저장했어요. 로그인하면 계정에도 남아 다른 기기에서도 그대로 나와요.") +
+          " · 크기 " + canvas.width + "×" + canvas.height + "px";
+        $("#vn-img-save", wrap).onclick = function () { saveImageToAlbum(canvas, fileName); };
+        $("#vn-img-share", wrap).onclick = function () {
+          canvas.toBlob(function (blob) {
+            if (!blob) return;
+            var file = new File([blob], fileName, { type: "image/png" });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+              navigator.share({ files: [file], title: song.title }).catch(function () {});
+            } else {
+              copyText(shareText(song));
+              toast("이 브라우저는 이미지 공유가 안 돼 문구를 복사했어요.");
+            }
+          }, "image/png");
+        };
+      } catch (e) {
+        $("#vn-img-wrap", wrap).innerHTML = '<div style="padding:26px;text-align:center;color:var(--muted);font-size:12.5px;">이미지를 만들지 못했어요. 잠시 뒤 다시 열어 주세요.</div>';
+      }
+    }, 30);
+  }
+  function saveImageToAlbum(canvas, fileName) {
+    canvas.toBlob(function (blob) {
+      if (!blob) { toast("이미지를 만들지 못했어요."); return; }
+      var file = new File([blob], fileName, { type: "image/png" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: "베트남 가수 만들기 요약 카드" }).then(function () {
+          toast("🖼️ 공유 창에서 '이미지 저장'을 눌러 주세요.");
+        }).catch(function () {});
+        return;
+      }
+      try {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = fileName;
+        a.rel = "noopener";
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 5000);
+        toast("🖼️ 앨범(다운로드 폴더)에 저장했어요.");
+      } catch (e) {
+        toast("이 브라우저에서는 자동 저장이 안 돼요. 이미지를 길게 눌러 저장해 주세요.");
+      }
+    }, "image/png");
+  }
+
+  /* ── 카드에 버튼 붙이기 ─────────────────────────────────────────── */
+  function buildToolbar(card, getSong) {
+    if (card.querySelector(".vn-actions")) return;
+    var bar = document.createElement("div");
+    bar.className = "vn-actions";
+    bar.innerHTML =
+      '<button class="btn vn-btn save" type="button" data-act="save">💾 트레이닝 저장</button>' +
+      '<button class="btn vn-btn" type="button" data-act="share">📤 공유</button>' +
+      '<button class="btn vn-btn" type="button" data-act="mv">🎬 가사뮤비 주소</button>' +
+      '<button class="btn vn-btn" type="button" data-act="kar">🎤 가라오케 주소</button>' +
+      '<button class="btn vn-btn wide" type="button" data-act="card">🖼️ 요약 이미지 보기 (QR)</button>';
+    var anchor = card.querySelector(".act-kar-play");
+    var row = anchor ? anchor.parentElement : null;
+    if (row && row.parentElement) row.parentElement.insertBefore(bar, row.nextSibling);
+    else card.appendChild(bar);
+    bar.addEventListener("click", function (e) {
+      var btn = e.target.closest("button[data-act]");
+      if (!btn) return;
+      var act = btn.getAttribute("data-act");
+      var song = getSong();
+      if (!song) return;
+      if (act === "save") {
+        if (findTrainingSong(songKeyOf(song))) {
+          var tabBtn = document.querySelector('.dock .tab-btn[data-tab="training"]');
+          if (tabBtn) tabBtn.click();
+          toast("🎓 곡 트레이닝 게시판에 있어요.");
+          return;
+        }
+        saveSongToTraining(song);
+      } else if (act === "share") {
+        openShare(song);
+      } else if (act === "mv" || act === "kar") {
+        openUrlEditor(card, song);
+        var kindBtn = document.getElementById(act === "mv" ? "vn-url-kind-mv" : "vn-url-kind-kar");
+        if (kindBtn) kindBtn.click();
+      } else if (act === "card") {
+        openSummaryImage(card, song);
+      }
+    });
+  }
+
+  function enhanceChartCards() {
+    chartCards().forEach(function (card) {
+      if (!card.dataset.vnDefaultMv) {
+        card.dataset.vnDefaultMv = linkOf(card, "mv");
+        card.dataset.vnDefaultKar = linkOf(card, "kar");
+      }
+      if (card.dataset.vn7) return;
+      card.dataset.vn7 = "1";
+      buildToolbar(card, function () { return chartSong(card); });
+    });
+    refreshCardStates();
+  }
+  function enhanceTrainCards() {
+    trainCards().forEach(function (card, i) {
+      var song = (typeof trainSongs !== "undefined" && trainSongs) ? trainSongs[i] : null;
+      if (!song) return;
+      if (!song.song_key) {
+        var m = /^preset-(\d+)$/.exec(String(song.id == null ? "" : song.id));
+        if (m) song.song_key = "chart-" + m[1];
+      }
+      var key = songKeyOf(song);
+      ["mv", "kar"].forEach(function (kind) {
+        var btn = card.querySelector(kind === "mv" ? ".act-mv-play" : ".act-kar-play");
+        if (btn) btn.setAttribute("onclick", "openCardPlayer(this, '" + key.replace(/'/g, "\\'") + "', '" + kind + "')");
+      });
+      if (!card.dataset.vnDefaultMv) {
+        card.dataset.vnDefaultMv = linkOf(card, "mv");
+        card.dataset.vnDefaultKar = linkOf(card, "kar");
+      }
+      if (card.dataset.vn7) return;
+      card.dataset.vn7 = "1";
+      buildToolbar(card, function () { return songOfCard(card, song); });
+    });
+    refreshCardStates();
+  }
+  function refreshCardStates() {
+    chartCards().forEach(function (card) {
+      var key = "chart-" + chartIndex(card);
+      var btn = card.querySelector('.vn-actions [data-act="save"]');
+      var has = !!findTrainingSong(key);
+      if (btn) {
+        btn.textContent = has ? "✅ 트레이닝에 저장됨" : "💾 트레이닝 저장";
+        btn.classList.toggle("done", has);
+      }
+      var mv = card.querySelector('.vn-actions [data-act="mv"]');
+      var kar = card.querySelector('.vn-actions [data-act="kar"]');
+      if (mv) {
+        mv.textContent = isCustomUrl(key, "mv") ? "🎬 가사뮤비 주소 ✔" : "🎬 가사뮤비 주소";
+        mv.classList.toggle("ov-set", isCustomUrl(key, "mv"));
+      }
+      if (kar) {
+        kar.textContent = isCustomUrl(key, "kar") ? "🎤 가라오케 주소 ✔" : "🎤 가라오케 주소";
+        kar.classList.toggle("ov-set", isCustomUrl(key, "kar"));
+      }
+    });
+    trainCards().forEach(function (card, i) {
+      var song = (typeof trainSongs !== "undefined" && trainSongs) ? trainSongs[i] : null;
+      if (!song) return;
+      var key = songKeyOf(song);
+      var mv = card.querySelector('.vn-actions [data-act="mv"]');
+      var kar = card.querySelector('.vn-actions [data-act="kar"]');
+      var save = card.querySelector('.vn-actions [data-act="save"]');
+      if (save) { save.textContent = "✅ 내 트레이닝 곡"; save.classList.add("done"); }
+      if (mv) {
+        mv.textContent = isCustomUrl(key, "mv") ? "🎬 가사뮤비 주소 ✔" : "🎬 가사뮤비 주소";
+        mv.classList.toggle("ov-set", isCustomUrl(key, "mv"));
+      }
+      if (kar) {
+        kar.textContent = isCustomUrl(key, "kar") ? "🎤 가라오케 주소 ✔" : "🎤 가라오케 주소";
+        kar.classList.toggle("ov-set", isCustomUrl(key, "kar"));
+      }
+    });
+  }
+
+  /* ── ⑤⑥ V 채팅 ─────────────────────────────────────────────────── */
+  function buildChatPanel() {
+    if (document.getElementById("panel-chat")) return;
+    var host = document.querySelector(".app") || document.body;
+    var sec = document.createElement("section");
+    sec.className = "panel";
+    sec.id = "panel-chat";
+    sec.innerHTML =
+      '<div class="sec-head"><h2 class="sec-title">V 채팅</h2><span class="sec-more">함께 연습하는 사람들</span></div>' +
+      '<div class="notice-bar">로그인한 사람끼리 곡과 이야기를 나눠요. 새 메시지는 4초마다 자동으로 받아오고, 마음에 드는 곡 카드는 <b>내 트레이닝에 저장</b>할 수 있어요.</div>' +
+      '<div class="card chat-gate" id="chat-gate"></div>' +
+      '<div class="card chat-shell">' +
+        '<div class="chat-list" id="chat-list"><div class="chat-empty">아직 메시지가 없어요. 인기차트에서 마음에 드는 곡을 <b>📤 공유 → V 채팅으로 공유</b>로 보내 보세요!</div></div>' +
+        '<div class="chat-compose">' +
+          '<input id="chat-input" type="text" maxlength="300" placeholder="로그인하고 메시지를 남겨 보세요">' +
+          '<button class="btn primary" id="chat-send" type="button">전송</button>' +
+        '</div>' +
+        '<div class="chat-status" id="chat-status"></div>' +
+      '</div>';
+    host.appendChild(sec);
+    var dock = document.querySelector(".dock-inner");
+    if (dock && !dock.querySelector('[data-tab="chat"]')) {
+      var b = document.createElement("button");
+      b.className = "tab-btn";
+      b.type = "button";
+      b.setAttribute("data-tab", "chat");
+      b.innerHTML = '<span class="dock-ico">💬</span><span class="dock-label">V 채팅</span>';
+      b.addEventListener("click", function () { activateTab("chat", b); });
+      dock.appendChild(b);
+    }
+    var input = document.getElementById("chat-input");
+    if (input) {
+      input.addEventListener("keydown", function (e) { if (e.key === "Enter") chatSend(); });
+      input.addEventListener("focus", function () {
+        if (!loggedIn()) { input.blur(); openAuthModal("login"); }
+      });
+    }
+    var send = document.getElementById("chat-send");
+    if (send) send.addEventListener("click", chatSend);
+    renderChatGate();
+  }
+
+  function activateTab(name, btn) {
+    document.querySelectorAll(".tab-btn").forEach(function (x) { x.classList.remove("active"); });
+    document.querySelectorAll(".panel").forEach(function (p) { p.classList.remove("active"); });
+    var target = btn || document.querySelector('.dock .tab-btn[data-tab="' + name + '"]');
+    if (target) target.classList.add("active");
+    var panel = document.getElementById("panel-" + name);
+    if (panel) panel.classList.add("active");
+    try { history.replaceState(null, "", "#" + name); } catch (e) {}
+    if (name === "chat") { startChatPolling(); }
+    if (name === "chart") { enhanceChartCards(); }
+    if (name === "training") { enhanceTrainCards(); }
+    try { window.scrollTo(0, 0); } catch (e) {}
+  }
+  window.vnActivateTab = activateTab;
+
+  function renderChatGate() {
+    var gate = document.getElementById("chat-gate");
+    if (!gate) return;
+    if (loggedIn()) { gate.style.display = "none"; return; }
+    gate.style.display = "block";
+    gate.innerHTML =
+      '<div class="card-head"><span class="tag jade">🔒 로그인하고 함께하기</span></div>' +
+      '<div style="font-size:12.5px;color:var(--muted);line-height:1.55;margin-bottom:9px;">대화는 지금도 읽을 수 있어요. 글을 쓰거나 곡을 공유하려면 로그인해 주세요.</div>' +
+      '<div style="display:flex;gap:6px;">' +
+        '<button class="btn primary" type="button" onclick="openAuthModal(\'login\')" style="flex:1;">로그인</button>' +
+        '<button class="btn" type="button" onclick="openAuthModal(\'register\')" style="flex:1;">회원가입</button>' +
+      '</div>';
+  }
+
+  function startChatPolling() {
+    renderChatGate();
+    if (!chatStarted) {
+      chatStarted = true;
+      chatPoll(true);
+    }
+    if (!chatTimer) {
+      chatTimer = setInterval(function () { chatPoll(false); }, CHAT_POLL_MS);
+    }
+  }
+
+  function chatStatus(text) {
+    var el = document.getElementById("chat-status");
+    if (el) el.textContent = text || "";
+  }
+
+  function chatPoll(initial) {
+    if (chatBusy) return;
+    chatBusy = true;
+    var q = "api/chat/list?after_id=" + (initial ? 0 : chatLastId) + "&limit=" + (initial ? 60 : 40);
+    apiGet(q).then(function (d) {
+      var list = document.getElementById("chat-list");
+      if (!list) return;
+      if (!d || !d.ok) { chatStatus("채팅 서버에 연결하지 못했어요. 잠시 뒤 다시 시도할게요."); return; }
+      var msgs = d.messages || [];
+      if (initial) { list.innerHTML = ""; chatLastId = 0; }
+      msgs.forEach(appendChatMessage);
+      if (!list.querySelector(".chat-msg")) {
+        list.innerHTML = '<div class="chat-empty">아직 메시지가 없어요. 인기차트에서 마음에 드는 곡을 <b>📤 공유 → V 채팅으로 공유</b>로 보내 보세요!</div>';
+      }
+      chatStatus("마지막 확인 " + new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" }));
+    }).catch(function () {
+      chatStatus("오프라인이에요. 연결되면 자동으로 다시 받아올게요.");
+    }).then(function () { chatBusy = false; });
+  }
+
+  function appendChatMessage(msg) {
+    if (!msg || msg.id == null) return;
+    var list = document.getElementById("chat-list");
+    if (!list) return;
+    if (msg.id <= chatLastId) return;
+    var empty = list.querySelector(".chat-empty");
+    if (empty) empty.remove();
+    chatLastId = Math.max(chatLastId, msg.id);
+    var mine = loggedIn() && authUser && (String(msg.nickname) === String(authUser.nickname || authUser.email));
+    var wrap = document.createElement("div");
+    wrap.className = "chat-msg" + (mine ? " mine" : "");
+    var when = "";
+    try {
+      var dt = msg.created_at ? new Date(msg.created_at) : new Date();
+      if (!isNaN(dt.getTime())) when = dt.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+    } catch (e) {}
+    var head = '<div class="chat-meta">' + esc(msg.nickname || "V팬") + (when ? " · " + when : "") + "</div>";
+    if (msg.kind === "song" && msg.song) {
+      var s = msg.song;
+      var key = s.song_key || ("chart-" + (s.chart_idx != null ? s.chart_idx : ""));
+      wrap.innerHTML = head +
+        '<div class="chat-song">' +
+          '<div class="cs-title">🎵 ' + esc(s.title || "") + '</div>' +
+          '<div class="cs-sub">' + esc([s.artist, s.title_ko].filter(Boolean).join(" · ")) + '</div>' +
+          '<div class="cs-links">' +
+            (s.mv_url ? '<a href="' + esc(s.mv_url) + '" target="_blank" rel="noopener">▶ 가사·뮤비</a>' : "") +
+            (s.kar_url ? '<a href="' + esc(s.kar_url) + '" target="_blank" rel="noopener">🎤 가라오케</a>' : "") +
+          '</div>' +
+          '<button class="btn primary cs-save" type="button">＋ 내 트레이닝에 저장</button>' +
+        '</div>';
+      var saveBtn = wrap.querySelector(".cs-save");
+      saveBtn.addEventListener("click", function () {
+        var song = chatSongPayload(s, key);
+        if (saveSongToTraining(song)) {
+          saveBtn.textContent = "✅ 저장됨";
+          saveBtn.disabled = true;
+        }
+      });
+    } else {
+      wrap.innerHTML = head + '<div class="chat-bubble">' + esc(msg.text || "") + "</div>";
+    }
+    list.appendChild(wrap);
+    list.scrollTop = list.scrollHeight;
+  }
+
+  function chatSongPayload(s, key) {
+    var idx = (s.chart_idx != null) ? s.chart_idx : null;
+    var card = null;
+    if (idx == null) {
+      var m = /^chart-(\d+)$/.exec(String(key || ""));
+      if (m) idx = Number(m[1]);
+    }
+    if (idx != null) {
+      card = chartCards()[idx] || null;
+    }
+    var lyrics = (s.lyrics && s.lyrics.length) ? s.lyrics : [];
+    var idioms = (s.idioms && s.idioms.length) ? s.idioms : [];
+    if (idx != null && typeof LYRICS_DATA !== "undefined" && LYRICS_DATA[idx]) {
+      lyrics = LYRICS_DATA[idx];
+      var pairs = lyrics.filter(function (x) { return x[0] !== "SEC"; });
+      if (typeof computeClientIdioms === "function") idioms = computeClientIdioms(pairs);
+    }
+    return {
+      song_key: key,
+      chart_idx: idx,
+      title: s.title || "",
+      artist: s.artist || "",
+      title_ko: s.title_ko || (idx != null && typeof CHART_TITLE_KO !== "undefined" ? CHART_TITLE_KO[idx] : "") || "",
+      lyrics: lyrics,
+      idioms: idioms,
+      mv_url: s.mv_url || (card ? effUrl(card, key, "mv") : ""),
+      kar_url: s.kar_url || (card ? effUrl(card, key, "kar") : "")
+    };
+  }
+
+  function chatSend() {
+    var input = document.getElementById("chat-input");
+    if (!input) return;
+    var text = (input.value || "").trim();
+    if (!text) return;
+    if (!loggedIn()) { openAuthModal("login"); return; }
+    var btn = document.getElementById("chat-send");
+    if (btn) btn.disabled = true;
+    apiPost("api/chat/send", { kind: "text", text: text }).then(function (d) {
+      if (d && d.ok && d.message) {
+        appendChatMessage(d.message);
+        input.value = "";
+        refreshBadge();
+      } else {
+        toast((d && d.error) || "메시지를 보내지 못했어요.");
+      }
+    }).catch(function () {
+      toast("네트워크 연결을 확인해 주세요.");
+    }).then(function () { if (btn) btn.disabled = false; });
+  }
+
+  function shareSongToChat(song) {
+    if (!loggedIn()) {
+      toast("로그인하면 V 채팅으로 곡을 보낼 수 있어요.");
+      openAuthModal("login");
+      return;
+    }
+    var payload = {
+      song_key: songKeyOf(song),
+      chart_idx: (song.chart_idx != null ? song.chart_idx : null),
+      title: song.title,
+      artist: song.artist || "",
+      title_ko: song.title_ko || "",
+      mv_url: song.mv_url || "",
+      kar_url: song.kar_url || "",
+      lyrics: (song.chart_idx != null ? [] : (song.lyrics || [])),
+      idioms: (song.chart_idx != null ? [] : (song.idioms || []))
+    };
+    apiPost("api/chat/send", { kind: "song", song: payload }).then(function (d) {
+      if (d && d.ok && d.message) {
+        activateTab("chat");
+        appendChatMessage(d.message);
+        toast("💬 V 채팅으로 곡을 보냈어요.");
+        return;
+      }
+      toast((d && d.error) || "곡을 보내지 못했어요.");
+    }).catch(function () { toast("네트워크 연결을 확인해 주세요."); });
+  }
+  function refreshBadge() {}
+
+  /* ── 로그인 상태가 바뀌면: 계정의 영상주소·곡 옮기기 ─────────────── */
+  function onAuthChanged() {
+    renderChatGate();
+    var input = document.getElementById("chat-input");
+    if (input) input.placeholder = loggedIn() ? "메시지를 입력하고 Enter" : "로그인하고 메시지를 남겨 보세요";
+    if (!loggedIn()) { refreshCardStates(); return; }
+    pullOverrides();
+    syncLocalSaved();
+  }
+  function pullOverrides() {
+    if (!loggedIn()) return;
+    apiGet("api/overrides").then(function (d) {
+      if (!d || !d.ok) return;
+      (d.overrides || []).forEach(function (o) {
+        if (!o || !o.song_key) return;
+        [["mv", o.mv_url], ["kar", o.kar_url]].forEach(function (pair) {
+          var k = "vn_yt_ov_" + o.song_key + "_" + pair[0];
+          try {
+            if (pair[1]) localStorage.setItem(k, pair[1]);
+            else localStorage.removeItem(k);
+          } catch (e) {}
+        });
+        if (o.card) {
+          try { localStorage.setItem(LS_META + o.song_key, JSON.stringify(o.card)); } catch (e) {}
+        }
+      });
+      refreshCardStates();
+      if ((d.overrides || []).length) toast("☁️ 계정에 저장해 둔 영상 주소를 불러왔어요.");
+    }).catch(function () {});
+  }
+  async function syncLocalSaved() {
+    if (!loggedIn()) return;
+    var arr = localSaved();
+    if (!arr.length) return;
+    var pushed = 0;
+    for (var i = 0; i < arr.length; i++) {
+      var s = arr[i];
+      if (!s || !s.title) continue;
+      try {
+        var d = await apiPost("api/songs/save", {
+          title: s.title, title_ko: s.title_ko || "", artist: s.artist || "",
+          url: s.mv_url || "", lyrics: s.lyrics || [], idioms: s.idioms || []
+        });
+        if (d && d.ok && d.saved) pushed++;
+      } catch (e) { break; }
+    }
+    if (pushed) {
+      setLocalSaved([]);
+      if (typeof trainSongs !== "undefined") trainSongs = trainSongs.filter(function (x) { return !x.local_only; });
+      if (typeof loadMySongs === "function") await loadMySongs();
+      toast("☁️ 이 기기에 저장해 둔 " + pushed + "곡을 계정으로 옮겼어요.");
+      refreshCardStates();
+    }
+  }
+
+  /* ── 기존 함수 감싸기 ───────────────────────────────────────────── */
+  function wrapFn(name, after) {
+    var orig = window[name];
+    if (typeof orig !== "function") return;
+    window[name] = function () {
+      var r = orig.apply(this, arguments);
+      try { after.apply(this, arguments); } catch (e) {}
+      return r;
+    };
+  }
+  wrapFn("renderTrainingCards", function () { enhanceTrainCards(); });
+  wrapFn("saveAuth", function () { onAuthChanged(); });
+  wrapFn("renderAuthBar", function () { renderChatGate(); });
+
+  /* ── 시작 ───────────────────────────────────────────────────────── */
+  function boot() {
+    buildChatPanel();
+    enhanceChartCards();
+    enhanceTrainCards();
+    loadLocalSavedSongs();
+    try { onAuthChanged(); } catch (e) {}
+    if (!loggedIn()) refreshCardStates();
+    setTimeout(enhanceChartCards, 400);
+    setTimeout(function () {
+      var hash = (location.hash || "").replace("#", "");
+      if (hash === "chat") activateTab("chat");
+    }, 60);
+    document.querySelectorAll(".tab-btn").forEach(function (btn) {
+      if (btn.dataset.vnTab === "1") return;
+      btn.dataset.vnTab = "1";
+      btn.addEventListener("click", function () {
+        if (btn.dataset.tab === "chart") setTimeout(enhanceChartCards, 30);
+        if (btn.dataset.tab === "training") setTimeout(enhanceTrainCards, 30);
+        if (btn.dataset.tab === "chat") activateTab("chat", btn);
+      });
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
+</script>
+<!-- vn7:features:end -->
 </body>
 </html>
