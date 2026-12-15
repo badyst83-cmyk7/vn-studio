@@ -1,8 +1,13 @@
+import base64
+import hashlib
+import hmac
 import html
 import json
 import os
 import re
+import secrets
 import sqlite3
+import time
 import urllib.parse
 from collections import Counter
 from flask import Flask, Response, jsonify, request
@@ -18,7 +23,7 @@ def _allow_cross_origin(resp):
     공개 학습용 API라 인증 정보가 없어 출처를 제한하지 않는다."""
     resp.headers["Access-Control-Allow-Origin"] = "*"
     resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
-    resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
+    resp.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
     resp.headers["Access-Control-Max-Age"] = "86400"
     return resp
 
@@ -33,6 +38,18 @@ DB_PATH = os.environ.get("VN_DB_PATH") or (
 )
 UA = {"User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36"}
 
+# ── 로그인·곡 보관 저장소 ─────────────────────────────────────────────────
+# SUPABASE_URL 과 SUPABASE_SERVICE_ROLE_KEY 가 환경변수에 있으면 Supabase(무료 영구 DB)를 쓰고,
+# 없으면(피클 미니앱 안에서 도는 경우) 기존 로컬 SQLite 로 이어서 동작한다.
+SUPABASE_URL = (os.environ.get("SUPABASE_URL") or "").rstrip("/")
+SUPABASE_SERVICE_ROLE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or ""
+USE_SUPABASE = bool(SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY)
+# 토큰 서명 키. Vercel 환경변수 AUTH_SECRET 을 쓰고, 없으면 로컬용 기본값을 쓴다.
+AUTH_SECRET = os.environ.get("AUTH_SECRET") or ("vn-local-" + hashlib.sha256((DB_PATH + ":vn-auth").encode()).hexdigest()[:32])
+TOKEN_TTL = 60 * 60 * 24 * 120  # 120일
+PBKDF2_ITER = 120000
+IDENT_RE = re.compile(r"^[a-z0-9._%+\-]{2,64}(@[a-z0-9.\-]+\.[a-z]{2,})?$")
+
 
 def get_db():
     conn = sqlite3.connect(DB_PATH, timeout=10)
@@ -44,8 +61,603 @@ def get_db():
         "lyrics_json TEXT, idioms_json TEXT, "
         "created_at DATETIME DEFAULT CURRENT_TIMESTAMP)"
     )
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS vn_users ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "email TEXT UNIQUE NOT NULL, nickname TEXT, password_hash TEXT NOT NULL, "
+        "created_at DATETIME DEFAULT CURRENT_TIMESTAMP)"
+    )
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(songs)").fetchall()]
+    if "user_id" not in cols:
+        conn.execute("ALTER TABLE songs ADD COLUMN user_id INTEGER")
+    if "title_ko" not in cols:
+        conn.execute("ALTER TABLE songs ADD COLUMN title_ko TEXT")
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS vn_song_overrides ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, song_key TEXT NOT NULL, "
+        "mv_url TEXT, kar_url TEXT, card_json TEXT, "
+        "updated_at DATETIME DEFAULT CURRENT_TIMESTAMP, UNIQUE(user_id, song_key))"
+    )
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS vn_chat_messages ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, nickname TEXT, kind TEXT, "
+        "body TEXT, song_json TEXT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP)"
+    )
     conn.commit()
     return conn
+
+
+# ── 비밀번호·토큰 ─────────────────────────────────────────────────────────
+def hash_password(pw):
+    salt = secrets.token_hex(16)
+    dk = hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), salt.encode("utf-8"), PBKDF2_ITER)
+    return "pbkdf2_sha256${}${}${}".format(PBKDF2_ITER, salt, dk.hex())
+
+
+def verify_password(pw, stored):
+    try:
+        algo, it, salt, digest = (stored or "").split("$")
+        if algo != "pbkdf2_sha256":
+            return False
+        dk = hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), salt.encode("utf-8"), int(it))
+        return hmac.compare_digest(dk.hex(), digest)
+    except Exception:
+        return False
+
+
+def _b64e(raw):
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+
+def _b64d(txt):
+    pad = "=" * (-len(txt) % 4)
+    return base64.urlsafe_b64decode((txt + pad).encode("ascii"))
+
+
+def make_token(user):
+    payload = {
+        "uid": user.get("id"),
+        "email": user.get("email"),
+        "nickname": user.get("nickname") or "",
+        "exp": int(time.time()) + TOKEN_TTL,
+    }
+    body = _b64e(json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+    sig = hmac.new(AUTH_SECRET.encode("utf-8"), body.encode("ascii"), hashlib.sha256).digest()
+    return body + "." + _b64e(sig)
+
+
+def read_token(token):
+    try:
+        body, sig = token.split(".", 1)
+        want = hmac.new(AUTH_SECRET.encode("utf-8"), body.encode("ascii"), hashlib.sha256).digest()
+        if not hmac.compare_digest(_b64d(sig), want):
+            return None
+        payload = json.loads(_b64d(body).decode("utf-8"))
+        if int(payload.get("exp") or 0) < int(time.time()):
+            return None
+        if payload.get("uid") in (None, ""):
+            return None
+        return payload
+    except Exception:
+        return None
+
+
+def current_user():
+    """Authorization: Bearer <token> 이 있으면 로그인 사용자(dict)를 돌려준다."""
+    auth = request.headers.get("Authorization") or ""
+    if not auth.lower().startswith("bearer "):
+        return None
+    return read_token(auth.split(None, 1)[1].strip())
+
+
+def norm_identifier(raw):
+    return (raw or "").strip().lower()
+
+
+# ── 저장소 계층: Supabase REST ↔ 로컬 SQLite ──────────────────────────────
+def sb_request(method, path, params=None, payload=None, prefer=None):
+    """Supabase REST(PostgREST). (data, error) 를 돌려준다."""
+    if not USE_SUPABASE:
+        return None, "no-supabase"
+    headers = {
+        "apikey": SUPABASE_SERVICE_ROLE_KEY,
+        "Authorization": "Bearer " + SUPABASE_SERVICE_ROLE_KEY,
+        "Content-Type": "application/json",
+    }
+    if prefer:
+        headers["Prefer"] = prefer
+    try:
+        r = requests.request(
+            method, SUPABASE_URL + "/rest/v1/" + path, headers=headers,
+            params=params, json=payload, timeout=12,
+        )
+    except Exception as exc:
+        return None, "network: %s" % exc
+    if r.status_code >= 400:
+        return None, "%s: %s" % (r.status_code, (r.text or "")[:300])
+    if not r.text:
+        return [], None
+    try:
+        return r.json(), None
+    except Exception:
+        return [], None
+
+
+def store_find_user(ident):
+    if USE_SUPABASE:
+        rows, err = sb_request(
+            "GET", "vn_users",
+            params={"email": "eq." + ident, "select": "id,email,nickname,password_hash", "limit": "1"},
+        )
+        if err:
+            return None, err
+        return (rows[0] if rows else None), None
+    conn = get_db()
+    row = conn.execute(
+        "SELECT id, email, nickname, password_hash FROM vn_users WHERE email = ?", (ident,)
+    ).fetchone()
+    conn.close()
+    if not row:
+        return None, None
+    return {"id": row[0], "email": row[1], "nickname": row[2], "password_hash": row[3]}, None
+
+
+def store_get_user(user_id):
+    if USE_SUPABASE:
+        rows, err = sb_request(
+            "GET", "vn_users",
+            params={"id": "eq.%s" % user_id, "select": "id,email,nickname", "limit": "1"},
+        )
+        if err:
+            return None, err
+        return (rows[0] if rows else None), None
+    conn = get_db()
+    row = conn.execute("SELECT id, email, nickname FROM vn_users WHERE id = ?", (user_id,)).fetchone()
+    conn.close()
+    if not row:
+        return None, None
+    return {"id": row[0], "email": row[1], "nickname": row[2]}, None
+
+
+def store_create_user(ident, nickname, pw_hash):
+    if USE_SUPABASE:
+        rows, err = sb_request(
+            "POST", "vn_users",
+            payload={"email": ident, "nickname": nickname or None, "password_hash": pw_hash},
+            prefer="return=representation",
+        )
+        if err:
+            return None, err
+        return (rows[0] if rows else None), None
+    conn = get_db()
+    try:
+        cur = conn.execute(
+            "INSERT INTO vn_users (email, nickname, password_hash) VALUES (?, ?, ?)",
+            (ident, nickname or None, pw_hash),
+        )
+        conn.commit()
+        uid = cur.lastrowid
+    except sqlite3.IntegrityError:
+        conn.close()
+        return None, "duplicate"
+    conn.close()
+    return {"id": uid, "email": ident, "nickname": nickname or None}, None
+
+
+def _song_row_to_dict(row):
+    return {
+        "id": row.get("id"),
+        "url": row.get("url") or "",
+        "title": row.get("title") or "",
+        "title_ko": row.get("title_ko") or "",
+        "artist": row.get("artist") or "",
+        "lyrics": row.get("lyrics_json") or [],
+        "idioms": row.get("idioms_json") or [],
+        "created_at": row.get("created_at"),
+        "saved": True,
+    }
+
+
+def store_list_songs(user_id, limit=50):
+    if USE_SUPABASE:
+        rows, err = sb_request(
+            "GET", "vn_songs",
+            params={
+                "user_id": "eq.%s" % user_id,
+                "select": "id,url,title,title_ko,artist,lyrics_json,idioms_json,created_at",
+                "order": "id.desc",
+                "limit": str(limit),
+            },
+        )
+        if err:
+            return None, err
+        return [_song_row_to_dict(r) for r in (rows or [])], None
+    conn = get_db()
+    rows = conn.execute(
+        "SELECT id, url, title, title_ko, artist, lyrics_json, idioms_json, created_at "
+        "FROM songs WHERE user_id = ? ORDER BY id DESC LIMIT ?", (user_id, limit)
+    ).fetchall()
+    conn.close()
+    out = []
+    for r in rows:
+        out.append({
+            "id": r[0], "url": r[1] or "", "title": r[2] or "", "title_ko": r[3] or "",
+            "artist": r[4] or "",
+            "lyrics": json.loads(r[5] or "[]"), "idioms": json.loads(r[6] or "[]"),
+            "created_at": r[7], "saved": True,
+        })
+    return out, None
+
+
+def store_add_song(user_id, url, title, title_ko, artist, lyrics, idioms):
+    if USE_SUPABASE:
+        rows, err = sb_request(
+            "POST", "vn_songs",
+            payload={
+                "user_id": user_id, "url": url or "", "title": title or "",
+                "title_ko": title_ko or "", "artist": artist or "",
+                "lyrics_json": lyrics or [], "idioms_json": idioms or [],
+            },
+            prefer="return=representation",
+        )
+        if err:
+            return None, err
+        return (rows[0].get("id") if rows else None), None
+    conn = get_db()
+    cur = conn.execute(
+        "INSERT INTO songs (user_id, url, title, title_ko, artist, lyrics_json, idioms_json) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (user_id, url or "", title or "", title_ko or "", artist or "",
+         json.dumps(lyrics or [], ensure_ascii=False), json.dumps(idioms or [], ensure_ascii=False)),
+    )
+    sid = cur.lastrowid
+    conn.commit()
+    conn.close()
+    return sid, None
+
+
+def store_own_song(user_id, song_id):
+    """곡이 그 사용자 소유인지 확인한다."""
+    if USE_SUPABASE:
+        rows, err = sb_request(
+            "GET", "vn_songs",
+            params={"id": "eq.%s" % song_id, "user_id": "eq.%s" % user_id, "select": "id"},
+        )
+        if err:
+            return False
+        return bool(rows)
+    conn = get_db()
+    row = conn.execute("SELECT 1 FROM songs WHERE id = ? AND user_id = ?", (song_id, user_id)).fetchone()
+    conn.close()
+    return bool(row)
+
+
+def store_update_lyrics(user_id, song_id, lyrics, idioms):
+    if USE_SUPABASE:
+        _, err = sb_request(
+            "PATCH", "vn_songs",
+            params={"id": "eq.%s" % song_id, "user_id": "eq.%s" % user_id},
+            payload={"lyrics_json": lyrics or [], "idioms_json": idioms or []},
+        )
+        return err
+    conn = get_db()
+    conn.execute(
+        "UPDATE songs SET lyrics_json = ?, idioms_json = ? WHERE id = ? AND user_id = ?",
+        (json.dumps(lyrics or [], ensure_ascii=False), json.dumps(idioms or [], ensure_ascii=False),
+         song_id, user_id),
+    )
+    conn.commit()
+    conn.close()
+    return None
+
+
+def store_delete_song(user_id, song_id):
+    if USE_SUPABASE:
+        _, err = sb_request(
+            "DELETE", "vn_songs",
+            params={"id": "eq.%s" % song_id, "user_id": "eq.%s" % user_id},
+        )
+        return err
+    conn = get_db()
+    conn.execute("DELETE FROM songs WHERE id = ? AND user_id = ?", (song_id, user_id))
+    conn.commit()
+    conn.close()
+    return None
+
+
+# ── 곡별 커스텀 영상 주소 · 요약 카드 (vn_song_overrides) ────────────────
+# 인기차트/트레이닝 카드에서 사용자가 직접 넣은 가사뮤비·가라오케 주소와
+# 한 장 요약 카드 설정을 계정별로 보관한다. (로그인 시 영구 저장)
+def _override_row_to_dict(row):
+    card = row.get("card_json")
+    if isinstance(card, str):
+        try:
+            card = json.loads(card)
+        except Exception:
+            card = None
+    return {
+        "song_key": row.get("song_key") or "",
+        "mv_url": row.get("mv_url") or "",
+        "kar_url": row.get("kar_url") or "",
+        "card": card if isinstance(card, dict) else None,
+        "updated_at": row.get("updated_at"),
+    }
+
+
+def store_list_overrides(user_id):
+    if USE_SUPABASE:
+        rows, err = sb_request(
+            "GET", "vn_song_overrides",
+            params={
+                "user_id": "eq.%s" % user_id,
+                "select": "song_key,mv_url,kar_url,card_json,updated_at",
+                "order": "updated_at.desc",
+                "limit": "200",
+            },
+        )
+        if err:
+            return None, err
+        return [_override_row_to_dict(r) for r in (rows or [])], None
+    conn = get_db()
+    rows = conn.execute(
+        "SELECT song_key, mv_url, kar_url, card_json, updated_at FROM vn_song_overrides "
+        "WHERE user_id = ? ORDER BY updated_at DESC LIMIT 200", (user_id,)
+    ).fetchall()
+    conn.close()
+    return [
+        _override_row_to_dict({"song_key": r[0], "mv_url": r[1], "kar_url": r[2],
+                               "card_json": r[3], "updated_at": r[4]})
+        for r in rows
+    ], None
+
+
+def store_save_override(user_id, song_key, mv_url, kar_url, card):
+    card_json = json.dumps(card, ensure_ascii=False) if isinstance(card, dict) else None
+    if USE_SUPABASE:
+        payload = {"user_id": user_id, "song_key": song_key,
+                   "mv_url": mv_url or "", "kar_url": kar_url or ""}
+        if card_json is not None:
+            payload["card_json"] = card
+        _, err = sb_request(
+            "POST", "vn_song_overrides",
+            params={"on_conflict": "user_id,song_key"},
+            payload=payload,
+            prefer="resolution=merge-duplicates,return=minimal",
+        )
+        return err
+    conn = get_db()
+    conn.execute(
+        "INSERT INTO vn_song_overrides (user_id, song_key, mv_url, kar_url, card_json, updated_at) "
+        "VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP) "
+        "ON CONFLICT(user_id, song_key) DO UPDATE SET "
+        "mv_url = excluded.mv_url, kar_url = excluded.kar_url, "
+        "card_json = COALESCE(excluded.card_json, vn_song_overrides.card_json), "
+        "updated_at = CURRENT_TIMESTAMP",
+        (user_id, song_key, mv_url or "", kar_url or "", card_json),
+    )
+    conn.commit()
+    conn.close()
+    return None
+
+
+def store_delete_override(user_id, song_key):
+    if USE_SUPABASE:
+        _, err = sb_request(
+            "DELETE", "vn_song_overrides",
+            params={"user_id": "eq.%s" % user_id, "song_key": "eq." + song_key},
+        )
+        return err
+    conn = get_db()
+    conn.execute("DELETE FROM vn_song_overrides WHERE user_id = ? AND song_key = ?", (user_id, song_key))
+    conn.commit()
+    conn.close()
+    return None
+
+
+# ── V 채팅 (vn_chat_messages) ─────────────────────────────────────────────
+def _chat_row_to_dict(row):
+    song = row.get("song_json")
+    if isinstance(song, str):
+        try:
+            song = json.loads(song)
+        except Exception:
+            song = None
+    return {
+        "id": row.get("id"),
+        "kind": row.get("kind") or "text",
+        "nickname": row.get("nickname") or "V팬",
+        "text": row.get("body") or "",
+        "song": song if isinstance(song, dict) else None,
+        "created_at": row.get("created_at"),
+    }
+
+
+def store_list_chat(after_id=0, limit=80):
+    if USE_SUPABASE:
+        params = {
+            "select": "id,kind,nickname,body,song_json,created_at",
+            "order": "id.desc",
+            "limit": str(limit),
+        }
+        if after_id:
+            params["id"] = "gt.%s" % after_id
+        rows, err = sb_request("GET", "vn_chat_messages", params=params)
+        if err:
+            return None, err
+        out = [_chat_row_to_dict(r) for r in (rows or [])]
+        out.reverse()  # 오래된 메시지부터 보여 준다
+        return out, None
+    conn = get_db()
+    if after_id:
+        rows = conn.execute(
+            "SELECT id, kind, nickname, body, song_json, created_at FROM vn_chat_messages "
+            "WHERE id > ? ORDER BY id ASC LIMIT ?", (after_id, limit)
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT id, kind, nickname, body, song_json, created_at FROM vn_chat_messages "
+            "ORDER BY id DESC LIMIT ?", (limit,)
+        ).fetchall()
+        rows = list(reversed(rows))
+    conn.close()
+    return [
+        _chat_row_to_dict({"id": r[0], "kind": r[1], "nickname": r[2], "body": r[3],
+                           "song_json": r[4], "created_at": r[5]})
+        for r in rows
+    ], None
+
+
+def store_add_chat(user_id, nickname, kind, text, song):
+    song_json = json.dumps(song, ensure_ascii=False) if isinstance(song, dict) else None
+    if USE_SUPABASE:
+        payload = {"user_id": user_id, "nickname": nickname, "kind": kind, "body": text or "",
+                   "song_json": song if isinstance(song, dict) else None}
+        rows, err = sb_request("POST", "vn_chat_messages", payload=payload,
+                               prefer="return=representation")
+        if err:
+            return None, err
+        return (_chat_row_to_dict(rows[0]) if rows else None), None
+    conn = get_db()
+    cur = conn.execute(
+        "INSERT INTO vn_chat_messages (user_id, nickname, kind, body, song_json) VALUES (?, ?, ?, ?, ?)",
+        (user_id, nickname, kind, text or "", song_json),
+    )
+    mid = cur.lastrowid
+    conn.commit()
+    row = conn.execute(
+        "SELECT id, kind, nickname, body, song_json, created_at FROM vn_chat_messages WHERE id = ?", (mid,)
+    ).fetchone()
+    conn.close()
+    return _chat_row_to_dict({"id": row[0], "kind": row[1], "nickname": row[2], "body": row[3],
+                              "song_json": row[4], "created_at": row[5]}), None
+
+
+def _me_nickname(user):
+    """토큰 안의 이름 대신 계정의 닉네임/아이디를 쓴다."""
+    row, err = store_get_user(user.get("uid"))
+    if err or not row:
+        return None
+    return (row.get("nickname") or "").strip() or (row.get("email") or "").strip() or None
+
+
+@app.get("/api/overrides")
+def overrides_get():
+    user = current_user()
+    if not user:
+        return jsonify(ok=False, error="로그인이 필요해요.", login_required=True), 401
+    items, err = store_list_overrides(user["uid"])
+    if err:
+        return jsonify(ok=False, error="저장된 영상 주소를 불러오지 못했어요."), 502
+    return jsonify(ok=True, overrides=items)
+
+
+@app.post("/api/overrides/save")
+def overrides_save():
+    body = request.get_json(silent=True) or {}
+    song_key = (body.get("song_key") or "").strip()[:80]
+    if not song_key:
+        return jsonify(ok=False, error="곡을 찾지 못했어요."), 400
+    mv_url = (body.get("mv_url") or "").strip()[:500]
+    kar_url = (body.get("kar_url") or "").strip()[:500]
+    card = body.get("card") if isinstance(body.get("card"), dict) else None
+    user = current_user()
+    if not user:
+        # 비로그인: 이 기기(localStorage)에만 저장되고 있다는 것을 알려 준다.
+        return jsonify(ok=True, saved=False, login_required=True,
+                       notice="이 기기에 저장했어요. 로그인하면 계정에도 남아 다른 기기에서도 그대로 나와요.")
+    err = store_save_override(user["uid"], song_key, mv_url, kar_url, card)
+    if err:
+        return jsonify(ok=False, error="영상 주소를 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요."), 502
+    return jsonify(ok=True, saved=True, song_key=song_key)
+
+
+@app.post("/api/overrides/reset")
+def overrides_reset():
+    body = request.get_json(silent=True) or {}
+    song_key = (body.get("song_key") or "").strip()[:80]
+    if not song_key:
+        return jsonify(ok=False, error="곡을 찾지 못했어요."), 400
+    user = current_user()
+    if not user:
+        return jsonify(ok=True, saved=False, login_required=True)
+    err = store_delete_override(user["uid"], song_key)
+    if err:
+        return jsonify(ok=False, error="기본 주소로 되돌리지 못했어요."), 502
+    return jsonify(ok=True, saved=True)
+
+
+@app.post("/api/songs/save")
+def songs_save():
+    """인기차트·V 채팅에서 고른 곡을 내 트레이닝 목록에 저장한다."""
+    body = request.get_json(silent=True) or {}
+    title = (body.get("title") or "").strip()[:120]
+    artist = (body.get("artist") or "").strip()[:120]
+    title_ko = (body.get("title_ko") or "").strip()[:160]
+    lyrics = body.get("lyrics") if isinstance(body.get("lyrics"), list) else []
+    idioms = body.get("idioms") if isinstance(body.get("idioms"), list) else []
+    if not title:
+        return jsonify(ok=False, error="곡 제목이 없어요."), 400
+    user = current_user()
+    if not user:
+        return jsonify(ok=True, saved=False, login_required=True,
+                       notice="이 기기에 저장했어요. 로그인하면 계정에도 남아 다른 기기에서도 그대로 나와요.")
+    songs, err = store_list_songs(user["uid"], limit=100)
+    if not err:
+        for s in songs or []:
+            if ((s.get("title") or "").strip().lower() == title.lower()
+                    and (s.get("artist") or "").strip().lower() == artist.lower()):
+                return jsonify(ok=True, saved=True, id=s.get("id"), duplicate=True)
+    sid, err = store_add_song(
+        user["uid"], body.get("url") or "", title, title_ko, artist,
+        lyrics[:120], idioms[:60],
+    )
+    if err:
+        return jsonify(ok=False, error="곡을 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요."), 502
+    return jsonify(ok=True, saved=True, id=sid)
+
+
+@app.get("/api/chat/list")
+def chat_list():
+    try:
+        after_id = int(request.args.get("after_id") or 0)
+    except Exception:
+        after_id = 0
+    try:
+        limit = max(1, min(120, int(request.args.get("limit") or 80)))
+    except Exception:
+        limit = 80
+    msgs, err = store_list_chat(after_id, limit)
+    if err:
+        return jsonify(ok=False, error="채팅을 불러오지 못했어요."), 502
+    return jsonify(ok=True, messages=msgs, server_time=int(time.time()))
+
+
+@app.post("/api/chat/send")
+def chat_send():
+    user = current_user()
+    if not user:
+        return jsonify(ok=False, error="로그인해야 V 채팅에 글을 남길 수 있어요.",
+                       login_required=True), 401
+    nickname = _me_nickname(user) or "V팬"
+    body = request.get_json(silent=True) or {}
+    kind = "song" if (body.get("kind") == "song") else "text"
+    text = (body.get("text") or "").strip()[:600]
+    song = body.get("song") if isinstance(body.get("song"), dict) else None
+    if kind == "song":
+        if not song or not (song.get("title") or "").strip():
+            return jsonify(ok=False, error="공유할 곡 정보가 없어요."), 400
+        # 메시지 하나가 너무 커지지 않게 가사는 60줄까지만 담는다.
+        if isinstance(song.get("lyrics"), list):
+            song["lyrics"] = song["lyrics"][:60]
+        if isinstance(song.get("idioms"), list):
+            song["idioms"] = song["idioms"][:30]
+        text = text or (song.get("title") or "")[:120]
+    elif not text:
+        return jsonify(ok=False, error="메시지를 입력해 주세요."), 400
+    msg, err = store_add_chat(user["uid"], nickname, kind, text, song)
+    if err:
+        return jsonify(ok=False, error="메시지를 보내지 못했어요. 잠시 뒤 다시 시도해 주세요."), 502
+    return jsonify(ok=True, message=msg)
 
 
 def translate_batch_vi_to_ko(lines):
@@ -375,6 +987,77 @@ def ai_chat():
     )
 
 
+# ── 회원가입 / 로그인 ──────────────────────────────────────────────────────
+def _auth_response(user_row, created=False):
+    user = {
+        "id": user_row.get("id"),
+        "email": user_row.get("email"),
+        "nickname": user_row.get("nickname") or "",
+    }
+    return jsonify(ok=True, token=make_token(user), user=user, created=created,
+                   storage="supabase" if USE_SUPABASE else "local")
+
+
+@app.post("/api/auth/register")
+def auth_register():
+    body = request.get_json(silent=True) or {}
+    ident = norm_identifier(body.get("email") or body.get("username") or body.get("id"))
+    password = (body.get("password") or "").strip()
+    nickname = (body.get("nickname") or "").strip()[:24]
+    if not ident or not password:
+        return jsonify(ok=False, error="아이디(또는 이메일)와 비밀번호를 입력해 주세요."), 400
+    if not IDENT_RE.match(ident):
+        return jsonify(ok=False, error="아이디는 영문·숫자·. _ - 2자 이상이어야 해요. (이메일도 돼요)"), 400
+    if len(password) < 4:
+        return jsonify(ok=False, error="비밀번호는 4자 이상으로 정해 주세요."), 400
+
+    existing, err = store_find_user(ident)
+    if err:
+        return jsonify(ok=False, error="가입 정보를 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요."), 502
+    if existing:
+        return jsonify(ok=False, error="이미 가입된 아이디예요. 로그인해 주세요."), 409
+
+    row, err = store_create_user(ident, nickname, hash_password(password))
+    if err:
+        if "duplicate" in err or "23505" in err or "409" in err:
+            return jsonify(ok=False, error="이미 가입된 아이디예요. 로그인해 주세요."), 409
+        return jsonify(ok=False, error="가입을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요."), 502
+    return _auth_response(row, created=True)
+
+
+@app.post("/api/auth/login")
+def auth_login():
+    body = request.get_json(silent=True) or {}
+    ident = norm_identifier(body.get("email") or body.get("username") or body.get("id"))
+    password = (body.get("password") or "").strip()
+    if not ident or not password:
+        return jsonify(ok=False, error="아이디(또는 이메일)와 비밀번호를 입력해 주세요."), 400
+    row, err = store_find_user(ident)
+    if err:
+        return jsonify(ok=False, error="로그인 정보를 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요."), 502
+    if not row or not verify_password(password, row.get("password_hash")):
+        return jsonify(ok=False, error="아이디 또는 비밀번호가 맞지 않아요."), 401
+    return _auth_response(row)
+
+
+@app.get("/api/auth/me")
+def auth_me():
+    user = current_user()
+    if not user:
+        return jsonify(ok=False, error="로그인이 필요해요.", login_required=True), 401
+    row, err = store_get_user(user["uid"])
+    if err:
+        return jsonify(ok=False, error="계정 정보를 확인하지 못했어요."), 502
+    if not row:
+        return jsonify(ok=False, error="계정을 찾을 수 없어요. 다시 로그인해 주세요.", login_required=True), 401
+    songs, err = store_list_songs(user["uid"])
+    return jsonify(
+        ok=True,
+        user={"id": row.get("id"), "email": row.get("email"), "nickname": row.get("nickname") or ""},
+        songs=([] if err else songs),
+    )
+
+
 @app.post("/api/update_lyrics")
 def update_lyrics():
     body = request.get_json(silent=True) or {}
@@ -386,26 +1069,41 @@ def update_lyrics():
     ko_lines = translate_batch_vi_to_ko(vi_lines)
     lyrics = [[vi_lines[i], ko_lines[i]] for i in range(len(vi_lines))]
     idioms = extract_idioms(vi_lines)
-    if isinstance(sid, int):
-        conn = get_db()
-        conn.execute(
-            "UPDATE songs SET lyrics_json = ?, idioms_json = ? WHERE id = ?",
-            (json.dumps(lyrics, ensure_ascii=False), json.dumps(idioms, ensure_ascii=False), sid),
-        )
-        conn.commit()
-        conn.close()
-    return jsonify(ok=True, lyrics=lyrics, idioms=idioms)
+    user = current_user()
+    if isinstance(sid, int) and sid > 0:
+        if not user:
+            return jsonify(ok=True, lyrics=lyrics, idioms=idioms, saved=False,
+                           login_required=True,
+                           notice="로그인하면 이 가사가 내 계정에 저장돼요.")
+        if not store_own_song(user["uid"], sid):
+            return jsonify(ok=False, error="내 계정의 저장곡이 아니에요."), 403
+        err = store_update_lyrics(user["uid"], sid, lyrics, idioms)
+        if err:
+            return jsonify(ok=False, error="가사를 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요."), 502
+    return jsonify(ok=True, lyrics=lyrics, idioms=idioms, saved=bool(user))
 
 
 @app.post("/api/delete")
 def delete_song():
     body = request.get_json(silent=True) or {}
     sid = body.get("id")
-    if isinstance(sid, int):
+    if not isinstance(sid, int) or sid <= 0:
+        return jsonify(ok=True)
+    if not USE_SUPABASE and not current_user():
+        # 피클 미니앱 안(로컬 SQLite)에서는 예전처럼 로그인 없이 지울 수 있게 둔다.
         conn = get_db()
         conn.execute("DELETE FROM songs WHERE id = ?", (sid,))
         conn.commit()
         conn.close()
+        return jsonify(ok=True)
+    user = current_user()
+    if not user:
+        return jsonify(ok=False, error="로그인이 필요해요.", login_required=True), 401
+    if not store_own_song(user["uid"], sid):
+        return jsonify(ok=False, error="내 계정의 저장곡이 아니에요."), 403
+    err = store_delete_song(user["uid"], sid)
+    if err:
+        return jsonify(ok=False, error="삭제하지 못했어요. 잠시 뒤 다시 시도해 주세요."), 502
     return jsonify(ok=True)
 
 
@@ -444,6 +1142,17 @@ def yt_resolve():
 
 @app.get("/api/load")
 def load():
+    user = current_user()
+    if user:
+        songs, err = store_list_songs(user["uid"])
+        if err:
+            return jsonify(ok=False, error="저장곡을 불러오지 못했어요."), 502
+        return jsonify(ok=True, songs=songs, user={
+            "id": user["uid"], "email": user.get("email"), "nickname": user.get("nickname") or "",
+        })
+    if USE_SUPABASE:
+        # 공개 주소로 남의 곡이 새어 나가지 않도록 비로그인에는 빈 목록만 준다.
+        return jsonify(ok=True, songs=[], login_required=True)
     conn = get_db()
     rows = conn.execute(
         "SELECT id, url, title, artist, lyrics_json, idioms_json FROM songs ORDER BY id DESC LIMIT 20"
@@ -544,20 +1253,21 @@ def analyze():
     ko_lines = translate_batch_vi_to_ko(vi_lines) if vi_lines else []
     lyrics = [[vi_lines[i], ko_lines[i]] for i in range(len(vi_lines))]
     idioms = extract_idioms(vi_lines) if vi_lines else []
-
-    conn = get_db()
-    cur = conn.execute(
-        "INSERT INTO songs (url, title, artist, lyrics_json, idioms_json) VALUES (?, ?, ?, ?, ?)",
-        (yt_url, title, artist, json.dumps(lyrics, ensure_ascii=False), json.dumps(idioms, ensure_ascii=False)),
-    )
-    song_id = cur.lastrowid
-    conn.commit()
-    conn.close()
-
     title_ko = translate_batch_vi_to_ko([title])[0] if title else ""
-    return jsonify(
-        ok=True,
-        song={
+
+    user = current_user()
+    song_id = None
+    if user:
+        song_id, err = store_add_song(user["uid"], yt_url, title, title_ko, artist, lyrics, idioms)
+        if err:
+            app.logger.warning("song save failed: %s", err)
+    elif not USE_SUPABASE:
+        # 피클 미니앱 안(로컬 SQLite)에서는 예전처럼 저장해 둔다.
+        song_id, err = store_add_song(None, yt_url, title, title_ko, artist, lyrics, idioms)
+
+    resp = {
+        "ok": True,
+        "song": {
             "id": song_id,
             "url": yt_url,
             "title": title,
@@ -565,5 +1275,11 @@ def analyze():
             "artist": artist,
             "lyrics": lyrics,
             "idioms": idioms,
+            "saved": bool(song_id and isinstance(song_id, int) and song_id > 0),
         },
-    )
+        "saved": bool(song_id and isinstance(song_id, int) and song_id > 0),
+    }
+    if not user:
+        resp["login_required"] = True
+        resp["notice"] = "로그인하면 분석한 곡이 내 계정에 영구 저장돼요!"
+    return jsonify(resp)
