@@ -1,6 +1,6 @@
 {
-  "name": "베트남 방송 회화 노래 트레이닝",
-  "short_name": "베트남 트레이닝",
+  "name": "베트남 가수 만들기",
+  "short_name": "베트남 가수",
   "description": "베트남 방송 멘트와 회화 문장을 원어민 음성으로 듣고, 마이크로 따라 말해 발음을 채점받고, V-POP 인기곡의 뮤비·가라오케를 바로 보는 트레이닝 앱",
   "lang": "ko",
   "dir": "ltr",
@@ -11,7 +11,7 @@
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait-primary",
   "background_color": "#f6f3ed",
-  "theme_color": "#991b1b",
+  "theme_color": "#e11d48",
   "categories": ["education", "music", "productivity"],
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },

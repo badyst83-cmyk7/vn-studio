@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>베트남 방송 회화 노래 트레이닝</title>
+<title>베트남 가수 만들기</title>
 <meta name="description" content="베트남 방송 멘트와 회화 문장을 원어민 음성으로 듣고, 마이크로 따라 말해 발음을 채점받고, V-POP 인기곡의 뮤비·가라오케를 바로 보는 트레이닝 웹앱">
 <meta name="theme-color" content="#e11d48">
 <meta name="color-scheme" content="light dark">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="베트남 트레이닝">
+<meta name="apple-mobile-web-app-title" content="베트남 가수">
 <!-- 구글 음성(TTS)은 Referer 헤더가 붙으면 404를 준다. 같은 출처 요청에만 Referer를 보낸다. -->
 <meta name="referrer" content="same-origin">
 <link rel="manifest" href="manifest.webmanifest">
@@ -1055,6 +1055,199 @@
   .yt-player-bar.floating { border: 1px solid rgba(225, 29, 72, 0.45); border-radius: 14px; }
   .yt-modal { border-radius: 18px; }
 </style>
+<!-- vn8:install-style:start -->
+<style>
+  /* ── 📲 홈 화면 바로가기 (라이브 스테이지 · 차콜 & 로즈 코랄) ───────── */
+  .pwa-install { margin: 6px 0 12px; }
+  .pwa-install-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 11px 13px;
+    border: 1px solid rgba(225, 29, 72, 0.45);
+    border-radius: 16px;
+    background: linear-gradient(135deg, #241a2b 0%, #7f1034 58%, #e11d48 100%);
+    color: #fff;
+    font-family: inherit;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    box-shadow: 0 12px 26px rgba(136, 19, 55, 0.24);
+    transition: transform 0.12s ease, filter 0.12s ease;
+  }
+  .pwa-install-btn:active { transform: scale(0.985); filter: brightness(1.07); }
+  .pwa-install-btn[disabled] { cursor: default; }
+  .pwa-install-ico {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    font-size: 20px;
+    background: rgba(255, 255, 255, 0.18);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  }
+  .pwa-install-txt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .pwa-install-main {
+    font-size: 14.5px;
+    font-weight: 900;
+    letter-spacing: -0.45px;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pwa-install-sub {
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+    color: rgba(255, 255, 255, 0.8);
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pwa-install-go {
+    flex: none;
+    padding: 6px 11px;
+    border-radius: 999px;
+    background: #fff;
+    color: #9f1239;
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: -0.3px;
+  }
+  .pwa-install.is-running .pwa-install-btn {
+    background: linear-gradient(135deg, #10231f 0%, #0f766e 100%);
+    border-color: rgba(15, 118, 110, 0.5);
+    box-shadow: 0 10px 22px rgba(15, 118, 110, 0.2);
+  }
+  .pwa-install.is-running .pwa-install-go { color: #0f766e; }
+  @media (max-width: 370px) {
+    .pwa-install-main { font-size: 13.5px; }
+    .pwa-install-sub { font-size: 11px; }
+    .pwa-install-go { padding: 5px 9px; font-size: 11.5px; }
+  }
+
+  /* ── 안내 시트(팝업) ──────────────────────────────────────────── */
+  .pwa-sheet { position: fixed; inset: 0; z-index: 240; display: none; }
+  .pwa-sheet.open { display: block; }
+  .pwa-sheet-back { position: absolute; inset: 0; background: rgba(12, 8, 14, 0.58); }
+  .pwa-sheet-card {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-height: 88vh;
+    overflow-y: auto;
+    background: var(--surface);
+    color: var(--text);
+    border-top: 1px solid var(--border);
+    border-radius: 22px 22px 0 0;
+    padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+    box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.32);
+    animation: pwaSheetUp 0.22s ease;
+  }
+  @keyframes pwaSheetUp { from { transform: translateY(26px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+  .pwa-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 7px; }
+  .pwa-sheet-title { font-size: 16.5px; font-weight: 900; letter-spacing: -0.5px; }
+  .pwa-sheet-x {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 900;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .pwa-sheet-lead { margin: 0 0 12px; font-size: 13px; color: var(--muted); line-height: 1.5; letter-spacing: -0.2px; }
+  .pwa-sheet-lead b { color: var(--text); }
+  .pwa-step-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 13px; }
+  .pwa-step {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    padding: 10px 12px;
+    border-radius: 13px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.45;
+  }
+  .pwa-step b { color: var(--rose-deep); }
+  .pwa-url-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 10px 9px 12px;
+    border-radius: 13px;
+    background: var(--surface-2);
+    border: 1px dashed rgba(225, 29, 72, 0.5);
+  }
+  .pwa-url {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--rose-deep);
+    word-break: break-all;
+    -webkit-user-select: all;
+    user-select: all;
+  }
+  .pwa-copy {
+    flex: none;
+    padding: 7px 12px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: var(--rose);
+    color: #fff;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 900;
+    cursor: pointer;
+  }
+  .pwa-copy.ok { background: var(--ok); }
+  .pwa-open {
+    display: block;
+    margin-top: 10px;
+    padding: 11px;
+    border: 1px solid var(--rose);
+    border-radius: 13px;
+    color: var(--rose-deep);
+    background: transparent;
+    font-size: 13px;
+    font-weight: 900;
+    text-align: center;
+    text-decoration: none;
+  }
+  .pwa-sheet-note { margin-top: 10px; font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+  html.pwa-sheet-lock, html.pwa-sheet-lock body { overflow: hidden; }
+  @media (min-width: 700px) {
+    .pwa-sheet-card {
+      left: 50%;
+      right: auto;
+      top: 50%;
+      bottom: auto;
+      width: 440px;
+      max-height: 80vh;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      transform: translate(-50%, -50%);
+      animation: none;
+    }
+  }
+</style>
+<!-- vn8:install-style:end -->
+
 </head>
 <body>
 <header class="topbar" id="auth-bar">
@@ -1074,6 +1267,209 @@
 <div class="app">
   <!-- TAB 1: V-LIVE CONVERSATION TRAINING (with sub-boards: 회화 / 미니게임 / AI회화) -->
   <section class="panel active" id="panel-talk">
+<!-- vn8:install:start -->
+<div class="pwa-install" id="pwa-install-slot">
+  <button class="pwa-install-btn" id="pwa-install-btn" type="button" aria-label="홈 화면 바로가기 만들기">
+    <span class="pwa-install-ico" aria-hidden="true">📲</span>
+    <span class="pwa-install-txt">
+      <span class="pwa-install-main" id="pwa-install-main">홈 화면 바로가기 만들기</span>
+      <span class="pwa-install-sub" id="pwa-install-sub">탭 한 번이면 앱처럼 전체화면으로 열려요</span>
+    </span>
+    <span class="pwa-install-go" id="pwa-install-go">만들기</span>
+  </button>
+</div>
+
+<div class="pwa-sheet" id="pwa-sheet" role="dialog" aria-modal="true" aria-labelledby="pwa-sheet-title">
+  <div class="pwa-sheet-back" onclick="vnPwaSheetClose()"></div>
+  <div class="pwa-sheet-card">
+    <div class="pwa-sheet-head">
+      <span class="pwa-sheet-title" id="pwa-sheet-title">📲 홈 화면 바로가기 만들기</span>
+      <button class="pwa-sheet-x" type="button" onclick="vnPwaSheetClose()" aria-label="닫기">✕</button>
+    </div>
+    <p class="pwa-sheet-lead">휴대폰 홈 화면에 <b>베트남 가수 만들기</b> 아이콘을 만들면, 앱처럼 한 번에 전체화면으로 열려요.</p>
+    <div class="pwa-step-list" id="pwa-step-list"></div>
+    <div class="pwa-url-row">
+      <span class="pwa-url" id="pwa-url">https://is.gd/svChUv</span>
+      <button class="pwa-copy" type="button" id="pwa-copy-btn" onclick="vnPwaCopy()">복사</button>
+    </div>
+    <a class="pwa-open" id="pwa-open-link" href="https://is.gd/svChUv" target="_blank" rel="noopener">브라우저에서 열기 ↗</a>
+    <div class="pwa-sheet-note">지금 피클 앱 안에서 보고 있다면, 위 주소를 크롬·사파리에서 열고 같은 버튼을 한 번 더 눌러 주세요.</div>
+  </div>
+</div>
+<script>
+(function () {
+  var CFG = {
+    name: "베트남 가수 만들기",
+    url: "https://is.gd/svChUv"
+  };
+  var slot = document.getElementById("pwa-install-slot");
+  var btn = document.getElementById("pwa-install-btn");
+  var mainEl = document.getElementById("pwa-install-main");
+  var subEl = document.getElementById("pwa-install-sub");
+  var goEl = document.getElementById("pwa-install-go");
+  var sheet = document.getElementById("pwa-sheet");
+  var stepsEl = document.getElementById("pwa-step-list");
+  if (!slot || !btn) return;
+
+  var deferred = null;
+  var standalone = false;
+  try {
+    standalone = !!(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+  } catch (e) { standalone = false; }
+
+  function isIOS() {
+    var ua = navigator.userAgent || "";
+    if (/iPhone|iPad|iPod/i.test(ua)) return true;
+    return navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+  }
+
+  /* ── 이미 홈 화면 앱으로 실행 중 ───────────────────────────────── */
+  function showRunning() {
+    slot.classList.add("is-running");
+    if (mainEl) mainEl.textContent = "✅ 홈 화면 앱 실행 중";
+    if (subEl) subEl.textContent = "홈 화면 아이콘으로 열려 있어요";
+    if (goEl) goEl.textContent = "실행 중";
+    btn.disabled = true;
+    btn.setAttribute("aria-disabled", "true");
+  }
+
+  /* ── 안내 단계: 지금 환경에 맞춰 ───────────────────────────────── */
+  function stepsForNow() {
+    var ua = navigator.userAgent || "";
+    if (isIOS()) {
+      return [
+        "① 사파리 아래쪽의 <b>공유 버튼(□↑)</b>을 눌러요",
+        "② 목록에서 <b>홈 화면에 추가</b>를 골라요",
+        "③ 오른쪽 위 <b>추가</b>를 누르면 홈 화면에 아이콘이 생겨요"
+      ];
+    }
+    if (/SamsungBrowser/i.test(ua)) {
+      return [
+        "① 오른쪽 위 <b>☰ 메뉴</b>를 눌러요",
+        "② <b>홈 화면에 추가</b>를 골라요",
+        "③ <b>추가</b>를 누르면 끝!",
+        "안 되면 아래 주소를 크롬에서 열고 다시 눌러 주세요"
+      ];
+    }
+    if (/Android/i.test(ua)) {
+      return [
+        "① 주소창 오른쪽 <b>⋮</b> (또는 주소창 옆 설치 아이콘)을 눌러요",
+        "② <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 골라요",
+        "③ <b>설치</b>를 누르면 홈 화면에 아이콘이 생겨요",
+        "주소창에 설치 아이콘이 안 보이면 아래 주소를 크롬에서 열어 주세요"
+      ];
+    }
+    return [
+      "휴대폰 <b>크롬·사파리</b>에서 아래 주소를 열어요",
+      "브라우저 메뉴에서 <b>홈 화면에 추가</b> / <b>앱 설치</b>를 골라요",
+      "이 버튼을 한 번 더 누르면 바로 설치 창이 떠요"
+    ];
+  }
+
+  function renderSteps() {
+    if (!stepsEl) return;
+    stepsEl.innerHTML = stepsForNow().map(function (t) {
+      return '<div class="pwa-step">' + t + "</div>";
+    }).join("");
+  }
+
+  function openSheet() {
+    renderSteps();
+    sheet.classList.add("open");
+    try { document.documentElement.classList.add("pwa-sheet-lock"); } catch (e) {}
+  }
+  window.vnPwaSheetClose = function () {
+    if (!sheet) return;
+    sheet.classList.remove("open");
+    try { document.documentElement.classList.remove("pwa-sheet-lock"); } catch (e) {}
+  };
+
+  /* ── 주소 복사 ───────────────────────────────────────────────── */
+  window.vnPwaCopy = function () {
+    var b = document.getElementById("pwa-copy-btn");
+    function done() {
+      if (!b) return;
+      b.textContent = "복사됨 ✓";
+      b.classList.add("ok");
+      setTimeout(function () { b.textContent = "복사"; b.classList.remove("ok"); }, 1600);
+    }
+    function fallback() {
+      try {
+        var ta = document.createElement("textarea");
+        ta.value = CFG.url;
+        ta.setAttribute("readonly", "readonly");
+        ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;pointer-events:none;";
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = false;
+        try { ok = document.execCommand("copy"); } catch (e2) { ok = false; }
+        document.body.removeChild(ta);
+        if (ok) done();
+        else if (b) { b.textContent = "길게 눌러 복사"; setTimeout(function () { b.textContent = "복사"; }, 1800); }
+      } catch (e3) {}
+    }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(CFG.url).then(done, fallback);
+        return;
+      }
+    } catch (e) {}
+    fallback();
+  };
+
+  /* ── 설치 가능하면 원클릭 설치 창 ─────────────────────────────── */
+  window.addEventListener("beforeinstallprompt", function (e) {
+    try { e.preventDefault(); } catch (e2) {}
+    deferred = e;
+    if (subEl) subEl.textContent = "탭 한 번이면 설치 창이 떠요";
+    if (goEl) goEl.textContent = "설치";
+  });
+  window.addEventListener("appinstalled", function () {
+    deferred = null;
+    showRunning();
+  });
+
+  btn.addEventListener("click", function () {
+    if (standalone || btn.disabled) return;
+    if (deferred && deferred.prompt) {
+      var ev = deferred;
+      deferred = null;
+      try { ev.prompt(); } catch (e) { openSheet(); return; }
+      if (ev.userChoice && ev.userChoice.then) {
+        ev.userChoice.then(function (res) {
+          if (res && res.outcome === "accepted") {
+            if (mainEl) mainEl.textContent = "✅ 홈 화면에 추가됐어요";
+            if (subEl) subEl.textContent = "홈 화면에서 아이콘을 눌러 열어 보세요";
+            if (goEl) goEl.textContent = "완료";
+          }
+        }).catch(function () {});
+      }
+      return;
+    }
+    openSheet();
+  });
+
+  if (standalone) showRunning();
+
+  /* ── 웹(http/https)에서만 manifest·서비스워커 ──────────────────── */
+  try {
+    var isHttp = location.protocol === "http:" || location.protocol === "https:";
+    if (isHttp) {
+      if (!document.querySelector('link[rel="manifest"]')) {
+        var lk = document.createElement("link");
+        lk.rel = "manifest";
+        lk.href = "manifest.webmanifest";
+        document.head.appendChild(lk);
+      }
+      if ("serviceWorker" in navigator) {
+        try { navigator.serviceWorker.register("sw.js").catch(function () {}); } catch (e) {}
+      }
+    }
+  } catch (e) {}
+})();
+</script>
+<!-- vn8:install:end -->
+
   <section class="hero">
     <div class="hero-badge">🎙️ LIVE &amp; VOCAL TRAINING</div>
     <h1>베트남 방송 · 회화 · 노래<br>한 번에 연습하기</h1>
@@ -3730,86 +4126,6 @@ function startAivMic() {
   } catch (e) { inp.focus(); }
 }
 </script>
-<script>
-/* ===== 정적 웹 배포 마무리 장치 ===== */
-(function () {
-  if (!IS_STATIC_BUILD) return;
-
-  // 1) 바깥 링크는 새 탭에서: 학습 화면을 잃지 않게
-  let queued = false;
-  function hardenLinks() {
-    queued = false;
-    document.querySelectorAll('a[href^="http"]').forEach(a => {
-      if (a.dataset.staticLink === "1") return;
-      a.dataset.staticLink = "1";
-      if (!a.target) a.target = "_blank";
-      a.rel = "noopener noreferrer";
-    });
-  }
-  function scheduleHarden() {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(hardenLinks);
-  }
-
-  // 2) 홈 화면 추가 안내 (앱처럼 전체화면)
-  function addInstallTip() {
-    const ua = navigator.userAgent;
-    if (!/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return;
-    const standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || navigator.standalone;
-    try { if (standalone || localStorage.getItem("vn_install_tip") === "hidden") return; } catch (e) {}
-    const how = /iPhone|iPad|iPod/i.test(ua)
-      ? "Safari 공유 → 홈 화면에 추가"
-      : (/SamsungBrowser/i.test(ua) ? "삼성인터넷 ☰ → 홈 화면에 추가" : "크롬 ⋮ → 홈 화면에 추가");
-    const bar = document.createElement("div");
-    bar.className = "notice-bar";
-    bar.style.cssText = "display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px;";
-    bar.innerHTML = '<span>📲 홈 화면에 추가하면 앱처럼 전체화면으로 열려요 · <b>' + how + '</b></span>'
-      + '<button class="btn" type="button" style="padding:3px 8px;font-size:11px;flex:none;">✕</button>';
-    bar.querySelector("button").onclick = () => {
-      try { localStorage.setItem("vn_install_tip", "hidden"); } catch (e) {}
-      bar.remove();
-    };
-    const hero = document.querySelector(".hero");
-    if (hero && hero.parentNode) hero.parentNode.insertBefore(bar, hero.nextSibling);
-  }
-
-  // 3) 오프라인에서도 열리도록 (index + 라이브 MP3 캐시)
-  function registerSW() {
-    if (!("serviceWorker" in navigator)) return;
-    if (location.protocol !== "https:") return;
-    navigator.serviceWorker.register("sw.js").catch(() => {});
-  }
-
-  // 홈 화면 바로가기(#chart · #training)로 열어도 그 탭이 열리게
-  function applyTabHash() {
-    const h = (location.hash || "").replace("#", "");
-    if (!h) return;
-    const btn = document.querySelector('.tab-btn[data-tab="' + h + '"]');
-    if (btn) btn.click();
-  }
-  function followTabHash() {
-    document.querySelectorAll(".tab-btn").forEach(b => {
-      if (b.dataset.staticHash === "1") return;
-      b.dataset.staticHash = "1";
-      b.addEventListener("click", () => {
-        try { history.replaceState(null, "", "#" + b.dataset.tab); } catch (e) {}
-      });
-    });
-  }
-
-  function boot() {
-    hardenLinks();
-    try { new MutationObserver(scheduleHarden).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
-    followTabHash();
-    applyTabHash();
-    addInstallTip();
-    registerSW();
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
-  else boot();
-})();
-</script>
 <!-- vn7:features:start -->
 <style>
   /* ── v7: 하단 4탭 · 카드 도구 · 공유/주소/요약이미지 · V 채팅 ───────── */
@@ -5413,5 +5729,65 @@ function startAivMic() {
 })();
 </script>
 <!-- vn7:features:end -->
+</script>
+<script>
+/* ===== 정적 웹 배포 마무리 장치 ===== */
+(function () {
+  if (!IS_STATIC_BUILD) return;
+
+  // 1) 바깥 링크는 새 탭에서: 학습 화면을 잃지 않게
+  let queued = false;
+  function hardenLinks() {
+    queued = false;
+    document.querySelectorAll('a[href^="http"]').forEach(a => {
+      if (a.dataset.staticLink === "1") return;
+      a.dataset.staticLink = "1";
+      if (!a.target) a.target = "_blank";
+      a.rel = "noopener noreferrer";
+    });
+  }
+  function scheduleHarden() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(hardenLinks);
+  }
+
+  // 2) 홈 화면 바로가기는 화면 맨 위 '📲 홈 화면 바로가기 만들기' 버튼이 맡는다.
+
+  // 3) 오프라인에서도 열리도록 (index + 라이브 MP3 캐시)
+  function registerSW() {
+    if (!("serviceWorker" in navigator)) return;
+    if (location.protocol !== "https:") return;
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+
+  // 홈 화면 바로가기(#chart · #training)로 열어도 그 탭이 열리게
+  function applyTabHash() {
+    const h = (location.hash || "").replace("#", "");
+    if (!h) return;
+    const btn = document.querySelector('.tab-btn[data-tab="' + h + '"]');
+    if (btn) btn.click();
+  }
+  function followTabHash() {
+    document.querySelectorAll(".tab-btn").forEach(b => {
+      if (b.dataset.staticHash === "1") return;
+      b.dataset.staticHash = "1";
+      b.addEventListener("click", () => {
+        try { history.replaceState(null, "", "#" + b.dataset.tab); } catch (e) {}
+      });
+    });
+  }
+
+  function boot() {
+    hardenLinks();
+    try { new MutationObserver(scheduleHarden).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+    followTabHash();
+    applyTabHash();
+    registerSW();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
+</script>
 </body>
 </html>
