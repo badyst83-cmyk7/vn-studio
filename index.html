@@ -1273,7 +1273,7 @@
     <span class="pwa-install-ico" aria-hidden="true">📲</span>
     <span class="pwa-install-txt">
       <span class="pwa-install-main" id="pwa-install-main">홈 화면 바로가기 만들기</span>
-      <span class="pwa-install-sub" id="pwa-install-sub">탭 한 번이면 앱처럼 전체화면으로 열려요</span>
+      <span class="pwa-install-sub" id="pwa-install-sub">한 번 누르면 앱처럼 전체화면</span>
     </span>
     <span class="pwa-install-go" id="pwa-install-go">만들기</span>
   </button>
@@ -1421,7 +1421,7 @@
   window.addEventListener("beforeinstallprompt", function (e) {
     try { e.preventDefault(); } catch (e2) {}
     deferred = e;
-    if (subEl) subEl.textContent = "탭 한 번이면 설치 창이 떠요";
+    if (subEl) subEl.textContent = "설치 창이 바로 떠요";
     if (goEl) goEl.textContent = "설치";
   });
   window.addEventListener("appinstalled", function () {
