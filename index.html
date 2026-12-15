@@ -5800,6 +5800,35 @@ function startAivMic() {
   function imageFileName(song) {
     return (song.title || "vpop").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 40) + "-card.png";
   }
+  /* 공유 창이 없는 화면(피클 미니앱·PC 브라우저): 문구를 골라 붙여넣을 수 있게 보여 준다 */
+  function openShareTextModal(song, note) {
+    var id = "vn-sharetext-modal";
+    var old = document.getElementById(id);
+    if (old) old.remove();
+    var text = shareText(song);
+    var wrap = document.createElement("div");
+    wrap.id = id;
+    wrap.className = "auth-modal-backdrop open";
+    wrap.innerHTML =
+      '<div class="vn-share-box" style="max-width:380px;">' +
+        '<h3>📤 공유 문구</h3>' +
+        '<div class="vn-sub">' + (note || "이 화면에서는 공유 창이 열리지 않아요. 아래 글을 길게 눌러 복사한 뒤 카카오톡에 붙여넣어 주세요.") + '</div>' +
+        '<div class="vn-share-preview" style="user-select:text;-webkit-user-select:text;">' + esc(text) + '</div>' +
+        '<div class="vn-share-actions">' +
+          (navigator.share ? '<button class="btn primary" type="button" id="vn-stext-share">공유 창 열기</button>' : '') +
+          '<button class="btn" type="button" id="vn-stext-close">닫기</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    wrap.addEventListener("click", function (e) { if (e.target === wrap) wrap.remove(); });
+    $("#vn-stext-close", wrap).onclick = function () { wrap.remove(); };
+    var sysBtn = $("#vn-stext-share", wrap);
+    if (sysBtn) sysBtn.onclick = function () {
+      navigator.share({ title: song.title, text: text, url: APP_URL }).then(function () {
+        wrap.remove();
+      }).catch(function () {});
+    };
+  }
   /* 동그라미 공유: 누르는 즉시 카카오톡·시스템 공유 창 */
   function quickShare(song) {
     var text = shareText(song);
@@ -5809,15 +5838,14 @@ function startAivMic() {
         if (p && p.catch) {
           p.catch(function (err) {
             if (err && err.name === "AbortError") return;
-            copyText(text);
-            toast("📋 공유 창을 열지 못해 문구를 복사했어요. 카카오톡에 붙여넣어 주세요.");
+            openShareTextModal(song, "공유 창을 열지 못했어요. 아래 글을 길게 눌러 복사한 뒤 카카오톡에 붙여넣어 주세요.");
           });
         }
         return;
       } catch (e) {}
     }
     copyText(text);
-    toast("📋 공유 문구를 복사했어요. 카카오톡 대화창에 붙여넣어 주세요.");
+    openShareTextModal(song);
   }
   /* 요약 이미지를 PNG 파일로 바로 저장 */
   function saveImageDirect(canvas, fileName) {
@@ -5843,18 +5871,18 @@ function startAivMic() {
     try { canvas = renderSummary(song); } catch (e) { canvas = null; }
     if (!canvas) {
       if (navigator.share) navigator.share({ title: song.title, text: text, url: APP_URL }).catch(function () {});
-      else { copyText(text); toast("📋 공유 문구를 복사했어요. 카카오톡에 붙여넣어 주세요."); }
+      else openShareTextModal(song, "이 화면에서는 이미지 공유가 안 돼요. 아래 글을 길게 눌러 복사하거나 '이미지저장'으로 사진을 저장해 주세요.");
       return;
     }
     var fileName = imageFileName(song);
     canvas.toBlob(function (blob) {
-      if (!blob) { copyText(text); toast("📋 공유 문구를 복사했어요. 카카오톡에 붙여넣어 주세요."); return; }
+      if (!blob) { openShareTextModal(song); return; }
       var file = new File([blob], fileName, { type: "image/png" });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         navigator.share({ files: [file], title: song.title, text: text }).catch(function (err) {
           if (err && err.name === "AbortError") return;
           if (navigator.share) navigator.share({ title: song.title, text: text, url: APP_URL }).catch(function () {});
-          else { copyText(text); toast("📋 공유 문구를 복사했어요. 카카오톡에 붙여넣어 주세요."); }
+          else openShareTextModal(song, "이 화면에서는 이미지 공유가 안 돼요. '이미지저장'으로 사진을 저장한 뒤 카카오톡에 붙여 주세요.");
         });
         return;
       }
@@ -5862,8 +5890,7 @@ function startAivMic() {
         navigator.share({ title: song.title, text: text, url: APP_URL }).catch(function () {});
         return;
       }
-      copyText(text);
-      toast("📋 이 브라우저는 이미지 공유가 안 돼 문구를 복사했어요. 카카오톡에 붙여넣어 주세요.");
+      openShareTextModal(song, "이 화면에서는 이미지 공유가 안 돼요. '이미지저장'으로 사진을 저장한 뒤 카카오톡에 붙여 주세요.");
     }, "image/png");
   }
   function openImageMenu(card, song) {
