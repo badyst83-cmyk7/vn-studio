@@ -5785,6 +5785,37 @@ function startAivMic() {
     backdrop-filter: none !important;
   }
   .auth-modal-backdrop, .auth-modal-backdrop.open { background: rgba(22, 18, 26, 0.62); }
+
+  /* ── 키보드가 올라온 화면: 지금 치는 창이 키보드에 가리지 않게 ───────────────
+     --vn-kb 는 JS가 실제 키보드 높이로 채운다(최신 크롬은 화면이 스스로 줄어 0). */
+  html.vn-kb-open .auth-modal-backdrop.open {
+    align-items: flex-start !important;
+    padding-top: calc(env(safe-area-inset-top, 0px) + 8px) !important;
+    padding-bottom: calc(var(--vn-kb, 0px) + 8px) !important;
+  }
+  html.vn-kb-open .auth-modal-backdrop.open .auth-modal,
+  html.vn-kb-open .auth-modal-backdrop.open .vn-share-box,
+  html.vn-kb-open .auth-modal-backdrop.open .yt-modal {
+    max-height: calc(100vh - var(--vn-kb, 0px) - 24px) !important;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  html.vn-kb-open .dock { display: none; }
+  /* 예전 WebView는 키보드가 올라와도 화면 높이를 줄이지 않는다. 그때는 하단 탭을 감추고
+     V 채팅 입력줄을 키보드 바로 위에 고정한다(지금 치는 칸이 가려지지 않게). */
+  html.vn-kb-open #panel-chat.active .chat-compose {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: var(--vn-kb, 0px);
+    z-index: 56;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -6px 18px rgba(31, 26, 36, 0.10);
+  }
 </style>
 <script>
 /* ===== v9: 입력 즉시 반응 ====================================================
@@ -5817,10 +5848,19 @@ function startAivMic() {
     setTimeout(function () {
       try {
         var vv = window.visualViewport;
+        var visH = vv ? vv.height : (window.innerHeight || 0);
         var r = el.getBoundingClientRect();
-        var bottom = vv ? vv.height : (window.innerHeight || 0);
-        if (r.bottom > bottom - 16 || r.top < 8) {
+        if (r.bottom > visH - 16 || r.top < 8) {
           el.scrollIntoView({ block: "center", behavior: "auto" });
+          /* 하단 탭이 키보드 위에 떠 있을 때는 탭이 덮는 만큼 더 올린다 */
+          var r2 = el.getBoundingClientRect();
+          var dockH = 0;
+          var dock = document.querySelector(".dock");
+          if (dock && document.documentElement.classList.contains("vn-kb-open")) {
+            dockH = dock.getBoundingClientRect().height || 0;
+          }
+          var limit = visH - dockH - 16;
+          if (r2.bottom > limit) window.scrollBy(0, r2.bottom - limit);
         }
       } catch (e) {}
     }, delay || 260);
@@ -5836,10 +5876,29 @@ function startAivMic() {
   if (window.visualViewport) {
     try {
       window.visualViewport.addEventListener("resize", function () {
+        syncKeyboard();
         keepInView(document.activeElement, 60);
       });
+      window.visualViewport.addEventListener("scroll", syncKeyboard);
     } catch (e) {}
   }
+
+  /* 키보드 높이를 --vn-kb 로 알려 준다: 모달은 키보드 위로 올라가고
+     하단 탭(V 채팅 입력칸)도 키보드 바로 위에 붙는다 */
+  var kbOn = false;
+  function syncKeyboard() {
+    var vv = window.visualViewport;
+    if (!vv) return;
+    var kb = Math.round((window.innerHeight || 0) - vv.height - (vv.offsetTop || 0));
+    if (kb < 0) kb = 0;
+    try {
+      document.documentElement.style.setProperty("--vn-kb", kb + "px");
+      kbOn = kb > 80;
+      document.documentElement.classList.toggle("vn-kb-open", kbOn);
+    } catch (e) {}
+  }
+  syncKeyboard();
+  window.addEventListener("orientationchange", function () { setTimeout(syncKeyboard, 120); });
 
   /* 아이디·비밀번호 칸: Enter 로 바로 다음 칸 / 로그인 진행 (조합 중 Enter는 무시) */
   function onEnter(el, fn) {
