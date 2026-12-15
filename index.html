@@ -6083,9 +6083,10 @@ function startAivMic() {
     sec.innerHTML =
       '<div class="sec-head"><h2 class="sec-title">V 채팅</h2><span class="sec-more">함께 연습하는 사람들</span></div>' +
       '<div class="notice-bar">로그인한 사람끼리 곡과 이야기를 나눠요. 새 메시지는 4초마다 자동으로 받아오고, 마음에 드는 곡 카드는 <b>내 트레이닝에 저장</b>할 수 있어요.</div>' +
+      '<button class="btn jade" type="button" id="chat-pick-song" style="margin-bottom:10px;">🎵 인기차트 곡 보내기</button>' +
       '<div class="card chat-gate" id="chat-gate"></div>' +
       '<div class="card chat-shell">' +
-        '<div class="chat-list" id="chat-list"><div class="chat-empty">아직 메시지가 없어요. 인기차트에서 마음에 드는 곡을 <b>📤 공유 → V 채팅으로 공유</b>로 보내 보세요!</div></div>' +
+        '<div class="chat-list" id="chat-list"><div class="chat-empty">아직 메시지가 없어요. 위의 <b>🎵 인기차트 곡 보내기</b>로 마음에 드는 곡을 보내 보세요!</div></div>' +
         '<div class="chat-compose">' +
           '<input id="chat-input" type="text" maxlength="300" placeholder="로그인하고 메시지를 남겨 보세요">' +
           '<button class="btn primary" id="chat-send" type="button">전송</button>' +
@@ -6128,6 +6129,8 @@ function startAivMic() {
     }
     var send = document.getElementById("chat-send");
     if (send) send.addEventListener("click", chatSend);
+    var pick = document.getElementById("chat-pick-song");
+    if (pick) pick.addEventListener("click", openChatSongPicker);
     renderChatGate();
   }
 
@@ -6188,7 +6191,7 @@ function startAivMic() {
       if (initial) { list.innerHTML = ""; chatLastId = 0; }
       msgs.forEach(appendChatMessage);
       if (!list.querySelector(".chat-msg")) {
-        list.innerHTML = '<div class="chat-empty">아직 메시지가 없어요. 인기차트에서 마음에 드는 곡을 <b>📤 공유 → V 채팅으로 공유</b>로 보내 보세요!</div>';
+        list.innerHTML = '<div class="chat-empty">아직 메시지가 없어요. 위의 <b>🎵 인기차트 곡 보내기</b>로 마음에 드는 곡을 보내 보세요!</div>';
       }
       chatStatus("마지막 확인 " + new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" }));
     }).catch(function () {
@@ -6292,6 +6295,36 @@ function startAivMic() {
     }).then(function () { if (btn) btn.disabled = false; });
   }
 
+  function openChatSongPicker() {
+    var id = "vn-chatpick-modal";
+    var old = document.getElementById(id);
+    if (old) old.remove();
+    var songs = chartCards().map(function (c) { return chartSong(c); }).filter(function (s) { return s && s.title; });
+    var rows = songs.map(function (s, i) {
+      return '<button class="btn" type="button" data-i="' + i + '" style="text-align:left;font-size:12.5px;padding:9px 11px;word-break:keep-all;">🎵 ' +
+        esc(s.title) + (s.artist ? ' · ' + esc(s.artist) : '') + '</button>';
+    }).join("");
+    var wrap = document.createElement("div");
+    wrap.id = id;
+    wrap.className = "auth-modal-backdrop open";
+    wrap.innerHTML =
+      '<div class="vn-share-box" style="max-width:400px;">' +
+        '<h3>🎵 V 채팅으로 곡 보내기</h3>' +
+        '<div class="vn-sub">인기차트 곡을 골라 채팅방에 카드로 보내요.</div>' +
+        '<div style="display:grid;gap:7px;max-height:52vh;overflow-y:auto;">' + rows + '</div>' +
+        '<button class="btn vn-modal-close" type="button" id="vn-chatpick-close">닫기</button>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    wrap.addEventListener("click", function (e) { if (e.target === wrap) wrap.remove(); });
+    $("#vn-chatpick-close", wrap).onclick = function () { wrap.remove(); };
+    Array.prototype.forEach.call(wrap.querySelectorAll("button[data-i]"), function (b) {
+      b.onclick = function () {
+        var s = songs[Number(b.getAttribute("data-i"))];
+        wrap.remove();
+        if (s) shareSongToChat(s);
+      };
+    });
+  }
   function shareSongToChat(song) {
     if (!loggedIn()) {
       toast("로그인하면 V 채팅으로 곡을 보낼 수 있어요.");
