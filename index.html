@@ -4671,7 +4671,7 @@ function startAivMic() {
     border-top: 1px dashed var(--border);
   }
   .vn-circ { display: flex; align-items: center; gap: 8px; }
-  .vn-paste-btn + .vn-circ { margin-left: auto; }
+  .vn-actions .vn-circ.row-top { flex: 0 0 100%; justify-content: flex-end; }
   .vn-actions.standalone .vn-url-btn { margin-left: auto; }
   .vn-ico {
     width: 38px; height: 38px; padding: 0; flex: 0 0 auto; position: relative;
@@ -4696,8 +4696,10 @@ function startAivMic() {
   }
   .vn-actions .vn-btn.vn-url-btn.ov-set { border-color: rgba(56, 189, 248, 0.5); color: #38bdf8; }
   .vn-paste-btn {
+    flex: 1 1 auto; min-width: 0;
     font-size: 11.5px; padding: 7px 10px; line-height: 1.2;
-    white-space: nowrap; border-radius: 10px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    border-radius: 10px;
   }
 
   .vn-toast {
@@ -5981,7 +5983,7 @@ function startAivMic() {
       else card.appendChild(bar);
     }
     var circ = document.createElement("div");
-    circ.className = "vn-circ";
+    circ.className = bar.querySelector(".vn-paste-btn") ? "vn-circ row-top" : "vn-circ";
     circ.innerHTML =
       '<button class="vn-ico" type="button" data-act="share" aria-label="곡 공유" title="공유 (카카오톡 등)">' + ICON_SHARE + '</button>' +
       '<button class="vn-ico" type="button" data-act="card" aria-label="요약 이미지" title="요약 이미지 보기·저장·공유">' + ICON_IMAGE + '</button>' +
