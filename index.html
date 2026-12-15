@@ -4172,6 +4172,11 @@ function startAivMic() {
               var pairs = s.lyrics.filter(function (x) { return x[0] !== "SEC"; });
               if (typeof computeClientIdioms === "function") s.idioms = computeClientIdioms(pairs);
             }
+            var card = chartCards()[i];
+            if (card) {
+              if (!s.mv_url) s.mv_url = defaultUrlOf(card, "mv");
+              if (!s.karaoke_url) s.karaoke_url = defaultUrlOf(card, "kar");
+            }
             break;
           }
         }
