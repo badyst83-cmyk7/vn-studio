@@ -3504,7 +3504,15 @@ function setPwHint(elId, pw, pw2) {
   function wire(idA, idB, hintId) {
     const a = document.getElementById(idA), b = document.getElementById(idB);
     if (!a || !b) return;
-    const upd = () => setPwHint(hintId, a.value || "", b.value || "");
+    const upd = () => {
+      setPwHint(hintId, a.value || "", b.value || "");
+      /* 두 칸을 맞추면 예전 경고문은 지운다 */
+      if (a.value && a.value === b.value) {
+        if (hintId === "auth-pw2-msg") authMsg("");
+        else if (hintId === "reset-pw2-msg") resetMsg("");
+        else if (hintId === "acc-pw2-msg") accMsg("");
+      }
+    };
     a.addEventListener("input", upd);
     b.addEventListener("input", upd);
   }
@@ -3541,8 +3549,20 @@ function copyAuthCode(elId, btn) {
       ta.setSelectionRange(0, text.length);
       const ok = document.execCommand("copy");
       document.body.removeChild(ta);
-      if (ok) done();
+      if (ok) { done(); return; }
     } catch (e) {}
+    /* 앱 안 화면은 클립보드를 막기도 한다: 코드를 선택해 두고 길게 눌러 복사하게 안내 */
+    try {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    } catch (e) {}
+    if (btn) {
+      btn.textContent = "코드를 길게 눌러 복사해 줘";
+      setTimeout(() => { btn.textContent = "복사하기"; }, 2600);
+    }
   };
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -3556,8 +3576,10 @@ function copyAuthCode(elId, btn) {
 /* ── 복구 코드 안내 화면 ── */
 function showRecoveryCode(code, title, tip) {
   const el = document.getElementById("auth-code-text");
-  if (el) el.textContent = code || "—";
-  setAuthHeading(title || "복구 코드", "비밀번호를 잊었을 때 쓰는 코드예요");
+  if (el) { el.textContent = code || ""; el.style.display = code ? "block" : "none"; }
+  const copyBtn = document.getElementById("auth-code-copy");
+  if (copyBtn) copyBtn.style.display = code ? "block" : "none";
+  setAuthHeading(title || "복구 코드", code ? "비밀번호를 잊었을 때 쓰는 코드예요" : "");
   const tp = document.getElementById("auth-code-tip");
   if (tp) tp.innerHTML = tip || "이 <b>복구 코드</b>는 비밀번호를 잊었을 때 필요해. 지금 꼭 저장해 둬!";
   showAuthView("code");
@@ -3655,13 +3677,13 @@ async function submitReset() {
     saveAuth(d.token, d.user);
     await loadMySongs();
     const st = document.getElementById("train-status");
-    if (st) st.textContent = "🔑 비밀번호를 바꿨어. " + ((d.user && (d.user.nickname || d.user.email)) || "") + " 님으로 로그인됤 있어.";
+    if (st) st.textContent = "🔑 비밀번호를 바꿨어. " + ((d.user && (d.user.nickname || d.user.email)) || "") + " 님으로 로그인돼 있어.";
     if (d.recovery_code) {
       showRecoveryCode(d.recovery_code, "비밀번호를 바꿨어!",
         "보안을 위해 <b>복구 코드도 새로 바꿨어</b>. 앞으로는 이 코드를 써 줘! (예전 코드는 이제 안 통해)");
     } else {
-      closeAuthModal();
-      toast("🔑 비밀번호를 바꾸고 로그인했어!");
+      showRecoveryCode("", "비밀번호를 바꿨어!",
+        "이제 <b>새 비밀번호</b>로 로그인돼 있어. 바로 연습할 수 있어!");
     }
   } catch (e) {
     resetMsg("네트워크 연결을 확인해 줘!", "err");
@@ -3699,7 +3721,7 @@ function openAccountView() {
   const m = document.getElementById("auth-modal");
   if (m) m.classList.add("open");
   const tip = document.getElementById("acc-who-tip");
-  if (tip) tip.innerHTML = "👤 <b>" + authEsc(authUser.nickname || authUser.email || "내 계정") + "</b> 님으로 로그인됤 있어.";
+  if (tip) tip.innerHTML = "👤 <b>" + authEsc(authUser.nickname || authUser.email || "내 계정") + "</b> 님으로 로그인돼 있어.";
   const box = document.getElementById("acc-code-text");
   if (box) { box.style.display = "none"; box.textContent = "—"; }
   const copyBtn = document.getElementById("acc-code-copy");
