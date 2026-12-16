@@ -5509,9 +5509,16 @@ function startAivMic() {
         }
       });
       try { applyStoredChartLyrics(); } catch (e) {}
+      refreshOpenChartLyrics();
       try { refreshCardStates(); } catch (e) {}
       try { if (typeof renderTrainingCards === "function") renderTrainingCards(); } catch (e) {}
     }).catch(function () {});
+  }
+  /* 열려 있는 '가사 보기·중복단어' 박스도 새 가사로 다시 그린다(로그인·로그아웃 직후) */
+  function refreshOpenChartLyrics() {
+    try {
+      chartCards().forEach(function (card, idx) { if (card.querySelector(".chart-lyrics-box")) refreshChartLyricsBox(idx); });
+    } catch (e) {}
   }
   /* 로그아웃 직후: 이 계정의 수정 흔적(가사·주소·카드 설정)을 지우고 기본 상태로 되돌린다 */
   function clearAccountEdits() {
@@ -5523,6 +5530,7 @@ function startAivMic() {
       });
     } catch (e) {}
     try { applyStoredChartLyrics(); } catch (e) {}
+    refreshOpenChartLyrics();
     try { applyUrlOverridesToCards(); } catch (e) {}
     try { refreshCardStates(); } catch (e) {}
     try { if (typeof renderTrainingCards === "function") renderTrainingCards(); } catch (e) {}
