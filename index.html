@@ -4134,14 +4134,14 @@ function renderTrainingCards() {
             <button class="btn" type="button" onclick="toggleTrainLyrics(this, ${sIdx})" style="padding:5px 10px;font-size:11px;">▲ 접어두기</button>
           </div>
         </div>
-        ${linesHtml || `<div style="font-size:12.5px;color:var(--muted);">공개 가사가 아직 없어요. 아래에서 가사를 직접 붙여넣어 보세요.</div>`}
+        ${linesHtml || `<div style="font-size:12.5px;color:var(--muted);">공개 가사가 아직 없어요. 아래 <b>📋 가사수정</b>에서 가사를 직접 넣어 보세요.</div>`}
         <div style="margin-top:12px;text-align:right;">
           <button class="btn" type="button" onclick="toggleTrainLyrics(this, ${sIdx})">▲ 가사 접어두기</button>
         </div>
       </div>
       <div class="vn-bottom" style="margin-top:10px;border-top:1px dashed var(--border);padding-top:10px;">
         <div class="vn-actions" data-vn-kind="train">
-          <button class="btn vn-paste-btn" type="button" onclick="toggleCardPasteBox(${sIdx})">📋 가사 붙여넣기</button>
+          <button class="btn vn-paste-btn" type="button" onclick="toggleCardPasteBox(${sIdx})" aria-label="가사수정" title="가사를 고치거나 새 가사를 붙여넣기"><span class="vn-paste-ico">📋</span>가사수정</button>
         </div>
         <div id="card-paste-${sIdx}" style="display:${(song.lyrics && song.lyrics.length) ? 'none' : 'block'};margin-top:8px;">
           <textarea id="card-paste-ta-${sIdx}" placeholder="여기에 이 곡의 베트남어 가사를 붙여넣으면 한 줄씩 한국어 번역·음성·중복단어까지 자동 생성돼요!" style="min-height:80px;"></textarea>
@@ -4256,10 +4256,13 @@ function toggleLyrics(btn, idx) {
   keepToolbarLast(card);
 }
 
-/* 도구 줄(동그라미 3개 + 뮤비주소수정)은 항상 카드 맨 아래에 둔다 */
+/* 도구 줄(동그라미 3개 + 가사수정 + 뮤비주소수정)은 항상 카드 맨 아래에 둔다 */
 function keepToolbarLast(card) {
   var bar = card.querySelector(".vn-actions");
-  if (bar && bar.parentElement === card) card.appendChild(bar);
+  if (!bar || bar.parentElement !== card) return;
+  var box = card.querySelector(".vn-paste-box");
+  card.appendChild(bar);
+  if (box) card.appendChild(box);
 }
 
 try { renderTrainPresets(); renderTrainingCards(); } catch (e) {}
@@ -4709,10 +4712,16 @@ function startAivMic() {
     border-top: 1px dashed var(--border);
   }
   .vn-circ { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
-  /* 오른쪽 묶음은 붙여넣기 → 뮤비주소수정 순서로 오른쪽 끝에 붙인다 */
+  /* 오른쪽 묶음은 가사수정 → 뮤비주소수정 순서로 오른쪽 끝에 붙인다 */
   .vn-actions .vn-paste-btn { margin-left: auto; }
   .vn-actions .vn-paste-btn ~ .vn-url-btn { margin-left: 0; }
   .vn-actions.standalone .vn-url-btn { margin-left: auto; }
+  /* 인기차트: 가사수정 + 뮤비주소수정이 한 덩어리로 오른쪽 끝에 붙게 */
+  .vn-actions.standalone .vn-paste-btn { margin-left: auto; }
+  .vn-actions.standalone .vn-paste-btn ~ .vn-url-btn { margin-left: 0; }
+  /* 인기차트 카드 아래로 열리는 가사 입력·수정 박스 */
+  .vn-paste-box { margin-top: 8px; }
+  .vn-paste-box textarea { min-height: 190px; }
   .vn-ico {
     width: 38px; height: 38px; padding: 0; flex: 0 0 auto; position: relative;
     border-radius: 50%; border: 1px solid var(--border);
@@ -4741,13 +4750,36 @@ function startAivMic() {
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     border-radius: 10px;
   }
-  /* 360~380px대: 뮤비주소수정 ✔ 까지 붙어도 가사 붙여넣기 글자가 잘리지 않게 살짝 줄인다 */
-  @media (max-width: 380px) {
-    .vn-paste-btn, .vn-actions .vn-btn.vn-url-btn { font-size: 11px; padding: 8px 8px; }
+  .vn-paste-btn .vn-paste-ico { margin-right: 3px; }
+  .vn-ico.vn-ico-copy.copied {
+    color: #059669; border-color: rgba(16, 185, 129, 0.55);
+    background: rgba(16, 185, 129, 0.12);
   }
-  /* 좁은 화면(330px대 이하)에서도 두 버튼이 한 줄에 다 들어가게 */
+  /* 내가 고친 가사를 쓰는 중이면 뮤비주소수정 ✔ 처럼 색으로 알려 준다 */
+  .vn-paste-btn.ov-set { border-color: rgba(16, 185, 129, 0.5); color: #059669; }
+  /* 360~380px대: 뮤비주소수정 ✔ 까지 붙어도 가사수정 글자가 잘리지 않게 살짝 줄인다 */
+  /* 좁은 화면에서도 [공유][요약이미지][복사][등록] + 가사수정 + 뮤비주소수정이 한 줄에 */
+  @media (max-width: 430px) {
+    .vn-circ { gap: 5px; }
+    .vn-ico { width: 34px; height: 34px; }
+    .vn-ico svg { width: 17px; height: 17px; }
+    .vn-ico.vn-ico-train.done::after { transform: translate(11px, -11px); font-size: 9px; }
+    .vn-actions { gap: 4px; }
+    .vn-paste-btn, .vn-actions .vn-btn.vn-url-btn { font-size: 11px; padding: 7px 8px; }
+  }
+  @media (max-width: 385px) {
+    .vn-circ { gap: 4px; }
+    .vn-ico { width: 32px; height: 32px; }
+    .vn-ico svg { width: 16px; height: 16px; }
+    .vn-ico.vn-ico-train.done::after { transform: translate(10px, -10px); font-size: 9px; }
+    .vn-paste-btn .vn-paste-ico { display: none; }
+    .vn-paste-btn, .vn-actions .vn-btn.vn-url-btn { font-size: 10.5px; padding: 7px 7px; letter-spacing: -0.2px; }
+  }
+  /* 좁은 화면(330px대 이하)에서도 버튼들이 한 줄에 다 들어가게 */
   @media (max-width: 345px) {
-    .vn-paste-btn, .vn-actions .vn-btn.vn-url-btn { font-size: 10.5px; padding: 6px 6px; }
+    .vn-ico { width: 30px; height: 30px; }
+    .vn-ico svg { width: 15px; height: 15px; }
+    .vn-paste-btn, .vn-actions .vn-btn.vn-url-btn { font-size: 9.5px; padding: 6px 5px; }
   }
 
   /* ── 보조 버튼(중복단어·가사 보기) 가독성 개선 ────────────────────── */
@@ -6108,10 +6140,63 @@ function startAivMic() {
     };
   }
 
+  /* ── 📋 제목 + 가수를 클립보드로 복사 (유튜브 검색창에 바로 붙여넣기) ──
+     피클 앱 WebView는 navigator.clipboard 를 막는 경우가 있어서, 실패하면
+     textarea + execCommand("copy") 로 한 번 더 시도한다. */
+  function copySongQuery(btn, song) {
+    var title = String((song && song.title) || "").trim();
+    var artist = String((song && song.artist) || "").trim();
+    var text = (title + " " + artist).trim();
+    if (!text) { toast("곡 정보를 찾지 못했어요."); return; }
+    function done() {
+      toast("📋 제목+가수를 복사했어요! 유튜브 검색창에 붙여넣어 보세요.");
+      if (!btn) return;
+      if (!btn.dataset.icon) btn.dataset.icon = btn.innerHTML;
+      btn.innerHTML = ICON_CHECK;
+      btn.classList.add("copied");
+      clearTimeout(btn.__copyTimer);
+      btn.__copyTimer = setTimeout(function () {
+        btn.innerHTML = btn.dataset.icon;
+        btn.classList.remove("copied");
+      }, 1500);
+    }
+    function legacyCopy() {
+      var ta = null;
+      try {
+        ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.top = "0";
+        ta.style.left = "-9999px";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try { ta.setSelectionRange(0, ta.value.length); } catch (e) {}
+        var ok = false;
+        try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+        if (ta.parentNode) ta.parentNode.removeChild(ta);
+        if (ok) { done(); return; }
+      } catch (e) {
+        if (ta && ta.parentNode) ta.parentNode.removeChild(ta);
+      }
+      toast("복사가 막혀 있어요. 아래를 길게 눌러 복사해 주세요: " + text);
+    }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, legacyCopy);
+        return;
+      }
+    } catch (e) {}
+    legacyCopy();
+  }
+
   /* ── 카드에 동그라미 아이콘 버튼 붙이기 ─────────────────────────── */
   var ICON_SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>';
   var ICON_IMAGE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M21 15.5L16.5 11 7 20.5"/></svg>';
   var ICON_ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h14"/><path d="M12.5 6l6 6-6 6"/></svg>';
+  var ICON_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2.6"/><path d="M15 9V5.6A2.6 2.6 0 0 0 12.4 3H5.6A2.6 2.6 0 0 0 3 5.6v6.8A2.6 2.6 0 0 0 5.6 15H9"/></svg>';
+  var ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l4.8 4.8L19.5 7"/></svg>';
 
   function buildToolbar(card, getSong, kind) {
     var bar = card.querySelector(".vn-actions");
@@ -6127,6 +6212,7 @@ function startAivMic() {
     circ.innerHTML =
       '<button class="vn-ico" type="button" data-act="share" aria-label="곡 공유" title="공유 (카카오톡 등)">' + ICON_SHARE + '</button>' +
       '<button class="vn-ico" type="button" data-act="card" aria-label="요약 이미지" title="요약 이미지 보기·저장·공유">' + ICON_IMAGE + '</button>' +
+      '<button class="vn-ico vn-ico-copy" type="button" data-act="copy" aria-label="제목·가수 복사" title="제목 + 가수 복사 (유튜브 검색창에 붙여넣기)">' + ICON_COPY + '</button>' +
       (kind === "chart"
         ? '<button class="vn-ico vn-ico-train" type="button" data-act="save" aria-label="트레이닝 게시판에 등록" title="곡 트레이닝 게시판에 등록">' + ICON_ARROW + '</button>'
         : '');
@@ -6140,6 +6226,8 @@ function startAivMic() {
     urlBtn.textContent = "뮤비주소수정";
     if (bar.querySelector(".vn-paste-btn")) bar.insertBefore(circ, bar.firstChild);
     else bar.appendChild(circ);
+    /* 인기차트도 곡 트레이닝과 같은 자리(뮤비주소수정 바로 왼쪽)에 가사수정을 둔다 */
+    if (kind === "chart" && !bar.querySelector(".vn-paste-btn")) bar.appendChild(makeChartPasteBtn());
     bar.appendChild(urlBtn);
     bar.addEventListener("click", function (e) {
       var btn = e.target.closest("button[data-act]");
@@ -6150,6 +6238,8 @@ function startAivMic() {
       if (act === "save") openTrainingConfirm(song);
       else if (act === "share") quickShare(song);
       else if (act === "card") openImageMenu(card, song);
+      else if (act === "copy") copySongQuery(btn, song);
+      else if (act === "lyrics") openChartLyricsBox(card, song);
       else if (act === "url") openUrlEditor(card, song);
     });
   }
@@ -6200,6 +6290,13 @@ function startAivMic() {
         url.textContent = custom ? "뮤비주소수정 ✔" : "뮤비주소수정";
         url.classList.toggle("ov-set", custom);
       }
+      var paste = card.querySelector('.vn-actions [data-act="lyrics"]');
+      if (paste) {
+        var hasLyr = false;
+        try { hasLyr = !!localStorage.getItem(LS_LYR_OV + key); } catch (e) {}
+        paste.classList.toggle("ov-set", hasLyr);
+        paste.title = hasLyr ? "가사수정 · 내가 고쳐 둔 가사로 보는 중" : "가사를 고치거나 새 가사를 붙여넣기";
+      }
     });
     trainCards().forEach(function (card, i) {
       var song = (typeof trainSongs !== "undefined" && trainSongs) ? trainSongs[i] : null;
@@ -6211,6 +6308,224 @@ function startAivMic() {
         url.textContent = custom ? "뮤비주소수정 ✔" : "뮤비주소수정";
         url.classList.toggle("ov-set", custom);
       }
+    });
+  }
+
+  /* ── 📋 가사수정 (인기차트) ─────────────────────────────────────
+     인기차트 카드에서도 가사를 직접 고쳐 저장한다. 저장한 가사는 이 기기에 남고,
+     가사 보기·중복단어 보기·트레이닝 등록·가사 영상에 바로 반영된다.
+     저장 키: vn_lyr_ov_chart-<번호> (곡 트레이닝의 주소 수정 키와 같은 방식) */
+  var LS_LYR_OV = "vn_lyr_ov_";
+  var CHART_LYRICS_ORIG = [];
+
+  function makeChartPasteBtn() {
+    var btn = document.createElement("button");
+    btn.className = "btn vn-paste-btn";
+    btn.type = "button";
+    btn.setAttribute("data-act", "lyrics");
+    btn.setAttribute("aria-label", "가사수정");
+    btn.title = "가사를 고치거나 새 가사를 붙여넣기";
+    btn.innerHTML = '<span class="vn-paste-ico">📋</span>가사수정';
+    return btn;
+  }
+
+  function chartLyricsToText(idx) {
+    var arr = (typeof LYRICS_DATA !== "undefined" && LYRICS_DATA[idx]) ? LYRICS_DATA[idx] : [];
+    return arr.map(function (p) {
+      return (p && p[0] === "SEC") ? String(p[1] || "") : String((p && p[0]) || "");
+    }).join("\n");
+  }
+
+  function openChartLyricsBox(card, song) {
+    var idx = (song && song.chart_idx != null) ? song.chart_idx : chartIndex(card);
+    if (idx < 0) return;
+    var box = card.querySelector(".vn-paste-box");
+    if (!box) {
+      box = document.createElement("div");
+      box.className = "vn-paste-box";
+      box.id = "card-paste-chart-" + idx;
+      box.innerHTML =
+        '<textarea rows="8" placeholder="이 곡의 베트남어 가사를 한 줄에 한 줄씩 넣어 주세요. 저장하면 한국어 뜻과 중복단어까지 다시 만들어요."></textarea>' +
+        '<div class="vn-hint" style="margin:6px 0 0;">[Chorus]처럼 대괄호로 감싼 줄은 구간 표시로 그대로 남아요.</div>' +
+        '<div class="vn-close-row">' +
+          '<button class="btn" type="button" data-role="reset" style="margin-right:auto;padding:8px 12px;font-size:12px;">↺ 처음 가사로</button>' +
+          '<button class="btn primary" type="button" data-role="save" style="padding:9px 14px;">저장하고 번역</button>' +
+          '<button class="btn" type="button" data-role="close" style="padding:9px 14px;">닫기</button>' +
+        '</div>';
+      card.appendChild(box);
+      box.querySelector('[data-role="close"]').onclick = function () { box.style.display = "none"; };
+      box.querySelector('[data-role="save"]').onclick = function () { saveChartCustomLyrics(card, idx); };
+      box.querySelector('[data-role="reset"]').onclick = function () { resetChartLyrics(idx); };
+    }
+    var ta = box.querySelector("textarea");
+    if (ta && !ta.value.trim()) ta.value = chartLyricsToText(idx);
+    box.style.display = "block";
+    keepToolbarLast(card);
+    setTimeout(function () {
+      try { box.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {}
+    }, 40);
+  }
+
+  async function saveChartCustomLyrics(card, idx) {
+    var box = card.querySelector(".vn-paste-box");
+    var ta = box ? box.querySelector("textarea") : null;
+    if (!ta) return;
+    var raw = (ta.value || "").trim();
+    if (!raw) { toast("먼저 가사를 넣어 주세요."); return; }
+    var isSec = function (l) { return /^\[[^\]]*\]$/.test(l); };
+    var lines = raw.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean).slice(0, 80);
+    var viLines = lines.filter(function (l) { return !isSec(l); });
+    if (!viLines.length) { toast("가사 줄을 한 줄 이상 넣어 주세요."); return; }
+    var saveBtn = box.querySelector('[data-role="save"]');
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = "번역 중..."; }
+    var ko = [];
+    try { ko = await translateChartLines(idx, viLines); } catch (e) { ko = []; }
+    var pairs = [], k = 0;
+    lines.forEach(function (l) {
+      if (isSec(l)) { pairs.push(["SEC", l]); return; }
+      pairs.push([l, ko[k] || ""]);
+      k += 1;
+    });
+    setChartLyrics(idx, pairs);
+    if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = "저장하고 번역"; }
+    if (box) box.style.display = "none";
+    toast("📋 가사를 저장했어요. 가사 보기·중복단어에 바로 반영했어요.");
+  }
+
+  async function translateChartLines(idx, viLines) {
+    /* 1) 곡 분석 서버가 있으면 그 번역을 그대로 쓴다(트레이닝 카드 가사 등록과 같은 API) */
+    try {
+      var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+      var timer = setTimeout(function () { try { if (ctrl) ctrl.abort(); } catch (e) {} }, 7000);
+      var res = await fetch(`${API_BASE}api/update_lyrics`, {
+        method: "POST",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ id: "chart-" + idx, custom_lyrics: viLines.join("\n") }),
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      clearTimeout(timer);
+      var data = await res.json();
+      if (data && data.ok && Array.isArray(data.lyrics) && data.lyrics.length) {
+        return data.lyrics.map(function (p) { return (p && p[1]) || ""; });
+      }
+    } catch (e) {}
+    /* 2) 서버가 없으면 이미 알고 있는 번역을 줄마다 다시 붙인다 */
+    return localKoForChart(idx, viLines);
+  }
+
+  function localKoForChart(idx, viLines) {
+    var base = (CHART_LYRICS_ORIG && CHART_LYRICS_ORIG[idx] && CHART_LYRICS_ORIG[idx].length)
+      ? CHART_LYRICS_ORIG[idx]
+      : ((typeof LYRICS_DATA !== "undefined" && LYRICS_DATA[idx]) ? LYRICS_DATA[idx] : []);
+    var byText = {}, plain = [];
+    base.forEach(function (p) {
+      if (!p || p[0] === "SEC") return;
+      byText[String(p[0]).toLowerCase()] = p[1] || "";
+      plain.push(p[1] || "");
+    });
+    return viLines.map(function (vi, i) {
+      var t = byText[String(vi).toLowerCase()];
+      if (t) return t;
+      return plain[i] || "";
+    });
+  }
+
+  function setChartLyrics(idx, pairs, fromReset) {
+    if (typeof LYRICS_DATA === "undefined" || !LYRICS_DATA[idx]) return;
+    var arr = LYRICS_DATA[idx];
+    arr.length = 0;
+    (pairs || []).forEach(function (p) { arr.push([(p && p[0]) || "", (p && p[1]) || ""]); });
+    try {
+      if (fromReset) localStorage.removeItem(LS_LYR_OV + "chart-" + idx);
+      else localStorage.setItem(LS_LYR_OV + "chart-" + idx, JSON.stringify(arr));
+    } catch (e) {}
+    /* 이미 트레이닝에 담아 둔 같은 곡, 기기에 저장한 곡도 같은 가사를 쓰게 */
+    var ps = arr.filter(function (x) { return x[0] !== "SEC"; });
+    var idioms = (typeof computeClientIdioms === "function") ? computeClientIdioms(ps) : [];
+    var list = (typeof trainSongs !== "undefined" && trainSongs) ? trainSongs : [];
+    list.forEach(function (s) {
+      if (!s || songKeyOf(s) !== "chart-" + idx) return;
+      s.lyrics = arr;
+      s.idioms = idioms;
+    });
+    try {
+      var saved = localSaved(), changed = false;
+      saved.forEach(function (s) {
+        if (!s || songKeyOf(s) !== "chart-" + idx) return;
+        s.lyrics = JSON.parse(JSON.stringify(arr));
+        s.idioms = idioms;
+        changed = true;
+      });
+      if (changed) setLocalSaved(saved);
+    } catch (e) {}
+    try { refreshCardStates(); } catch (e) {}
+    try { refreshChartLyricsBox(idx); } catch (e) {}
+    try { if (typeof renderTrainingCards === "function") renderTrainingCards(); } catch (e) {}
+  }
+
+  function resetChartLyrics(idx) {
+    var base = (CHART_LYRICS_ORIG && CHART_LYRICS_ORIG[idx]) ? CHART_LYRICS_ORIG[idx] : null;
+    if (!base || !base.length) { toast("되돌릴 기본 가사가 없어요."); return; }
+    setChartLyrics(idx, base, true);
+    var card = chartCards()[idx];
+    var box = card ? card.querySelector(".vn-paste-box") : null;
+    if (box) {
+      var ta = box.querySelector("textarea");
+      if (ta) ta.value = chartLyricsToText(idx);
+      box.style.display = "none";
+    }
+    toast("↺ 기본 가사로 되돌렸어요.");
+  }
+
+  /* 열려 있던 가사 보기·중복단어 박스를 새 가사로 다시 그린다 */
+  function refreshChartLyricsBox(idx) {
+    var card = chartCards()[idx];
+    if (!card) return;
+    var lb = card.querySelector(".chart-lyrics-box");
+    var reopenLyrics = lb ? lb.classList.contains("open") : false;
+    if (lb) lb.remove();
+    var ib = card.querySelector(".chart-idioms-box");
+    var reopenIdioms = ib ? ib.classList.contains("open") : false;
+    if (ib) ib.remove();
+    if (reopenLyrics) {
+      var b1 = card.querySelector(".act-lyrics");
+      if (b1) toggleLyrics(b1, idx);
+    }
+    if (reopenIdioms) {
+      var b2 = card.querySelector(".act-idioms");
+      if (b2) toggleChartIdioms(b2, idx);
+    }
+  }
+
+  /* 새로 열 때: 이 기기에 저장해 둔 내 가사를 먼저 입힌다 */
+  function applyStoredChartLyrics() {
+    var base = [], overridden = {};
+    chartCards().forEach(function (card, idx) {
+      if (typeof LYRICS_DATA === "undefined" || !LYRICS_DATA[idx]) return;
+      base[idx] = JSON.parse(JSON.stringify(LYRICS_DATA[idx]));
+      var raw = null;
+      try { raw = localStorage.getItem(LS_LYR_OV + "chart-" + idx); } catch (e) {}
+      if (!raw) return;
+      var arr = null;
+      try { arr = JSON.parse(raw); } catch (e) {}
+      if (!Array.isArray(arr) || !arr.length) return;
+      var target = LYRICS_DATA[idx];
+      target.length = 0;
+      arr.forEach(function (p) { if (Array.isArray(p)) target.push([p[0] || "", p[1] || ""]); });
+      overridden[idx] = 1;
+    });
+    CHART_LYRICS_ORIG = base;
+    /* 고친 가사가 있는 곡은 트레이닝 카드도 같은 가사로 맞춘다 */
+    var list = (typeof trainSongs !== "undefined" && trainSongs) ? trainSongs : [];
+    list.forEach(function (s) {
+      if (!s) return;
+      var m = /^chart-(\d+)$/.exec(songKeyOf(s));
+      if (!m) return;
+      var i = Number(m[1]);
+      if (!overridden[i] || !LYRICS_DATA[i]) return;
+      s.lyrics = LYRICS_DATA[i];
+      var ps = s.lyrics.filter(function (x) { return x[0] !== "SEC"; });
+      if (typeof computeClientIdioms === "function") s.idioms = computeClientIdioms(ps);
     });
   }
 
@@ -6591,6 +6906,7 @@ function startAivMic() {
   /* ── 시작 ───────────────────────────────────────────────────────── */
   function boot() {
     buildChatPanel();
+    try { applyStoredChartLyrics(); } catch (e) {}
     enhanceChartCards();
     enhanceTrainCards();
     loadLocalSavedSongs();
