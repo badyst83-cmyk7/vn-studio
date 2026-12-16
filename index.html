@@ -4013,6 +4013,8 @@ async function saveCardCustomLyrics(sIdx) {
     if (data.ok) {
       song.lyrics = data.lyrics || [];
       song.idioms = data.idioms || [];
+      /* 고친 가사를 계정에 남긴다: 인기차트의 같은 곡이면 그쪽 가사도 같이 바뀐다 */
+      try { if (typeof window.vnSyncSongLyrics === "function") window.vnSyncSongLyrics(song, data.lyrics || []); } catch (e) {}
       if (data.login_required) {
         const st = document.getElementById("train-status");
         if (st) st.innerHTML = `<b style="color:var(--gold);">${data.notice || "로그인하면 이 가사가 계정에 저장돼요."}</b> <button class="auth-btn primary" type="button" onclick="openAuthModal('login')">지금 로그인</button>`;
@@ -5430,6 +5432,128 @@ function startAivMic() {
     } catch (e) { return meta; }
   }
 
+  /* ── 계정별 '내 수정사항' 동기화 ──────────────────────────────────
+     가사 · 가사뮤비 주소 · 가라오케 주소는 로그인한 계정에 저장해서
+     다시 로그인하거나 다른 기기에서 열어도 그대로 나오게 한다. */
+  function pushLyricsOverride(songKey, lyrics) {
+    if (!loggedIn()) return;
+    apiPost("api/lyrics_overrides/save", { song_key: songKey, lyrics: lyrics || [] })
+      .then(function (d) {
+        if (d && d.login_required) toast("이 기기에 저장했어요. 로그인하면 계정에도 남아요.");
+      }).catch(function () {});
+  }
+  function resetLyricsOverrideRemote(songKey) {
+    if (!loggedIn()) return;
+    apiPost("api/lyrics_overrides/reset", { song_key: songKey }).catch(function () {});
+  }
+  /* 저장된 주소를 카드의 링크에도 입힌다(공유·QR·'기본 주소로' 판단이 같은 값을 보게) */
+  function applyUrlOverridesToCards() {
+    function applyOne(card, key) {
+      ["mv", "kar"].forEach(function (kind) {
+        var a = card.querySelector(kind === "mv" ? ".act-mv-link" : ".act-kar-link");
+        if (!a) return;
+        var def = (kind === "mv" ? card.dataset.vnDefaultMv : card.dataset.vnDefaultKar) || "";
+        var ov = "";
+        try { ov = localStorage.getItem("vn_yt_ov_" + key + "_" + kind) || ""; } catch (e) {}
+        a.setAttribute("href", ov || def);
+      });
+    }
+    chartCards().forEach(function (card, idx) { applyOne(card, "chart-" + idx); });
+    trainCards().forEach(function (card, i) {
+      var song = (typeof trainSongs !== "undefined" && trainSongs) ? trainSongs[i] : null;
+      if (song) applyOne(card, songKeyOf(song));
+    });
+  }
+  /* 차트 곡이 아닌 내 곡(직접 넣은 곡·곡 트레이닝 저장곡)의 가사를 계정 값으로 맞춘다 */
+  function applyLyricsToTrainingSong(key, arr) {
+    if (!key || !Array.isArray(arr)) return;
+    var ps = arr.filter(function (x) { return x && x[0] !== "SEC"; });
+    var idioms = (typeof computeClientIdioms === "function") ? computeClientIdioms(ps) : [];
+    var list = (typeof trainSongs !== "undefined" && trainSongs) ? trainSongs : [];
+    list.forEach(function (s) {
+      if (!s || songKeyOf(s) !== key) return;
+      s.lyrics = arr;
+      s.idioms = idioms;
+    });
+    try {
+      var saved = localSaved(), changed = false;
+      saved.forEach(function (s) {
+        if (!s || songKeyOf(s) !== key) return;
+        s.lyrics = JSON.parse(JSON.stringify(arr));
+        s.idioms = idioms;
+        changed = true;
+      });
+      if (changed) setLocalSaved(saved);
+    } catch (e) {}
+  }
+  /* 로그인 직후: 계정에 저장된 가사 수정본을 불러와 두 게시판에 바로 입힌다 */
+  function pullLyricsOverrides() {
+    if (!loggedIn()) return Promise.resolve();
+    return apiGet("api/lyrics_overrides").then(function (d) {
+      if (!d || !d.ok) return;
+      var list = d.overrides || [];
+      /* 서버가 기준: 이 계정의 수정본만 남기고 기기에 남은 다른 계정·게스트 가사는 지운다 */
+      try {
+        Object.keys(localStorage).forEach(function (k) {
+          if (k.indexOf(LS_LYR_OV) === 0) localStorage.removeItem(k);
+        });
+      } catch (e) {}
+      list.forEach(function (o) {
+        if (!o || !o.song_key) return;
+        var arr = (o.lyrics && o.lyrics.length) ? o.lyrics : [];
+        if (!arr.length) return;
+        if (/^chart-\d+$/.test(o.song_key)) {
+          try { localStorage.setItem(LS_LYR_OV + o.song_key, JSON.stringify(arr)); } catch (e) {}
+        } else {
+          applyLyricsToTrainingSong(o.song_key, arr);
+        }
+      });
+      try { applyStoredChartLyrics(); } catch (e) {}
+      try { refreshCardStates(); } catch (e) {}
+      try { if (typeof renderTrainingCards === "function") renderTrainingCards(); } catch (e) {}
+    }).catch(function () {});
+  }
+  /* 로그아웃 직후: 이 계정의 수정 흔적(가사·주소·카드 설정)을 지우고 기본 상태로 되돌린다 */
+  function clearAccountEdits() {
+    try {
+      Object.keys(localStorage).forEach(function (k) {
+        if (k.indexOf("vn_yt_ov_") === 0 || k.indexOf(LS_LYR_OV) === 0 || k.indexOf(LS_META) === 0) {
+          localStorage.removeItem(k);
+        }
+      });
+    } catch (e) {}
+    try { applyStoredChartLyrics(); } catch (e) {}
+    try { applyUrlOverridesToCards(); } catch (e) {}
+    try { refreshCardStates(); } catch (e) {}
+    try { if (typeof renderTrainingCards === "function") renderTrainingCards(); } catch (e) {}
+  }
+  /* 곡 트레이닝 카드에서 고친 가사도 인기차트(같은 곡)와 계정에 같이 남긴다 */
+  function mergeWithChartSections(idx, pairs) {
+    var base = (CHART_LYRICS_ORIG && CHART_LYRICS_ORIG[idx]) || LYRICS_DATA[idx] || [];
+    var out = [], k = 0;
+    base.forEach(function (p) {
+      if (p && p[0] === "SEC") { out.push(["SEC", p[1] || ""]); return; }
+      var np = pairs[k];
+      k += 1;
+      if (np) out.push([np[0] || "", np[1] || ""]);
+    });
+    while (k < pairs.length) { out.push([pairs[k][0] || "", pairs[k][1] || ""]); k += 1; }
+    return out;
+  }
+  window.vnSyncSongLyrics = function (song, pairs) {
+    if (!song || !Array.isArray(pairs) || !pairs.length) return;
+    var key = songKeyOf(song);
+    var m = /^chart-(\d+)$/.exec(key);
+    if (m) {
+      var idx = Number(m[1]);
+      if (typeof LYRICS_DATA === "undefined" || !LYRICS_DATA[idx]) return;
+      setChartLyrics(idx, mergeWithChartSections(idx, pairs));
+      return;
+    }
+    applyLyricsToTrainingSong(key, pairs);
+    pushLyricsOverride(key, pairs);
+  };
+
   /* ── ⑦ 내장 QR 코드 생성기 (외부 CDN 없이) ───────────────────────── */
   var QRCode = (function () {
     var TOTAL = [0, 26, 44, 70, 100, 134, 172, 196, 242, 292, 346, 404, 466, 532, 581, 655];
@@ -6511,6 +6635,9 @@ function startAivMic() {
       if (fromReset) localStorage.removeItem(LS_LYR_OV + "chart-" + idx);
       else localStorage.setItem(LS_LYR_OV + "chart-" + idx, JSON.stringify(arr));
     } catch (e) {}
+    /* 로그인 상태면 계정에도 바로 저장한다(다시 로그인·다른 기기에서 그대로 나온다) */
+    if (fromReset) resetLyricsOverrideRemote("chart-" + idx);
+    else pushLyricsOverride("chart-" + idx, arr);
     /* 이미 트레이닝에 담아 둔 같은 곡, 기기에 저장한 곡도 같은 가사를 쓰게 */
     var ps = arr.filter(function (x) { return x[0] !== "SEC"; });
     var idioms = (typeof computeClientIdioms === "function") ? computeClientIdioms(ps) : [];
@@ -6569,32 +6696,33 @@ function startAivMic() {
     }
   }
 
-  /* 새로 열 때: 이 기기에 저장해 둔 내 가사를 먼저 입힌다 */
+  /* 이 기기·계정에 저장해 둔 내 가사를 인기차트·곡 트레이닝에 입힌다.
+     원본(CHART_LYRICS_ORIG)은 처음 한 번만 뜬다 — 로그인·로그아웃으로 다시 불러도
+     '처음 가사로 되돌리기'가 고친 가사를 원본으로 삼지 않게 한다. */
   function applyStoredChartLyrics() {
-    var base = [], overridden = {};
+    if (typeof LYRICS_DATA === "undefined") return;
     chartCards().forEach(function (card, idx) {
-      if (typeof LYRICS_DATA === "undefined" || !LYRICS_DATA[idx]) return;
-      base[idx] = JSON.parse(JSON.stringify(LYRICS_DATA[idx]));
-      var raw = null;
-      try { raw = localStorage.getItem(LS_LYR_OV + "chart-" + idx); } catch (e) {}
-      if (!raw) return;
+      if (!LYRICS_DATA[idx]) return;
+      if (!CHART_LYRICS_ORIG[idx]) CHART_LYRICS_ORIG[idx] = JSON.parse(JSON.stringify(LYRICS_DATA[idx]));
       var arr = null;
-      try { arr = JSON.parse(raw); } catch (e) {}
-      if (!Array.isArray(arr) || !arr.length) return;
+      try {
+        var raw = localStorage.getItem(LS_LYR_OV + "chart-" + idx);
+        if (raw) arr = JSON.parse(raw);
+      } catch (e) { arr = null; }
+      if (!Array.isArray(arr) || !arr.length) arr = CHART_LYRICS_ORIG[idx];
+      if (!Array.isArray(arr)) return;
       var target = LYRICS_DATA[idx];
       target.length = 0;
       arr.forEach(function (p) { if (Array.isArray(p)) target.push([p[0] || "", p[1] || ""]); });
-      overridden[idx] = 1;
     });
-    CHART_LYRICS_ORIG = base;
-    /* 고친 가사가 있는 곡은 트레이닝 카드도 같은 가사로 맞춘다 */
+    /* 같은 곡은 트레이닝 카드도 같은 가사로 맞춘다(고친 가사든 원래 가사든) */
     var list = (typeof trainSongs !== "undefined" && trainSongs) ? trainSongs : [];
     list.forEach(function (s) {
       if (!s) return;
       var m = /^chart-(\d+)$/.exec(songKeyOf(s));
       if (!m) return;
       var i = Number(m[1]);
-      if (!overridden[i] || !LYRICS_DATA[i]) return;
+      if (!LYRICS_DATA[i]) return;
       s.lyrics = LYRICS_DATA[i];
       var ps = s.lyrics.filter(function (x) { return x[0] !== "SEC"; });
       if (typeof computeClientIdioms === "function") s.idioms = computeClientIdioms(ps);
@@ -6929,14 +7057,20 @@ function startAivMic() {
   function refreshBadge() {}
 
   /* ── 로그인 상태가 바뀌면: 계정의 영상주소·곡 옮기기 ─────────────── */
+  var wasLoggedIn = false;
   function onAuthChanged() {
     /* 로그인 직후: 잠금 해제 + 목록 새로 받기 / 로그아웃 직후: 목록 DOM 즉시 비우고 재잠금
        (목록을 새로 받는 일은 renderChatGate → startChatPolling 이 한 번만 맡는다) */
     renderChatGate();
     var input = document.getElementById("chat-input");
     if (input) input.placeholder = loggedIn() ? "메시지를 입력하고 Enter" : "로그인하고 메시지를 남겨 보세요";
-    if (!loggedIn()) { refreshCardStates(); return; }
+    var now = loggedIn();
+    if (wasLoggedIn && !now) { try { clearAccountEdits(); } catch (e) {} }
+    wasLoggedIn = now;
+    if (!now) { refreshCardStates(); return; }
+    /* 계정에 저장해 둔 내 수정사항(영상 주소·가사)을 전부 다시 불러와 두 게시판에 입힌다 */
     pullOverrides();
+    pullLyricsOverrides();
     syncLocalSaved();
   }
   function pullOverrides() {
@@ -6957,6 +7091,7 @@ function startAivMic() {
         }
       });
       refreshCardStates();
+      try { applyUrlOverridesToCards(); } catch (e) {}
       if ((d.overrides || []).length) toast("☁️ 계정에 저장해 둔 영상 주소를 불러왔어요.");
     }).catch(function () {});
   }
