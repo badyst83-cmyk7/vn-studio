@@ -83,6 +83,13 @@ def get_db():
         "mv_url TEXT, kar_url TEXT, card_json TEXT, "
         "updated_at DATETIME DEFAULT CURRENT_TIMESTAMP, UNIQUE(user_id, song_key))"
     )
+    # 계정별 가사 수정본(인기차트 가사수정 = 곡 트레이닝 가사수정). 곡 키(chart-0 …)마다 한 벌.
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS vn_lyrics_overrides ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, song_key TEXT NOT NULL, "
+        "lyrics_json TEXT NOT NULL, "
+        "updated_at DATETIME DEFAULT CURRENT_TIMESTAMP, UNIQUE(user_id, song_key))"
+    )
     conn.execute(
         "CREATE TABLE IF NOT EXISTS vn_chat_messages ("
         "id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, nickname TEXT, kind TEXT, "
@@ -698,6 +705,80 @@ def store_delete_override(user_id, song_key):
     return None
 
 
+# ── 계정별 가사 수정본 (vn_lyrics_overrides) ───────────────────────────────
+def _lyrics_row_to_dict(row):
+    lyrics = row.get("lyrics_json")
+    if isinstance(lyrics, str):
+        try:
+            lyrics = json.loads(lyrics)
+        except Exception:
+            lyrics = []
+    if not isinstance(lyrics, list):
+        lyrics = []
+    return {"song_key": row.get("song_key"), "lyrics": lyrics,
+            "updated_at": row.get("updated_at")}
+
+
+def store_list_lyrics_overrides(user_id):
+    if USE_SUPABASE:
+        rows, err = sb_request(
+            "GET", "vn_lyrics_overrides",
+            params={
+                "user_id": "eq.%s" % user_id,
+                "select": "song_key,lyrics_json,updated_at",
+                "order": "updated_at.desc",
+                "limit": "200",
+            },
+        )
+        if err:
+            return None, err
+        return [_lyrics_row_to_dict(r) for r in (rows or [])], None
+    conn = get_db()
+    rows = conn.execute(
+        "SELECT song_key, lyrics_json, updated_at FROM vn_lyrics_overrides "
+        "WHERE user_id = ? ORDER BY updated_at DESC LIMIT 200", (user_id,)
+    ).fetchall()
+    conn.close()
+    return [_lyrics_row_to_dict({"song_key": r[0], "lyrics_json": r[1], "updated_at": r[2]}) for r in rows], None
+
+
+def store_save_lyrics_override(user_id, song_key, lyrics):
+    lyrics_json = json.dumps(lyrics, ensure_ascii=False)
+    if USE_SUPABASE:
+        _, err = sb_request(
+            "POST", "vn_lyrics_overrides",
+            params={"on_conflict": "user_id,song_key"},
+            payload={"user_id": user_id, "song_key": song_key, "lyrics_json": lyrics},
+            prefer="resolution=merge-duplicates,return=minimal",
+        )
+        return err
+    conn = get_db()
+    conn.execute(
+        "INSERT INTO vn_lyrics_overrides (user_id, song_key, lyrics_json, updated_at) "
+        "VALUES (?, ?, ?, CURRENT_TIMESTAMP) "
+        "ON CONFLICT(user_id, song_key) DO UPDATE SET "
+        "lyrics_json = excluded.lyrics_json, updated_at = CURRENT_TIMESTAMP",
+        (user_id, song_key, lyrics_json),
+    )
+    conn.commit()
+    conn.close()
+    return None
+
+
+def store_delete_lyrics_override(user_id, song_key):
+    if USE_SUPABASE:
+        _, err = sb_request(
+            "DELETE", "vn_lyrics_overrides",
+            params={"user_id": "eq.%s" % user_id, "song_key": "eq." + song_key},
+        )
+        return err
+    conn = get_db()
+    conn.execute("DELETE FROM vn_lyrics_overrides WHERE user_id = ? AND song_key = ?", (user_id, song_key))
+    conn.commit()
+    conn.close()
+    return None
+
+
 # ── V 채팅 (vn_chat_messages) ─────────────────────────────────────────────
 def _chat_row_to_dict(row):
     song = row.get("song_json")
@@ -827,6 +908,57 @@ def overrides_reset():
     err = store_delete_override(user["uid"], song_key)
     if err:
         return jsonify(ok=False, error="기본 주소로 되돌리지 못했어요."), 502
+    return jsonify(ok=True, saved=True)
+
+
+@app.get("/api/lyrics_overrides")
+def lyrics_overrides_get():
+    """로그인한 계정이 인기차트·곡 트레이닝에서 고쳐 둔 가사를 모두 내려준다."""
+    user = current_user()
+    if not user:
+        return jsonify(ok=False, error="로그인이 필요해요.", login_required=True), 401
+    items, err = store_list_lyrics_overrides(user["uid"])
+    if err:
+        return jsonify(ok=False, error="저장된 가사를 불러오지 못했어요."), 502
+    return jsonify(ok=True, overrides=items)
+
+
+@app.post("/api/lyrics_overrides/save")
+def lyrics_overrides_save():
+    body = request.get_json(silent=True) or {}
+    song_key = (body.get("song_key") or "").strip()[:80]
+    lyrics = body.get("lyrics") if isinstance(body.get("lyrics"), list) else []
+    if not song_key:
+        return jsonify(ok=False, error="곡을 찾지 못했어요."), 400
+    pairs = []
+    for p in lyrics[:150]:
+        if not isinstance(p, (list, tuple)) or len(p) < 2:
+            continue
+        pairs.append([str(p[0] or "")[:400], str(p[1] or "")[:400]])
+    if not pairs:
+        return jsonify(ok=False, error="저장할 가사가 비어 있어요."), 400
+    user = current_user()
+    if not user:
+        return jsonify(ok=True, saved=False, login_required=True,
+                       notice="이 기기에 저장했어요. 로그인하면 계정에도 남아 다른 기기에서도 그대로 나와요.")
+    err = store_save_lyrics_override(user["uid"], song_key, pairs)
+    if err:
+        return jsonify(ok=False, error="가사를 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요."), 502
+    return jsonify(ok=True, saved=True, song_key=song_key)
+
+
+@app.post("/api/lyrics_overrides/reset")
+def lyrics_overrides_reset():
+    body = request.get_json(silent=True) or {}
+    song_key = (body.get("song_key") or "").strip()[:80]
+    if not song_key:
+        return jsonify(ok=False, error="곡을 찾지 못했어요."), 400
+    user = current_user()
+    if not user:
+        return jsonify(ok=True, saved=False, login_required=True)
+    err = store_delete_lyrics_override(user["uid"], song_key)
+    if err:
+        return jsonify(ok=False, error="기본 가사로 되돌리지 못했어요."), 502
     return jsonify(ok=True, saved=True)
 
 
