@@ -6938,8 +6938,8 @@ function startAivMic() {
 
   /* ── 로그인 상태가 바뀌면: 계정의 영상주소·곡 옮기기 ─────────────── */
   function onAuthChanged() {
-    /* 로그인 직후: 잠금 해제 + 목록 새로 받기 / 로그아웃 직후: 목록 DOM 즉시 비우고 재잠금 */
-    if (loggedIn()) { chatStarted = false; }
+    /* 로그인 직후: 잠금 해제 + 목록 새로 받기 / 로그아웃 직후: 목록 DOM 즉시 비우고 재잠금
+       (목록을 새로 받는 일은 renderChatGate → startChatPolling 이 한 번만 맡는다) */
     renderChatGate();
     var input = document.getElementById("chat-input");
     if (input) input.placeholder = loggedIn() ? "메시지를 입력하고 Enter" : "로그인하고 메시지를 남겨 보세요";
