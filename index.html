@@ -6386,9 +6386,24 @@ function startAivMic() {
     if (ta && !ta.value.trim()) ta.value = chartLyricsToText(idx);
     box.style.display = "block";
     keepToolbarLast(card);
+    autoSizePasteTa(ta);
+    if (ta && !ta.dataset.autosize) {
+      ta.dataset.autosize = "1";
+      ta.addEventListener("input", function () { autoSizePasteTa(ta); });
+    }
     setTimeout(function () {
       try { box.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {}
     }, 40);
+  }
+
+  /* 긴 가사도 한눈에 고칠 수 있게 입력창 높이를 내용에 맞춘다 */
+  function autoSizePasteTa(ta) {
+    if (!ta) return;
+    try {
+      var max = Math.min(Math.round((window.innerHeight || 700) * 0.58), 520);
+      ta.style.height = "auto";
+      ta.style.height = Math.max(96, Math.min(ta.scrollHeight + 4, max)) + "px";
+    } catch (e) {}
   }
 
   async function saveChartCustomLyrics(card, idx) {
@@ -6405,6 +6420,13 @@ function startAivMic() {
     if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = "번역 중..."; }
     var ko = [];
     try { ko = await translateChartLines(idx, viLines); } catch (e) { ko = []; }
+    /* 번역이 비어 오는 줄은 예전에 알던 한국어를 그대로 채워, 가사 보기가 비지 않게 */
+    var localKo = [];
+    try { localKo = localKoForChart(idx, viLines); } catch (e) { localKo = []; }
+    ko = viLines.map(function (_, i) {
+      var t = (ko && ko[i]) ? String(ko[i]).trim() : "";
+      return t || localKo[i] || "";
+    });
     var pairs = [], k = 0;
     lines.forEach(function (l) {
       if (isSec(l)) { pairs.push(["SEC", l]); return; }
