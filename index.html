@@ -1096,7 +1096,7 @@
   .game-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
   .word-tile { border-radius: 14px; }
   .chart-rank { color: var(--accent); }
-  .chart-card .act-kar-play { background: var(--accent-soft); border-color: transparent; color: var(--rose-deep); }
+  /* 인기차트 카드의 🎤 가라오케 버튼도 곡 트레이닝 카드와 같은 .btn.primary 로즈 코랄로 통일 (별도 색 덮어쓰기 없음) */
   .chart-card .act-mv-play { box-shadow: 0 6px 14px rgba(225, 29, 72, 0.22); }
   .vocab-item b { color: var(--rose-deep); }
   .tone-tip { background: var(--pink-soft); color: var(--text); border-radius: 10px; }
@@ -4015,7 +4015,10 @@ function toggleTrainIdioms(btn, idx) {
   const willOpen = box.style.display !== "block";
   box.style.display = willOpen ? "block" : "none";
   const mainBtn = card.querySelector(".act-train-idioms");
-  if (mainBtn) mainBtn.textContent = willOpen ? "▲ 중복단어 접기" : "🔁 중복단어 보기";
+  if (mainBtn) {
+    mainBtn.textContent = willOpen ? "▲ 중복단어 접기" : "🔁 중복단어 보기";
+    mainBtn.classList.toggle("is-open", willOpen);
+  }
 }
 
 function toggleTrainLyrics(btn, idx) {
@@ -4025,7 +4028,10 @@ function toggleTrainLyrics(btn, idx) {
   box.classList.toggle("open", willOpen);
   box.style.display = willOpen ? "block" : "none";
   const mainBtn = card.querySelector(".act-train-lyrics");
-  if (mainBtn) mainBtn.textContent = willOpen ? "▲ 접어두기" : "📖 가사 보기";
+  if (mainBtn) {
+    mainBtn.textContent = willOpen ? "▲ 접어두기" : "📖 가사 보기";
+    mainBtn.classList.toggle("is-open", willOpen);
+  }
 }
 
 function renderTrainingCards() {
@@ -4181,7 +4187,11 @@ function toggleChartIdioms(btn, idx) {
   const willOpen = !box.classList.contains("open");
   box.classList.toggle("open", willOpen);
   const mainBtn = card.querySelector(".act-idioms");
-  if (mainBtn) mainBtn.textContent = willOpen ? "▲ 중복단어 접기" : "🔁 중복단어 보기";
+  if (mainBtn) {
+    mainBtn.textContent = willOpen ? "▲ 중복단어 접기" : "🔁 중복단어 보기";
+    mainBtn.classList.toggle("is-open", willOpen);
+  }
+  keepToolbarLast(card);
 }
 
 function toggleLyrics(btn, idx) {
@@ -4223,7 +4233,17 @@ function toggleLyrics(btn, idx) {
   const willOpen = !box.classList.contains("open");
   box.classList.toggle("open", willOpen);
   const mainBtn = card.querySelector(".act-lyrics");
-  if (mainBtn) mainBtn.textContent = willOpen ? "▲ 접어두기" : "📖 가사 보기";
+  if (mainBtn) {
+    mainBtn.textContent = willOpen ? "▲ 접어두기" : "📖 가사 보기";
+    mainBtn.classList.toggle("is-open", willOpen);
+  }
+  keepToolbarLast(card);
+}
+
+/* 도구 줄(동그라미 3개 + 뮤비주소수정)은 항상 카드 맨 아래에 둔다 */
+function keepToolbarLast(card) {
+  var bar = card.querySelector(".vn-actions");
+  if (bar && bar.parentElement === card) card.appendChild(bar);
 }
 
 try { renderTrainPresets(); renderTrainingCards(); } catch (e) {}
@@ -4702,6 +4722,98 @@ function startAivMic() {
     border-radius: 10px;
   }
 
+  /* ── 보조 버튼(중복단어·가사 보기) 가독성 개선 ────────────────────── */
+  .act-idioms, .act-lyrics, .act-train-idioms, .act-train-lyrics {
+    background: #ffffff;
+    border: 1.5px solid rgba(225, 29, 72, 0.45);
+    color: #9f1239;
+    font-weight: 800;
+    font-size: 12.5px;
+    letter-spacing: -0.2px;
+    line-height: 1.2;
+    padding: 7px 10px;
+    box-shadow: 0 1px 2px rgba(28, 25, 23, 0.06);
+  }
+  .act-idioms:hover, .act-lyrics:hover, .act-train-idioms:hover, .act-train-lyrics:hover {
+    background: #fff1f4;
+    border-color: rgba(225, 29, 72, 0.58);
+    color: #881337;
+  }
+  .act-idioms.is-open, .act-lyrics.is-open, .act-train-idioms.is-open, .act-train-lyrics.is-open {
+    background: #ffe4e6;
+    border-color: var(--accent);
+    color: #881337;
+  }
+  /* 좁은 화면(320px대)에서도 두 줄로 깨지지 않게 */
+  @media (max-width: 345px) {
+    .act-mv-play, .act-kar-play { font-size: 11px; padding: 6px 5px; letter-spacing: -0.3px; }
+    .act-idioms, .act-lyrics, .act-train-idioms, .act-train-lyrics { font-size: 11.5px; padding: 7px 5px; letter-spacing: -0.3px; }
+  }
+  @media (prefers-color-scheme: dark) {
+    .act-idioms, .act-lyrics, .act-train-idioms, .act-train-lyrics {
+      background: rgba(251, 113, 133, 0.13);
+      border-color: rgba(251, 113, 133, 0.42);
+      color: #ffe4e6;
+      box-shadow: none;
+    }
+    .act-idioms:hover, .act-lyrics:hover, .act-train-idioms:hover, .act-train-lyrics:hover {
+      background: rgba(251, 113, 133, 0.2);
+      border-color: rgba(251, 113, 133, 0.7);
+    }
+    .act-idioms.is-open, .act-lyrics.is-open, .act-train-idioms.is-open, .act-train-lyrics.is-open {
+      background: rgba(251, 113, 133, 0.28);
+      border-color: var(--accent);
+      color: #fff;
+    }
+  }
+
+  /* ── 앱 공통 공유 동그라미 아이콘 ─────────────────────────────── */
+  .vn-ico-share { flex: 0 0 auto; }
+  .vn-share-foot {
+    display: flex; align-items: center; gap: 8px;
+    margin-top: 2px; padding-top: 10px;
+    border-top: 1px dashed var(--border);
+  }
+  .vn-share-foot .btn { margin-left: auto; padding: 9px 14px; }
+  .vn-share-foot-label { font-size: 11.5px; font-weight: 700; color: var(--muted); line-height: 1.3; }
+
+  /* ── 공유 문구 시트(하단에서 올라옴) ──────────────────────────── */
+  .vn-sheet-backdrop {
+    position: fixed; inset: 0; z-index: 80;
+    display: flex; align-items: flex-end; justify-content: center;
+    background: rgba(12, 10, 9, 0.5);
+    opacity: 0; transition: opacity .22s ease;
+  }
+  .vn-sheet-backdrop.open { opacity: 1; }
+  .vn-sheet {
+    width: 100%; max-width: 520px;
+    background: var(--surface); color: var(--text);
+    border: 1px solid var(--border); border-bottom: 0;
+    border-radius: 22px 22px 0 0;
+    box-shadow: 0 -14px 44px rgba(0, 0, 0, .32);
+    padding: 8px 16px calc(16px + env(safe-area-inset-bottom));
+    max-height: 88vh; display: flex; flex-direction: column;
+    transform: translateY(16px);
+    transition: transform .24s cubic-bezier(.2, .8, .2, 1);
+  }
+  .vn-sheet-backdrop.open .vn-sheet { transform: translateY(0); }
+  .vn-sheet-grab {
+    width: 42px; height: 4px; border-radius: 999px;
+    background: var(--border); margin: 2px auto 10px; flex: none;
+  }
+  .vn-sheet-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .vn-sheet-head h3 { margin: 0; font-size: 15.5px; font-weight: 900; color: var(--text); }
+  .vn-sheet-x {
+    margin-left: auto; width: 32px; height: 32px; border-radius: 50%;
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--muted);
+    font-size: 13px; font-weight: 800; font-family: inherit; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .vn-sheet .vn-sub { margin: 0 0 10px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .vn-sheet .vn-share-preview { flex: 1 1 auto; min-height: 0; max-height: 38vh; margin-bottom: 12px; }
+  .vn-sheet-actions { display: grid; gap: 8px; flex: none; }
+  .vn-sheet-actions .btn { font-size: 13px; padding: 11px; }
+
   .vn-toast {
     position: fixed; left: 50%; bottom: calc(78px + env(safe-area-inset-bottom));
     transform: translate(-50%, 12px);
@@ -5126,46 +5238,8 @@ function startAivMic() {
     return lines.join("\n");
   }
   function openShare(song) {
-    var text = shareText(song);
-    var id = "vn-share-modal";
-    var old = document.getElementById(id);
-    if (old) old.remove();
-    var wrap = document.createElement("div");
-    wrap.id = id;
-    wrap.className = "auth-modal-backdrop open";
-    wrap.innerHTML =
-      '<div class="vn-share-box">' +
-        '<h3>📤 곡 공유하기</h3>' +
-        '<div class="vn-sub">' + esc(song.title) + (song.artist ? " · " + esc(song.artist) : "") + '</div>' +
-        '<div class="vn-share-preview" id="vn-share-text">' + esc(text) + '</div>' +
-        '<div class="vn-share-actions">' +
-          '<button class="btn primary" type="button" id="vn-share-sys">💬 카카오톡·다른 앱으로 공유</button>' +
-          '<button class="btn jade" type="button" id="vn-share-chat">🎙️ V 채팅으로 공유</button>' +
-          '<button class="btn" type="button" id="vn-share-copy">📋 공유 문구 복사 (카카오톡에 붙여넣기)</button>' +
-        '</div>' +
-        '<button class="btn vn-modal-close" type="button" id="vn-share-close">닫기</button>' +
-      '</div>';
-    document.body.appendChild(wrap);
-    wrap.addEventListener("click", function (e) { if (e.target === wrap) wrap.remove(); });
-    $("#vn-share-close", wrap).onclick = function () { wrap.remove(); };
-    $("#vn-share-copy", wrap).onclick = function () {
-      copyText(text);
-      toast("📋 복사했어요. 카카오톡 대화창에 붙여넣어 주세요.");
-    };
-    $("#vn-share-sys", wrap).onclick = function () {
-      if (navigator.share) {
-        navigator.share({ title: song.title, text: text, url: APP_URL }).then(function () {
-          wrap.remove();
-        }).catch(function () { /* 사용자가 취소 */ });
-        return;
-      }
-      copyText(text);
-      toast("📋 이 브라우저에는 공유 창이 없어 문구를 복사했어요. 카카오톡에 붙여넣어 주세요.");
-    };
-    $("#vn-share-chat", wrap).onclick = function () {
-      shareSongToChat(song);
-      wrap.remove();
-    };
+    /* 앱 전체 공유는 한 갈래로: 누르는 즉시 시스템 공유 창(navigator.share) */
+    quickShare(song);
   }
   window.vnOpenShare = openShare;
 
@@ -5731,11 +5805,15 @@ function startAivMic() {
         '<div class="vn-img-wrap" id="vn-img-wrap"><div style="padding:26px;text-align:center;color:var(--muted);font-size:12.5px;">이미지를 만드는 중...</div></div>' +
         '<div class="vn-share-actions" style="margin-top:12px;">' +
           '<button class="btn primary" type="button" id="vn-img-save">📥 이미지 앨범 저장</button>' +
-          '<button class="btn" type="button" id="vn-img-share">📤 이미지 공유</button>' +
+          '<div class="vn-share-foot">' +
+            '<button class="vn-ico vn-ico-share" type="button" id="vn-img-share" aria-label="요약 카드 공유" title="공유 (카카오톡 등)"></button>' +
+            '<span class="vn-share-foot-label">이미지 공유 (카카오톡·다른 앱)</span>' +
+            '<button class="btn" type="button" id="vn-img-close">닫기</button>' +
+          '</div>' +
         '</div>' +
         '<div class="vn-hint" id="vn-img-hint" style="margin:10px 0 0;"></div>' +
-        '<button class="btn vn-modal-close" type="button" id="vn-img-close">닫기</button>' +
       '</div>';
+    $("#vn-img-share", wrap).innerHTML = ICON_SHARE;
     document.body.appendChild(wrap);
     wrap.addEventListener("click", function (e) { if (e.target === wrap) wrap.remove(); });
     $("#vn-img-close", wrap).onclick = function () { wrap.remove(); };
@@ -5802,33 +5880,55 @@ function startAivMic() {
   function imageFileName(song) {
     return (song.title || "vpop").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 40) + "-card.png";
   }
-  /* 공유 창이 없는 화면(피클 미니앱·PC 브라우저): 문구를 골라 붙여넣을 수 있게 보여 준다 */
+  /* 공유 창이 없는 화면(피클 미니앱·PC 브라우저): 하단에서 올라오는 시트로 문구를 보여 준다 */
   function openShareTextModal(song, note) {
-    var id = "vn-sharetext-modal";
+    var id = "vn-sheet-sharetext";
     var old = document.getElementById(id);
     if (old) old.remove();
     var text = shareText(song);
     var wrap = document.createElement("div");
     wrap.id = id;
-    wrap.className = "auth-modal-backdrop open";
+    wrap.className = "vn-sheet-backdrop";
     wrap.innerHTML =
-      '<div class="vn-share-box" style="max-width:380px;">' +
-        '<h3>📤 공유 문구</h3>' +
-        '<div class="vn-sub">' + (note || "이 화면에서는 공유 창이 열리지 않아요. 아래 글을 길게 눌러 복사한 뒤 카카오톡에 붙여넣어 주세요.") + '</div>' +
+      '<div class="vn-sheet" role="dialog" aria-modal="true" aria-label="공유 문구">' +
+        '<div class="vn-sheet-grab" aria-hidden="true"></div>' +
+        '<div class="vn-sheet-head">' +
+          '<h3>📤 공유 문구</h3>' +
+          '<button class="vn-sheet-x" type="button" data-close="1" aria-label="닫기">✕</button>' +
+        '</div>' +
+        '<div class="vn-sub">' + (note || "이 화면에서는 공유 창이 열리지 않아요. 아래 글을 복사해 카카오톡에 붙여넣어 주세요.") + '</div>' +
         '<div class="vn-share-preview" style="user-select:text;-webkit-user-select:text;">' + esc(text) + '</div>' +
-        '<div class="vn-share-actions">' +
-          (navigator.share ? '<button class="btn primary" type="button" id="vn-stext-share">공유 창 열기</button>' : '') +
-          '<button class="btn" type="button" id="vn-stext-close">닫기</button>' +
+        '<div class="vn-sheet-actions">' +
+          '<button class="btn primary" type="button" id="vn-stext-copy">📋 공유 문구 복사</button>' +
+          (navigator.share ? '<button class="btn" type="button" id="vn-stext-share">공유 창 열기</button>' : '') +
+          (loggedIn() ? '<button class="btn" type="button" id="vn-stext-chat">🎙️ V 채팅으로 보내기</button>' : '') +
+          '<button class="btn" type="button" data-close="1">닫기</button>' +
         '</div>' +
       '</div>';
     document.body.appendChild(wrap);
-    wrap.addEventListener("click", function (e) { if (e.target === wrap) wrap.remove(); });
-    $("#vn-stext-close", wrap).onclick = function () { wrap.remove(); };
+    requestAnimationFrame(function () { wrap.classList.add("open"); });
+    function closeSheet() {
+      wrap.classList.remove("open");
+      setTimeout(function () { wrap.remove(); }, 240);
+    }
+    wrap.addEventListener("click", function (e) {
+      if (e.target === wrap || (e.target.closest && e.target.closest('[data-close]'))) closeSheet();
+    });
+    var copyBtn = $("#vn-stext-copy", wrap);
+    if (copyBtn) copyBtn.onclick = function () {
+      copyText(text);
+      toast("📋 복사했어요. 카카오톡 대화창에 붙여넣어 주세요.");
+    };
     var sysBtn = $("#vn-stext-share", wrap);
     if (sysBtn) sysBtn.onclick = function () {
       navigator.share({ title: song.title, text: text, url: APP_URL }).then(function () {
-        wrap.remove();
+        closeSheet();
       }).catch(function () {});
+    };
+    var chatBtn = $("#vn-stext-chat", wrap);
+    if (chatBtn) chatBtn.onclick = function () {
+      closeSheet();
+      shareSongToChat(song);
     };
   }
   /* 동그라미 공유: 누르는 즉시 카카오톡·시스템 공유 창 */
@@ -5910,10 +6010,14 @@ function startAivMic() {
         '<div class="vn-share-actions">' +
           '<button class="btn primary" type="button" id="vn-im-view">이미지보기</button>' +
           '<button class="btn" type="button" id="vn-im-save">이미지저장</button>' +
-          '<button class="btn jade" type="button" id="vn-im-share">공유 (카카오톡)</button>' +
-          '<button class="btn" type="button" id="vn-im-cancel">취소</button>' +
+          '<div class="vn-share-foot">' +
+            '<button class="vn-ico vn-ico-share" type="button" id="vn-im-share" aria-label="요약 카드 공유" title="공유 (카카오톡 등)"></button>' +
+            '<span class="vn-share-foot-label">공유 (카카오톡·다른 앱)</span>' +
+            '<button class="btn" type="button" id="vn-im-cancel">취소</button>' +
+          '</div>' +
         '</div>' +
       '</div>';
+    $("#vn-im-share", wrap).innerHTML = ICON_SHARE;
     document.body.appendChild(wrap);
     wrap.addEventListener("click", function (e) { if (e.target === wrap) wrap.remove(); });
     $("#vn-im-cancel", wrap).onclick = function () { wrap.remove(); };
@@ -5977,10 +6081,8 @@ function startAivMic() {
     if (!bar) {
       bar = document.createElement("div");
       bar.className = "vn-actions standalone";
-      var anchor = card.querySelector(".act-kar-play");
-      var row = anchor ? anchor.parentElement : null;
-      if (row && row.parentElement) row.parentElement.insertBefore(bar, row.nextSibling);
-      else card.appendChild(bar);
+      /* 곡 트레이닝 카드와 같은 자리: 중복단어·가사 보기 줄 아래, 카드 맨 끝(점선 위) */
+      card.appendChild(bar);
     }
     var circ = document.createElement("div");
     circ.className = bar.querySelector(".vn-paste-btn") ? "vn-circ row-top" : "vn-circ";
