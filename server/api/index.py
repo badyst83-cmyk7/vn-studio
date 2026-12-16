@@ -1,4 +1,5 @@
 import base64
+import datetime
 import hashlib
 import hmac
 import html
@@ -6,10 +7,12 @@ import json
 import os
 import re
 import secrets
+import smtplib
 import sqlite3
 import time
 import urllib.parse
 from collections import Counter
+from email.message import EmailMessage
 from flask import Flask, Response, jsonify, request
 import requests
 
@@ -49,6 +52,8 @@ AUTH_SECRET = os.environ.get("AUTH_SECRET") or ("vn-local-" + hashlib.sha256((DB
 TOKEN_TTL = 60 * 60 * 24 * 120  # 120일
 PBKDF2_ITER = 120000
 IDENT_RE = re.compile(r"^[a-z0-9._%+\-]{2,64}(@[a-z0-9.\-]+\.[a-z]{2,})?$")
+RESET_TOKEN_TTL = 60 * 30  # 재설정 링크 30분
+RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # 헷갈리는 I·O·1·0 뺀 32자
 
 
 def get_db():
@@ -82,6 +87,17 @@ def get_db():
         "CREATE TABLE IF NOT EXISTS vn_chat_messages ("
         "id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, nickname TEXT, kind TEXT, "
         "body TEXT, song_json TEXT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP)"
+    )
+    # 비밀번호 찾기: 복구 코드(해시 저장) + 메일 재설정 토큰(해시 저장)
+    ucols = [r[1] for r in conn.execute("PRAGMA table_info(vn_users)").fetchall()]
+    if "recovery_hash" not in ucols:
+        conn.execute("ALTER TABLE vn_users ADD COLUMN recovery_hash TEXT")
+    if "recovery_created_at" not in ucols:
+        conn.execute("ALTER TABLE vn_users ADD COLUMN recovery_created_at TEXT")
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS vn_reset_tokens ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, token_hash TEXT UNIQUE NOT NULL, "
+        "expires_at TEXT NOT NULL, used_at TEXT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP)"
     )
     conn.commit()
     return conn
@@ -154,6 +170,129 @@ def norm_identifier(raw):
     return (raw or "").strip().lower()
 
 
+# ── 시간 도우미(재설정 토큰 만료) ─────────────────────────────────────────
+def iso_now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def iso_in(seconds):
+    when = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(seconds=int(seconds))
+    return when.replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def parse_time(value):
+    """ISO 문자열·epoch 를 초 단위 시간으로. 못 읽으면 0."""
+    if value in (None, ""):
+        return 0.0
+    if isinstance(value, (int, float)):
+        return float(value)
+    txt = str(value).strip().replace("Z", "+00:00")
+    try:
+        d = datetime.datetime.fromisoformat(txt)
+        if d.tzinfo is None:
+            d = d.replace(tzinfo=datetime.timezone.utc)
+        return d.timestamp()
+    except Exception:
+        return 0.0
+
+
+# ── 복구 코드(비밀번호 찾기) ──────────────────────────────────────────────
+def make_recovery_code():
+    raw = "".join(secrets.choice(RECOVERY_ALPHABET) for _ in range(12))
+    return "-".join(raw[i:i + 4] for i in range(0, 12, 4))
+
+
+def norm_recovery(code):
+    return re.sub(r"[^A-Z0-9]", "", (code or "").upper())
+
+
+def hash_recovery(code):
+    return hashlib.sha256(("vn-recovery:" + norm_recovery(code)).encode("utf-8")).hexdigest()
+
+
+def hash_reset_token(token):
+    return hashlib.sha256(("vn-reset:" + (token or "")).encode("utf-8")).hexdigest()
+
+
+def app_base_url():
+    """재설정 링크가 돌아올 주소. 환경변수 APP_BASE_URL 로 바꿀 수 있다."""
+    base = (os.environ.get("APP_BASE_URL") or "").strip()
+    if base:
+        return base.rstrip("/") + "/"
+    if os.environ.get("VERCEL"):
+        return "https://badyst83-cmyk7.github.io/vn-studio/"
+    try:
+        return request.host_url
+    except Exception:
+        return "/"
+
+
+def mail_ready():
+    return bool(os.environ.get("RESEND_API_KEY") or os.environ.get("SMTP_HOST"))
+
+
+def send_mail(to_addr, subject, text_body, html_body=None):
+    """메일 발송. (보냈는지, 방식 또는 실패 이유).
+    RESEND_API_KEY 가 있으면 Resend, SMTP_HOST/SMTP_USER/SMTP_PASS 가 있으면 SMTP.
+    둘 다 없으면 아무것도 보내지 않고 not-configured 를 돌려준다."""
+    key = os.environ.get("RESEND_API_KEY") or ""
+    if key:
+        try:
+            r = requests.post(
+                "https://api.resend.com/emails",
+                headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+                json={
+                    "from": os.environ.get("MAIL_FROM") or "VN Studio <onboarding@resend.dev>",
+                    "to": [to_addr],
+                    "subject": subject,
+                    "text": text_body,
+                    "html": html_body or ("<pre style='font:14px/1.6 sans-serif'>" + html.escape(text_body) + "</pre>"),
+                },
+                timeout=12,
+            )
+            if r.status_code < 300:
+                return True, "resend"
+            return False, "resend %s: %s" % (r.status_code, (r.text or "")[:200])
+        except Exception as exc:
+            return False, "resend network: %s" % exc
+
+    host = os.environ.get("SMTP_HOST") or ""
+    if not host:
+        return False, "not-configured"
+    port = int(os.environ.get("SMTP_PORT") or 587)
+    user = os.environ.get("SMTP_USER") or ""
+    pw = os.environ.get("SMTP_PASS") or ""
+    sender = os.environ.get("MAIL_FROM") or user or ("no-reply@" + host)
+    try:
+        msg = EmailMessage()
+        msg["From"] = sender
+        msg["To"] = to_addr
+        msg["Subject"] = subject
+        msg.set_content(text_body)
+        if html_body:
+            msg.add_alternative(html_body, subtype="html")
+        if port == 465:
+            server = smtplib.SMTP_SSL(host, port, timeout=12)
+        else:
+            server = smtplib.SMTP(host, port, timeout=12)
+            try:
+                server.starttls()
+            except Exception:
+                pass
+        try:
+            if user:
+                server.login(user, pw)
+            server.send_message(msg)
+        finally:
+            try:
+                server.quit()
+            except Exception:
+                pass
+        return True, "smtp"
+    except Exception as exc:
+        return False, "smtp failed: %s" % exc
+
+
 # ── 저장소 계층: Supabase REST ↔ 로컬 SQLite ──────────────────────────────
 def sb_request(method, path, params=None, payload=None, prefer=None):
     """Supabase REST(PostgREST). (data, error) 를 돌려준다."""
@@ -187,19 +326,19 @@ def store_find_user(ident):
     if USE_SUPABASE:
         rows, err = sb_request(
             "GET", "vn_users",
-            params={"email": "eq." + ident, "select": "id,email,nickname,password_hash", "limit": "1"},
+            params={"email": "eq." + ident, "select": "id,email,nickname,password_hash,recovery_hash", "limit": "1"},
         )
         if err:
             return None, err
         return (rows[0] if rows else None), None
     conn = get_db()
     row = conn.execute(
-        "SELECT id, email, nickname, password_hash FROM vn_users WHERE email = ?", (ident,)
+        "SELECT id, email, nickname, password_hash, recovery_hash FROM vn_users WHERE email = ?", (ident,)
     ).fetchone()
     conn.close()
     if not row:
         return None, None
-    return {"id": row[0], "email": row[1], "nickname": row[2], "password_hash": row[3]}, None
+    return {"id": row[0], "email": row[1], "nickname": row[2], "password_hash": row[3], "recovery_hash": row[4]}, None
 
 
 def store_get_user(user_id):
@@ -219,11 +358,12 @@ def store_get_user(user_id):
     return {"id": row[0], "email": row[1], "nickname": row[2]}, None
 
 
-def store_create_user(ident, nickname, pw_hash):
+def store_create_user(ident, nickname, pw_hash, recovery_hash=None):
     if USE_SUPABASE:
         rows, err = sb_request(
             "POST", "vn_users",
-            payload={"email": ident, "nickname": nickname or None, "password_hash": pw_hash},
+            payload={"email": ident, "nickname": nickname or None, "password_hash": pw_hash,
+                     "recovery_hash": recovery_hash},
             prefer="return=representation",
         )
         if err:
@@ -232,8 +372,8 @@ def store_create_user(ident, nickname, pw_hash):
     conn = get_db()
     try:
         cur = conn.execute(
-            "INSERT INTO vn_users (email, nickname, password_hash) VALUES (?, ?, ?)",
-            (ident, nickname or None, pw_hash),
+            "INSERT INTO vn_users (email, nickname, password_hash, recovery_hash) VALUES (?, ?, ?, ?)",
+            (ident, nickname or None, pw_hash, recovery_hash),
         )
         conn.commit()
         uid = cur.lastrowid
@@ -243,6 +383,110 @@ def store_create_user(ident, nickname, pw_hash):
     conn.close()
     return {"id": uid, "email": ident, "nickname": nickname or None}, None
 
+
+def store_set_password(user_id, pw_hash, recovery_hash=None):
+    """비밀번호를 바꾸고, 복구 코드 해시가 오면 함께 갱신한다."""
+    payload = {"password_hash": pw_hash}
+    if recovery_hash is not None:
+        payload["recovery_hash"] = recovery_hash
+    if USE_SUPABASE:
+        rows, err = sb_request(
+            "PATCH", "vn_users", params={"id": "eq.%s" % user_id}, payload=payload,
+            prefer="return=representation",
+        )
+        if err:
+            return False, err
+        return bool(rows), None
+    conn = get_db()
+    if recovery_hash is not None:
+        conn.execute(
+            "UPDATE vn_users SET password_hash = ?, recovery_hash = ? WHERE id = ?",
+            (pw_hash, recovery_hash, user_id),
+        )
+    else:
+        conn.execute("UPDATE vn_users SET password_hash = ? WHERE id = ?", (pw_hash, user_id))
+    conn.commit()
+    conn.close()
+    return True, None
+
+
+def store_set_recovery(user_id, recovery_hash):
+    if USE_SUPABASE:
+        rows, err = sb_request(
+            "PATCH", "vn_users", params={"id": "eq.%s" % user_id},
+            payload={"recovery_hash": recovery_hash}, prefer="return=representation",
+        )
+        if err:
+            return False, err
+        return bool(rows), None
+    conn = get_db()
+    conn.execute("UPDATE vn_users SET recovery_hash = ? WHERE id = ?", (recovery_hash, user_id))
+    conn.commit()
+    conn.close()
+    return True, None
+
+
+def store_add_reset_token(user_id, token_hash, expires_at):
+    if USE_SUPABASE:
+        rows, err = sb_request(
+            "POST", "vn_reset_tokens",
+            payload={"user_id": user_id, "token_hash": token_hash, "expires_at": expires_at},
+            prefer="return=representation",
+        )
+        if err:
+            return False, err
+        return True, None
+    conn = get_db()
+    conn.execute(
+        "INSERT INTO vn_reset_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)",
+        (user_id, token_hash, expires_at),
+    )
+    conn.commit()
+    conn.close()
+    return True, None
+
+
+def store_find_reset_token(token_hash):
+    """아직 안 쓴 재설정 토큰 한 건. (row, error) — 없거나 이미 쓰였으면 (None, None)."""
+    if USE_SUPABASE:
+        rows, err = sb_request(
+            "GET", "vn_reset_tokens",
+            params={"token_hash": "eq." + token_hash,
+                    "select": "id,user_id,expires_at,used_at", "limit": "1"},
+        )
+        if err:
+            return None, err
+        row = rows[0] if rows else None
+    else:
+        conn = get_db()
+        cur = conn.execute(
+            "SELECT id, user_id, expires_at, used_at FROM vn_reset_tokens WHERE token_hash = ?", (token_hash,)
+        ).fetchone()
+        conn.close()
+        row = {"id": cur[0], "user_id": cur[1], "expires_at": cur[2], "used_at": cur[3]} if cur else None
+    if not row or row.get("used_at"):
+        return None, None
+    if parse_time(row.get("expires_at")) < time.time():
+        return None, None
+    return row, None
+
+
+def store_use_reset_token(token_id, user_id):
+    """토큰을 쓴 것으로 표시하고, 그 계정의 다른 미사용 토큰도 함께 무효로 만든다."""
+    now = iso_now()
+    if USE_SUPABASE:
+        sb_request("PATCH", "vn_reset_tokens", params={"id": "eq.%s" % token_id},
+                   payload={"used_at": now}, prefer="return=minimal")
+        sb_request("PATCH", "vn_reset_tokens",
+                   params={"user_id": "eq.%s" % user_id, "used_at": "is.null"},
+                   payload={"used_at": now}, prefer="return=minimal")
+        return True, None
+    conn = get_db()
+    conn.execute("UPDATE vn_reset_tokens SET used_at = ? WHERE id = ?", (now, token_id))
+    conn.execute("UPDATE vn_reset_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL", (now, user_id))
+    conn.commit()
+    conn.close()
+    return True, None
 
 def _song_row_to_dict(row):
     return {
@@ -618,6 +862,11 @@ def songs_save():
 
 @app.get("/api/chat/list")
 def chat_list():
+    # 회원 전용: 토큰이 없거나 무효면 채팅 내용을 내려주지 않는다.
+    user = current_user()
+    if not user:
+        return jsonify(ok=False, error="로그인해야 V 채팅을 볼 수 있어요.",
+                       login_required=True), 401
     try:
         after_id = int(request.args.get("after_id") or 0)
     except Exception:
@@ -988,14 +1237,14 @@ def ai_chat():
 
 
 # ── 회원가입 / 로그인 ──────────────────────────────────────────────────────
-def _auth_response(user_row, created=False):
+def _auth_response(user_row, created=False, **extra):
     user = {
         "id": user_row.get("id"),
         "email": user_row.get("email"),
         "nickname": user_row.get("nickname") or "",
     }
     return jsonify(ok=True, token=make_token(user), user=user, created=created,
-                   storage="supabase" if USE_SUPABASE else "local")
+                   storage="supabase" if USE_SUPABASE else "local", **extra)
 
 
 @app.post("/api/auth/register")
@@ -1017,13 +1266,14 @@ def auth_register():
     if existing:
         return jsonify(ok=False, error="이미 가입된 아이디예요. 로그인해 주세요."), 409
 
-    row, err = store_create_user(ident, nickname, hash_password(password))
+    recovery_code = make_recovery_code()
+    row, err = store_create_user(ident, nickname, hash_password(password), hash_recovery(recovery_code))
     if err:
         if "duplicate" in err or "23505" in err or "409" in err:
             return jsonify(ok=False, error="이미 가입된 아이디예요. 로그인해 주세요."), 409
         return jsonify(ok=False, error="가입을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요."), 502
-    return _auth_response(row, created=True)
-
+    # 복구 코드는 이 응답에서만 보인다(서버에는 해시만 남는다)
+    return _auth_response(row, created=True, recovery_code=recovery_code)
 
 @app.post("/api/auth/login")
 def auth_login():
@@ -1056,6 +1306,175 @@ def auth_me():
         user={"id": row.get("id"), "email": row.get("email"), "nickname": row.get("nickname") or ""},
         songs=([] if err else songs),
     )
+
+
+# ── 비밀번호 찾기(재설정) ──────────────────────────────────────────────
+# 두 가지 길을 둔다.
+#  1) 복구 코드: 가입할 때(또는 로그인 뒤) 발급받은 코드 + 새 비밀번호 → 바로 변경
+#  2) 메일 링크: 계정이 이메일일 때 /api/auth/reset/request 를 부르면 30분짜리
+#     토큰을 만들어 메일로 보낸다. 메일 서비스 환경변수(RESEND_API_KEY 또는
+#     SMTP_HOST...)가 없으면 발송하지 않고 mail_configured=false 로 알린다.
+def _body_ident(body):
+    """요청 본문에서 아이디·이메일을 꺼낸다(어느 이름으로 와도 받는다)."""
+    body = body or {}
+    for key in ("email", "username", "identifier", "id"):
+        val = body.get(key)
+        if isinstance(val, str) and val.strip():
+            return norm_identifier(val)
+    return ""
+
+
+def _reset_result(user_row, extra=None):
+    data = {"ok": True, "user": {"id": user_row.get("id"), "email": user_row.get("email"),
+                                    "nickname": user_row.get("nickname") or ""}}
+    if extra:
+        data.update(extra)
+    data["token"] = make_token(data["user"])
+    return jsonify(**data)
+
+
+@app.post("/api/auth/reset/request")
+def auth_reset_request():
+    """비밀번호 재설정 링크를 메일로 보낸다."""
+    body = request.get_json(silent=True) or {}
+    ident = _body_ident(body)
+    if not ident:
+        return jsonify(ok=False, error="아이디(또는 이메일)를 입력해 주세요."), 400
+    if "@" not in ident:
+        return jsonify(ok=False, mail_configured=mail_ready(),
+                       error="이 아이디는 이메일 형식이 아니라서 메일을 보낼 수 없어요. 복구 코드로 재설정해 주세요."), 400
+
+    row, err = store_find_user(ident)
+    if err:
+        return jsonify(ok=False, error="계정을 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요."), 502
+    if not mail_ready():
+        # 계정이 있는디 없는지는 알리지 않는다(계정 탐색 방지)
+        return jsonify(ok=False, mail_configured=False, sent=False,
+                       error="메일 발송이 아직 설정되지 않았어요. 복구 코드로 재설정해 주세요."), 503
+    if not row:
+        return jsonify(ok=True, sent=True, mail_configured=True,
+                       message="그 계정이 있으면 메일을 보냈을 거야. 메일함(스팸함 포함)을 확인해 줘!"), 200
+
+    token = secrets.token_urlsafe(32)
+    expires = iso_in(RESET_TOKEN_TTL)
+    saved, serr = store_add_reset_token(row.get("id"), hash_reset_token(token), expires)
+    if not saved:
+        return jsonify(ok=False, error="재설정 링크를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요."), 502
+
+    link = app_base_url() + "?reset=" + urllib.parse.quote(token, safe="")
+    nick = (row.get("nickname") or "").strip()
+    subject = "[베트남 가수 만들기] 비밀번호 재설정 링크"
+    text_body = (
+        (nick + " 님,\n\n" if nick else "\n")
+        + "비밀번호를 다시 정할 수 있는 링크야. 30분 동안만 쓸 수 있어.\n\n"
+        + link + "\n\n"
+        + "본인이 요청한 게 아니라면 이 메일은 그냥 지우면 돼. 지금 비밀번호는 그대로야.\n"
+    )
+    html_body = (
+        '<div style="font:15px/1.65 -apple-system,BlinkMacSystemFont,sans-serif;color:#241f27;">'
+        + ("<p><b>" + html.escape(nick) + "</b> 님,</p>" if nick else "<p>")
+        + "<p>비밀번호를 다시 정할 수 있는 링크야. <b>30분 동안만</b> 쓸 수 있어.</p>"
+        + '<p style="margin:22px 0;"><a href="' + html.escape(link, quote=True) + '" '
+        + 'style="background:#e2607c;color:#fff;padding:12px 20px;border-radius:12px;text-decoration:none;font-weight:700;">'
+        + "새 비밀번호 정하기</a></p>"
+        + '<p style="color:#6b6470;font-size:13px;">본인이 요청한 게 아니라면 그냥 지우면 돼. 지금 비밀번호는 그대로야.</p>'
+        + "</div>"
+    )
+    sent, how = send_mail(ident, subject, text_body, html_body)
+    if not sent:
+        return jsonify(ok=False, sent=False, mail_configured=True,
+                       error="메일을 보내지 못했어요. 잠시 뒤 다시 시도하거나 복구 코드로 재설정해 주세요."), 502
+    return jsonify(ok=True, sent=True, mail_configured=True, via=how,
+                   message="재설정 링크를 " + ident + " 로 보냈어. 메일함(스팸함도) 확인해 줘! 30분 안에 눌러 줘."), 200
+
+
+@app.post("/api/auth/reset/confirm")
+def auth_reset_confirm():
+    """메일 링크로 받은 토큰 + 새 비밀번호."""
+    body = request.get_json(silent=True) or {}
+    token = (body.get("token") or "").strip()
+    password = (body.get("password") or "").strip()
+    if not token or not password:
+        return jsonify(ok=False, error="새 비밀번호를 입력해 주세요."), 400
+    if len(password) < 4:
+        return jsonify(ok=False, error="비밀번호는 4자 이상으로 정해 주세요."), 400
+    row, err = store_find_reset_token(hash_reset_token(token))
+    if err:
+        return jsonify(ok=False, error="링크를 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요."), 502
+    if not row:
+        return jsonify(ok=False, error="링크가 만료됐거나 이미 썼어요. 다시 요청해 줘!"), 400
+    user_row, uerr = store_get_user(row.get("user_id"))
+    if uerr or not user_row:
+        return jsonify(ok=False, error="계정을 찾을 수 없어요."), 404
+    ok, serr = store_set_password(user_row.get("id"), hash_password(password))
+    if not ok:
+        return jsonify(ok=False, error="비밀번호를 바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요."), 502
+    store_use_reset_token(row.get("id"), user_row.get("id"))
+    return _reset_result(user_row, {"changed": True})
+
+
+@app.post("/api/auth/reset/code")
+def auth_reset_code():
+    """복구 코드 + 새 비밀번호로 바로 변경. 성공하면 복구 코드도 새로 바꿔 준다."""
+    body = request.get_json(silent=True) or {}
+    ident = _body_ident(body)
+    code = body.get("recovery_code") or ""
+    password = (body.get("password") or "").strip()
+    if not ident or not norm_recovery(code) or not password:
+        return jsonify(ok=False, error="아이디·복구 코드·새 비밀번호를 모두 입력해 줘!"), 400
+    if len(password) < 4:
+        return jsonify(ok=False, error="비밀번호는 4자 이상으로 정해 주세요."), 400
+    row, err = store_find_user(ident)
+    if err:
+        return jsonify(ok=False, error="계정을 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요."), 502
+    stored = (row or {}).get("recovery_hash") or ""
+    if not row or not stored or not hmac.compare_digest(stored, hash_recovery(code)):
+        return jsonify(ok=False, error="아이디나 복구 코드가 맞지 않아요."), 401
+    new_code = make_recovery_code()
+    ok, serr = store_set_password(row.get("id"), hash_password(password), hash_recovery(new_code))
+    if not ok:
+        return jsonify(ok=False, error="비밀번호를 바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요."), 502
+    return _reset_result(row, {"changed": True, "recovery_code": new_code})
+
+
+@app.post("/api/auth/recovery/new")
+def auth_recovery_new():
+    """로그인한 상태에서 복구 코드를 새로 발급(기존 코드는 무효)."""
+    user = current_user()
+    if not user:
+        return jsonify(ok=False, error="로그인이 필요해요.", login_required=True), 401
+    row, err = store_get_user(user["uid"])
+    if err or not row:
+        return jsonify(ok=False, error="계정을 찾을 수 없어요. 다시 로그인해 주세요."), 401
+    code = make_recovery_code()
+    ok, serr = store_set_recovery(row.get("id"), hash_recovery(code))
+    if not ok:
+        return jsonify(ok=False, error="복구 코드를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요."), 502
+    return jsonify(ok=True, recovery_code=code)
+
+
+@app.post("/api/auth/change_password")
+def auth_change_password():
+    """로그인한 상태에서 지금 비밀번호를 알고 바꾸는 길."""
+    user = current_user()
+    if not user:
+        return jsonify(ok=False, error="로그인이 필요해요.", login_required=True), 401
+    body = request.get_json(silent=True) or {}
+    current = (body.get("current_password") or "").strip()
+    password = (body.get("new_password") or "").strip()
+    if not current or not password:
+        return jsonify(ok=False, error="지금 비밀번호와 새 비밀번호를 입력해 줘!"), 400
+    if len(password) < 4:
+        return jsonify(ok=False, error="새 비밀번호는 4자 이상으로 정해 주세요."), 400
+    row, err = store_find_user((user.get("email") or ""))
+    if err:
+        return jsonify(ok=False, error="계정을 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요."), 502
+    if not row or row.get("id") != user.get("uid") or not verify_password(current, row.get("password_hash")):
+        return jsonify(ok=False, error="지금 비밀번호가 맞지 않아요."), 401
+    ok, serr = store_set_password(row.get("id"), hash_password(password))
+    if not ok:
+        return jsonify(ok=False, error="비밀번호를 바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요."), 502
+    return jsonify(ok=True, changed=True, message="비밀번호를 바꿨어!")
 
 
 @app.post("/api/update_lyrics")
@@ -1283,3 +1702,864 @@ def analyze():
         resp["login_required"] = True
         resp["notice"] = "로그인하면 분석한 곡이 내 계정에 영구 저장돼요!"
     return jsonify(resp)
+
+
+# ══════════════════════════════════════════════════════════════════════════
+#  KLBA 회원 계정 · 💬 팬채팅 백엔드 (Supabase: klba_users / klba_chat_messages)
+#  · vn-studio 의 기존 /api/* 라우트와 표는 절대 건드리지 않는다(이름 앞에 klba_).
+#  · Supabase 환경변수(SUPABASE_URL·SUPABASE_SERVICE_ROLE_KEY)가 있으면 Supabase,
+#    없으면(피클 미니앱 안 로컬 실행) SQLite 로 동작한다.
+#  · 카카오 1초 로그인은 KAKAO_CLIENT_ID 가 환경변수에 있을 때만 열린다(없으면 503).
+#  · 이 파일은 vn_server_build.py 가 server/api/index.py 뒤에 그대로 붙인다.
+# ══════════════════════════════════════════════════════════════════════════
+import base64 as _klba_b64
+import datetime as _klba_dt
+import hashlib as _klba_hashlib
+import hmac as _klba_hmac
+import json as _klba_json
+import os as _klba_os
+import re as _klba_re
+import secrets as _klba_secrets
+import sqlite3 as _klba_sqlite3
+import time as _klba_time
+import urllib.parse as _klba_urlparse
+
+import requests as _klba_requests
+from flask import jsonify as _klba_jsonify, redirect as _klba_redirect, request as _klba_request
+
+_KLBA_SB_URL = (_klba_os.environ.get("SUPABASE_URL") or "").rstrip("/")
+_KLBA_SB_KEY = _klba_os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or ""
+_KLBA_USE_SB = bool(_KLBA_SB_URL and _KLBA_SB_KEY)
+_KLBA_SECRET = (_klba_os.environ.get("AUTH_SECRET") or "klba-local-secret").encode("utf-8") + b":klba"
+_KLBA_TOKEN_TTL = 60 * 60 * 24 * 90          # 90일
+_KLBA_PBKDF2_ITER = 120000
+_KLBA_DB_PATH = _klba_os.environ.get("KLBA_DB_PATH") or (
+    "/tmp/klba_hub.sqlite" if _klba_os.environ.get("VERCEL") else _klba_os.path.join(_klba_os.getcwd(), "klba_hub.sqlite")
+)
+_KLBA_WEB_ORIGIN = (_klba_os.environ.get("KLBA_WEB_ORIGIN") or "https://badyst83-cmyk7.github.io").rstrip("/")
+_KLBA_WEB_PATH = _klba_os.environ.get("KLBA_WEB_PATH") or "/klba-hub/"
+_KLBA_KAKAO_ID = _klba_os.environ.get("KAKAO_CLIENT_ID") or ""
+_KLBA_KAKAO_SECRET = _klba_os.environ.get("KAKAO_CLIENT_SECRET") or ""
+_KLBA_ROLES = ["일반", "팀리더", "공연장", "임원", "사외이사", "고문", "부이사장", "이사장"]
+# 회원가입에서 기본으로 고를 수 있는 등급(권한은 임원·사외이사·고문이 같다)
+_KLBA_SELF_SIGNUP_ROLES = ["일반", "팀리더", "공연장", "임원", "사외이사", "고문"]
+# 전체 1명만 존재할 수 있는 단일 정원 등급 — DB에 0명일 때만 가입 선택지에 나온다
+_KLBA_SINGLE_ROLES = ["부이사장", "이사장"]
+# 관리자 페이지(회원 목록·등급 변경)를 쓸 수 있는 등급
+_KLBA_ADMIN_ROLES = ["이사장", "부이사장"]
+# 임원과 같은 권한을 갖는 등급들
+_KLBA_EXEC_ROLES = ["임원", "사외이사", "고문", "부이사장", "이사장"]
+# KLBA 15팀 (klba/teams.json · build_hub.py DATA.teams 와 같은 순서·이름)
+_KLBA_TEAMS = [
+    "RUNE", "HASE", "MADKEEN", "1WATT", "MUUM", "SURPLUS", "Big9", "Adress", "로건",
+    "브레이크오브데이", "비브라인", "갓진동", "레미디", "끈", "클로젯라디오",
+]
+# 이 등급들은 소속 팀(15팀 중 1팀)을 꼬 고른다 (사외이사는 외부 직책이라 제외)
+_KLBA_TEAM_REQUIRED_ROLES = ["팀리더", "임원", "고문", "이사장", "부이사장"]
+_KLBA_LOGIN_RE = _klba_re.compile(r"^[a-z0-9][a-z0-9._\-]{2,31}$|^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$")
+_KLBA_LAST_SEND = {}                                      # 프로세스 단위 도배 방지(서버리스라 보조 수단)
+
+
+# ── 작은 도구 ───────────────────────────────────────────────────────────────
+def _klba_now_iso():
+    return _klba_dt.datetime.now(_klba_dt.timezone.utc).replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _klba_b64e(raw):
+    return _klba_b64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+
+def _klba_b64d(txt):
+    pad = "=" * (-len(txt) % 4)
+    return _klba_b64.urlsafe_b64decode((txt + pad).encode("ascii"))
+
+
+def _klba_hash_pw(pw):
+    salt = _klba_secrets.token_hex(16)
+    dk = _klba_hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), salt.encode("utf-8"), _KLBA_PBKDF2_ITER)
+    return "pbkdf2_sha256${}${}${}".format(_KLBA_PBKDF2_ITER, salt, dk.hex())
+
+
+def _klba_verify_pw(pw, stored):
+    try:
+        algo, it, salt, digest = (stored or "").split("$")
+        if algo != "pbkdf2_sha256":
+            return False
+        dk = _klba_hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), salt.encode("utf-8"), int(it))
+        return _klba_hmac.compare_digest(dk.hex(), digest)
+    except Exception:
+        return False
+
+
+def _klba_make_token(row):
+    payload = {
+        "app": "klba",
+        "kuid": row.get("id"),
+        "lid": row.get("login_id") or "",
+        "nick": row.get("nickname") or "",
+        "role": row.get("role_name") or row.get("role") or "일반",
+        "exp": int(_klba_time.time()) + _KLBA_TOKEN_TTL,
+    }
+    body = _klba_b64e(_klba_json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+    sig = _klba_hmac.new(_KLBA_SECRET, body.encode("ascii"), _klba_hashlib.sha256).digest()
+    return body + "." + _klba_b64e(sig)
+
+
+def _klba_read_token(token):
+    try:
+        body, sig = token.split(".", 1)
+        want = _klba_hmac.new(_KLBA_SECRET, body.encode("ascii"), _klba_hashlib.sha256).digest()
+        if not _klba_hmac.compare_digest(_klba_b64d(sig), want):
+            return None
+        payload = _klba_json.loads(_klba_b64d(body).decode("utf-8"))
+        if payload.get("app") != "klba":
+            return None
+        if int(payload.get("exp") or 0) < int(_klba_time.time()):
+            return None
+        if not payload.get("kuid"):
+            return None
+        return payload
+    except Exception:
+        return None
+
+
+def _klba_token_user():
+    auth = _klba_request.headers.get("Authorization") or ""
+    if not auth.lower().startswith("bearer "):
+        return None
+    return _klba_read_token(auth.split(None, 1)[1].strip())
+
+
+def _klba_user_public(row):
+    if not row:
+        return None
+    role = row.get("role_name") or row.get("role") or "일반"
+    return {
+        "id": row.get("id"),
+        "login_id": row.get("login_id") or "",
+        "nickname": row.get("nickname") or "",
+        "role": role,
+        "team": row.get("team") or "",
+        "venue": row.get("venue") or "",
+        "provider": row.get("provider") or "local",
+        "admin": role in _KLBA_ADMIN_ROLES,
+    }
+
+
+def _klba_user_admin_view(row):
+    """관리자 목록용 — 비밀번호 해시는 절대 싣지 않는다."""
+    pub = _klba_user_public(row) or {}
+    pub["created_at"] = row.get("created_at") or ""
+    return pub
+
+
+# ── 저장소: Supabase REST ↔ SQLite ──────────────────────────────────────────
+def _klba_db():
+    conn = _klba_sqlite3.connect(_KLBA_DB_PATH, timeout=10)
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS klba_users ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, login_id TEXT UNIQUE, nickname TEXT NOT NULL, "
+        "password_hash TEXT, role_name TEXT NOT NULL DEFAULT '일반', team TEXT, venue TEXT, "
+        "kakao_id TEXT UNIQUE, provider TEXT NOT NULL DEFAULT 'local', "
+        "created_at TEXT DEFAULT CURRENT_TIMESTAMP)"
+    )
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS klba_chat_messages ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, nickname TEXT, role_name TEXT, "
+        "team TEXT, body TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP)"
+    )
+    conn.commit()
+    return conn
+
+
+def _klba_sb(method, path, params=None, payload=None, prefer=None):
+    if not _KLBA_USE_SB:
+        return None, "no-supabase"
+    headers = {
+        "apikey": _KLBA_SB_KEY,
+        "Authorization": "Bearer " + _KLBA_SB_KEY,
+        "Content-Type": "application/json",
+    }
+    if prefer:
+        headers["Prefer"] = prefer
+    try:
+        r = _klba_requests.request(
+            method, _KLBA_SB_URL + "/rest/v1/" + path, headers=headers,
+            params=params, json=payload, timeout=12,
+        )
+    except Exception as exc:
+        return None, "network: %s" % exc
+    if r.status_code >= 400:
+        return None, "%s: %s" % (r.status_code, (r.text or "")[:300])
+    if not r.text:
+        return [], None
+    try:
+        return r.json(), None
+    except Exception:
+        return [], None
+
+
+_KLBA_USER_COLS = "id,login_id,nickname,password_hash,role_name,team,venue,kakao_id,provider,created_at"
+
+
+def _klba_find_user_by_login(login_id):
+    if _KLBA_USE_SB:
+        rows, err = _klba_sb("GET", "klba_users",
+                             params={"login_id": "eq." + login_id, "select": _KLBA_USER_COLS, "limit": "1"})
+        if err:
+            return None, err
+        return (rows[0] if rows else None), None
+    conn = _klba_db()
+    row = conn.execute("SELECT " + _KLBA_USER_COLS + " FROM klba_users WHERE login_id = ?", (login_id,)).fetchone()
+    conn.close()
+    if not row:
+        return None, None
+    return dict(zip([c for c in _KLBA_USER_COLS.split(",")], row)), None
+
+
+def _klba_find_user_by_kakao(kakao_id):
+    if _KLBA_USE_SB:
+        rows, err = _klba_sb("GET", "klba_users",
+                             params={"kakao_id": "eq." + str(kakao_id), "select": _KLBA_USER_COLS, "limit": "1"})
+        if err:
+            return None, err
+        return (rows[0] if rows else None), None
+    conn = _klba_db()
+    row = conn.execute("SELECT " + _KLBA_USER_COLS + " FROM klba_users WHERE kakao_id = ?", (str(kakao_id),)).fetchone()
+    conn.close()
+    if not row:
+        return None, None
+    return dict(zip([c for c in _KLBA_USER_COLS.split(",")], row)), None
+
+
+def _klba_get_user(user_id):
+    if _KLBA_USE_SB:
+        rows, err = _klba_sb("GET", "klba_users", params={"id": "eq.%s" % user_id, "select": _KLBA_USER_COLS, "limit": "1"})
+        if err:
+            return None, err
+        return (rows[0] if rows else None), None
+    conn = _klba_db()
+    row = conn.execute("SELECT " + _KLBA_USER_COLS + " FROM klba_users WHERE id = ?", (user_id,)).fetchone()
+    conn.close()
+    if not row:
+        return None, None
+    return dict(zip([c for c in _KLBA_USER_COLS.split(",")], row)), None
+
+
+def _klba_count_role(role):
+    if _KLBA_USE_SB:
+        rows, err = _klba_sb("GET", "klba_users", params={"role_name": "eq." + role, "select": "id", "limit": "10"})
+        if err:
+            return None, err
+        return len(rows or []), None
+    conn = _klba_db()
+    n = conn.execute("SELECT COUNT(*) FROM klba_users WHERE role_name = ?", (role,)).fetchone()[0]
+    conn.close()
+    return int(n), None
+
+
+def _klba_role_occupied(role):
+    n, err = _klba_count_role(role)
+    if err:
+        return None, err
+    return bool(n), None
+
+
+def _klba_taken_roles():
+    """지금 1명 이상 있는 단일 정원 등급(부이사장·이사장) 목록."""
+    if _KLBA_USE_SB:
+        rows, err = _klba_sb("GET", "klba_users", params={"role_name": "in.(이사장,부이사장)", "select": "role_name"})
+        if err:
+            return None
+        have = {(r.get("role_name") or "") for r in (rows or [])}
+        return [r for r in _KLBA_SINGLE_ROLES if r in have]
+    conn = _klba_db()
+    rows = conn.execute("SELECT DISTINCT role_name FROM klba_users WHERE role_name IN ('이사장','부이사장')").fetchall()
+    conn.close()
+    have = {r[0] for r in rows}
+    return [r for r in _KLBA_SINGLE_ROLES if r in have]
+
+
+def _klba_role_occupied_by_other(role, target_id):
+    """target_id 를 제외하고 role 을 가진 회원이 있는지."""
+    if _KLBA_USE_SB:
+        rows, err = _klba_sb("GET", "klba_users", params={"role_name": "eq." + role, "select": "id"})
+        if err:
+            return None, err
+        return any(str(r.get("id")) != str(target_id) for r in (rows or [])), None
+    conn = _klba_db()
+    rows = conn.execute("SELECT id FROM klba_users WHERE role_name = ?", (role,)).fetchall()
+    conn.close()
+    return any(str(r[0]) != str(target_id) for r in rows), None
+
+
+def _klba_list_users():
+    if _KLBA_USE_SB:
+        rows, err = _klba_sb("GET", "klba_users", params={"select": _KLBA_USER_COLS, "order": "id.asc"})
+        if err:
+            return None, err
+        return rows or [], None
+    conn = _klba_db()
+    rows = conn.execute("SELECT " + _KLBA_USER_COLS + " FROM klba_users ORDER BY id ASC").fetchall()
+    conn.close()
+    cols = [c for c in _KLBA_USER_COLS.split(",")]
+    return [dict(zip(cols, r)) for r in rows], None
+
+
+def _klba_update_user_role(user_id, role):
+    return _klba_update_user(user_id, role=role)
+
+
+def _klba_update_user(user_id, role=None, team=None, set_team=False):
+    payload = {}
+    if role is not None:
+        if role not in _KLBA_ROLES:
+            return None, "bad-role"
+        payload["role_name"] = role
+    if set_team:
+        payload["team"] = (team or None)
+    if not payload:
+        return _klba_get_user(user_id)
+    if _KLBA_USE_SB:
+        rows, err = _klba_sb("PATCH", "klba_users", params={"id": "eq.%s" % user_id},
+                              payload=payload, prefer="return=representation")
+        if err:
+            return None, err
+        if rows:
+            return rows[0], None
+        return _klba_get_user(user_id)
+    conn = _klba_db()
+    sets = []
+    vals = []
+    if "role_name" in payload:
+        sets.append("role_name = ?")
+        vals.append(payload["role_name"])
+    if "team" in payload:
+        sets.append("team = ?")
+        vals.append(payload["team"])
+    vals.append(user_id)
+    conn.execute("UPDATE klba_users SET " + ", ".join(sets) + " WHERE id = ?", tuple(vals))
+    conn.commit()
+    conn.close()
+    return _klba_get_user(user_id)
+
+
+def _klba_delete_user(user_id):
+    if _KLBA_USE_SB:
+        _, err = _klba_sb("DELETE", "klba_users", params={"id": "eq.%s" % user_id})
+        return err
+    conn = _klba_db()
+    conn.execute("DELETE FROM klba_users WHERE id = ?", (user_id,))
+    conn.commit()
+    conn.close()
+    return None
+
+
+def _klba_create_user(login_id, nickname, pw_hash, role="일반", team=None, venue=None,
+                      kakao_id=None, provider="local"):
+    payload = {
+        "login_id": login_id, "nickname": nickname, "password_hash": pw_hash,
+        "role_name": role if role in _KLBA_ROLES else "일반",
+        "team": team or None, "venue": venue or None,
+        "kakao_id": (str(kakao_id) if kakao_id else None), "provider": provider,
+    }
+    if _KLBA_USE_SB:
+        rows, err = _klba_sb("POST", "klba_users", payload=payload, prefer="return=representation")
+        if err:
+            low = err.lower()
+            if "duplicate" in low or "23505" in low or "unique" in low:
+                return None, "duplicate"
+            return None, err
+        return (rows[0] if rows else None), None
+    conn = _klba_db()
+    try:
+        cur = conn.execute(
+            "INSERT INTO klba_users (login_id, nickname, password_hash, role_name, team, venue, kakao_id, provider) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (login_id, nickname, pw_hash, payload["role_name"], payload["team"], payload["venue"],
+             payload["kakao_id"], provider),
+        )
+        conn.commit()
+        uid = cur.lastrowid
+    except _klba_sqlite3.IntegrityError:
+        conn.close()
+        return None, "duplicate"
+    conn.close()
+    return {"id": uid, "login_id": login_id, "nickname": nickname, "password_hash": pw_hash,
+            "role_name": payload["role_name"], "team": team, "venue": venue,
+            "kakao_id": payload["kakao_id"], "provider": provider}, None
+
+
+def _klba_list_chat(after_id=0, limit=60):
+    limit = max(1, min(int(limit or 60), 100))
+    if _KLBA_USE_SB:
+        params = {"select": "id,user_id,nickname,role_name,team,body,created_at", "order": "id.desc", "limit": str(limit)}
+        if after_id:
+            params["id"] = "gt.%s" % int(after_id)
+        rows, err = _klba_sb("GET", "klba_chat_messages", params=params)
+        if err:
+            return None, err
+        out = list(rows or [])
+        out.reverse()
+        return out, None
+    conn = _klba_db()
+    if after_id:
+        rows = conn.execute(
+            "SELECT id,user_id,nickname,role_name,team,body,created_at FROM klba_chat_messages "
+            "WHERE id > ? ORDER BY id ASC LIMIT ?", (int(after_id), limit)).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT id,user_id,nickname,role_name,team,body,created_at FROM klba_chat_messages "
+            "ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        rows = list(reversed(rows))
+    conn.close()
+    cols = ["id", "user_id", "nickname", "role_name", "team", "body", "created_at"]
+    return [dict(zip(cols, r)) for r in rows], None
+
+
+def _klba_add_chat(user, body):
+    payload = {
+        "user_id": user.get("id"), "nickname": user.get("nickname") or "",
+        "role_name": user.get("role_name") or "일반", "team": user.get("team") or None,
+        "body": body,
+    }
+    if _KLBA_USE_SB:
+        rows, err = _klba_sb("POST", "klba_chat_messages", payload=payload, prefer="return=representation")
+        if err:
+            return None, err
+        return (rows[0] if rows else None), None
+    conn = _klba_db()
+    cur = conn.execute(
+        "INSERT INTO klba_chat_messages (user_id, nickname, role_name, team, body) VALUES (?, ?, ?, ?, ?)",
+        (payload["user_id"], payload["nickname"], payload["role_name"], payload["team"], body))
+    mid = cur.lastrowid
+    conn.commit()
+    row = conn.execute(
+        "SELECT id,user_id,nickname,role_name,team,body,created_at FROM klba_chat_messages WHERE id = ?", (mid,)).fetchone()
+    conn.close()
+    cols = ["id", "user_id", "nickname", "role_name", "team", "body", "created_at"]
+    return dict(zip(cols, row)), None
+
+
+# ── 인증 라우트 ────────────────────────────────────────────────────────────
+@app.after_request
+def _klba_allow_cross_origin(resp):
+    """KLBA 허브(GitHub Pages·PWA)가 이 서버를 부를 수 있게 CORS 헤더를 붙인다."""
+    try:
+        path = _klba_request.path or ""
+    except Exception:
+        path = ""
+    if path.startswith("/api/klba"):
+        resp.headers["Access-Control-Allow-Origin"] = "*"
+        resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+        resp.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
+        resp.headers["Access-Control-Max-Age"] = "86400"
+        resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.get("/api/klba/config")
+def klba_config():
+    taken = _klba_taken_roles()
+    if taken is None:
+        taken = []
+    available = list(_KLBA_SELF_SIGNUP_ROLES) + [r for r in _KLBA_SINGLE_ROLES if r not in taken]
+    return _klba_jsonify(
+        ok=True,
+        service="klba-hub",
+        kakao=bool(_KLBA_KAKAO_ID),
+        storage=("supabase" if _KLBA_USE_SB else "sqlite"),
+        web_url=_KLBA_WEB_ORIGIN + _KLBA_WEB_PATH,
+        roles=_KLBA_ROLES,
+        signup_roles=_KLBA_SELF_SIGNUP_ROLES,
+        single_roles=_KLBA_SINGLE_ROLES,
+        taken_roles=taken,
+        available_signup_roles=available,
+    )
+
+
+@app.post("/api/klba/auth/register")
+def klba_auth_register():
+    body = _klba_request.get_json(silent=True) or {}
+    login_id = (body.get("login_id") or "").strip().lower()
+    nickname = (body.get("nickname") or "").strip()
+    password = body.get("password") or ""
+    role = (body.get("role") or "일반").strip()
+    team = (body.get("team") or "").strip()[:40]
+    venue = (body.get("venue") or "").strip()[:40]
+
+    if not _KLBA_LOGIN_RE.match(login_id):
+        return _klba_jsonify(ok=False, error="아이디는 영문·숫자 3자 이상(또는 이메일)으로 정해 주세요."), 400
+    if len(nickname) < 2 or len(nickname) > 20:
+        return _klba_jsonify(ok=False, error="닉네임은 2~20자로 입력해 주세요."), 400
+    if len(password) < 4:
+        return _klba_jsonify(ok=False, error="비밀번호를 4자 이상 입력해 주세요."), 400
+    if role not in _KLBA_ROLES:
+        role = "일반"
+    if role not in _KLBA_SELF_SIGNUP_ROLES and role not in _KLBA_SINGLE_ROLES:
+        return _klba_jsonify(ok=False, error="알 수 없는 가입 등급이에요."), 400
+    if role in _KLBA_TEAM_REQUIRED_ROLES:
+        if team not in _KLBA_TEAMS:
+            return _klba_jsonify(ok=False, error="%s 등급은 소속 팀(KLBA 15팀 중 1팀)을 꼭 골라 주세요." % role), 400
+    elif team and team not in _KLBA_TEAMS:
+        team = ""
+    if role in _KLBA_SINGLE_ROLES:
+        occupied, oerr = _klba_role_occupied(role)
+        if oerr:
+            return _klba_jsonify(ok=False, error="회원 저장소에 연결하지 못했어요. 잠시 후 다시 시도해 주세요."), 502
+        if occupied:
+            taken = _klba_taken_roles() or [role]
+            return _klba_jsonify(
+                ok=False,
+                error="%s 등급은 이미 1명이 등록되어 있어요. %s은(는) 1명만 가입할 수 있어요." % (role, role),
+                role_taken=True, taken_roles=taken,
+            ), 409
+
+    exist, err = _klba_find_user_by_login(login_id)
+    if err:
+        return _klba_jsonify(ok=False, error="회원 저장소에 연결하지 못했어요. 잠시 후 다시 시도해 주세요."), 502
+    if exist:
+        return _klba_jsonify(ok=False, error="이미 사용 중인 아이디예요. 로그인해 주세요.", exists=True), 409
+
+    row, err = _klba_create_user(login_id, nickname, _klba_hash_pw(password), role,
+                                 team or None, venue or None)
+    if err == "duplicate":
+        return _klba_jsonify(ok=False, error="이미 사용 중인 아이디예요. 로그인해 주세요.", exists=True), 409
+    if err or not row:
+        return _klba_jsonify(ok=False, error="가입 정보를 저장하지 못했어요."), 502
+    if role in _KLBA_SINGLE_ROLES:
+        n, nerr = _klba_count_role(role)
+        if nerr or (n or 0) > 1:
+            # 거의 동시에 들어온 다른 가입이 먼저 자리를 차지한 경우 → 방금 만든 계정을 되돌린다
+            _klba_delete_user(row.get("id"))
+            if nerr:
+                return _klba_jsonify(ok=False, error="가입을 확인하지 못했어요. 잠시 후 다시 시도해 주세요."), 502
+            taken = _klba_taken_roles() or [role]
+            return _klba_jsonify(
+                ok=False,
+                error="%s 등급은 이미 1명이 등록되어 있어요. %s은(는) 1명만 가입할 수 있어요." % (role, role),
+                role_taken=True, taken_roles=taken,
+            ), 409
+    return _klba_jsonify(ok=True, token=_klba_make_token(row), user=_klba_user_public(row)), 201
+
+
+@app.post("/api/klba/auth/login")
+def klba_auth_login():
+    body = _klba_request.get_json(silent=True) or {}
+    login_id = (body.get("login_id") or "").strip().lower()
+    password = body.get("password") or ""
+    if not login_id or not password:
+        return _klba_jsonify(ok=False, error="아이디와 비밀번호를 입력해 주세요."), 400
+    row, err = _klba_find_user_by_login(login_id)
+    if err:
+        return _klba_jsonify(ok=False, error="회원 저장소에 연결하지 못했어요. 잠시 후 다시 시도해 주세요."), 502
+    if not row or not row.get("password_hash") or not _klba_verify_pw(password, row.get("password_hash")):
+        return _klba_jsonify(ok=False, error="아이디 또는 비밀번호가 맞지 않아요."), 401
+    return _klba_jsonify(ok=True, token=_klba_make_token(row), user=_klba_user_public(row))
+
+
+@app.get("/api/klba/auth/me")
+def klba_auth_me():
+    token = _klba_token_user()
+    if not token:
+        return _klba_jsonify(ok=False, error="로그인이 필요해요.", login_required=True), 401
+    row, err = _klba_get_user(token.get("kuid"))
+    if err:
+        return _klba_jsonify(ok=False, error="회원 정보를 불러오지 못했어요."), 502
+    if not row:
+        return _klba_jsonify(ok=False, error="로그인이 필요해요.", login_required=True), 401
+    return _klba_jsonify(ok=True, user=_klba_user_public(row))
+
+
+# ── 팬채팅 라우트 (로그인 토큰이 유효할 때만 내용·전송 허용) ────────────────
+@app.get("/api/klba/chat/list")
+def klba_chat_list():
+    token = _klba_token_user()
+    if not token:
+        return _klba_jsonify(ok=False, error="회원가입·로그인 후 팬채팅을 볼 수 있어요.", login_required=True), 401
+    try:
+        after_id = int(_klba_request.args.get("after_id") or 0)
+        limit = int(_klba_request.args.get("limit") or 60)
+    except Exception:
+        after_id, limit = 0, 60
+    rows, err = _klba_list_chat(after_id, limit)
+    if err:
+        return _klba_jsonify(ok=False, error="채팅을 불러오지 못했어요."), 502
+    return _klba_jsonify(ok=True, messages=rows or [], me=token.get("kuid"))
+
+
+@app.post("/api/klba/chat/send")
+def klba_chat_send():
+    token = _klba_token_user()
+    if not token:
+        return _klba_jsonify(ok=False, error="로그인 후 팬채팅에 참여할 수 있어요.", login_required=True), 401
+    body = _klba_request.get_json(silent=True) or {}
+    text = _klba_re.sub(r"\s+", " ", (body.get("text") or "").strip())[:400]
+    if not text:
+        return _klba_jsonify(ok=False, error="보낼 메시지를 입력해 주세요."), 400
+    uid = int(token.get("kuid"))
+    now = _klba_time.time()
+    if now - _KLBA_LAST_SEND.get(uid, 0) < 1.2:
+        return _klba_jsonify(ok=False, error="잠시 후 다시 보내 주세요."), 429
+    _KLBA_LAST_SEND[uid] = now
+    row, err = _klba_get_user(uid)
+    if err:
+        return _klba_jsonify(ok=False, error="회원 정보를 확인하지 못했어요."), 502
+    if not row:
+        return _klba_jsonify(ok=False, error="로그인이 필요해요.", login_required=True), 401
+    msg, err = _klba_add_chat(row, text)
+    if err:
+        return _klba_jsonify(ok=False, error="메시지를 저장하지 못했어요."), 502
+    return _klba_jsonify(ok=True, message=msg), 201
+
+
+# ── 이사장·부이사장 전용 관리자 페이지: 회원 목록 · 등급 수정 ───────────
+def _klba_admin_actor():
+    """토큰의 회원을 DB에서 다시 확인해 현재 등급이 이사장·부이사장일 때만 통과시킨다."""
+    token = _klba_token_user()
+    if not token:
+        return None, (_klba_jsonify(ok=False, error="로그인이 필요해요.", login_required=True), 401)
+    row, err = _klba_get_user(token.get("kuid"))
+    if err:
+        return None, (_klba_jsonify(ok=False, error="회원 정보를 확인하지 못했어요."), 502)
+    if not row:
+        return None, (_klba_jsonify(ok=False, error="로그인이 필요해요.", login_required=True), 401)
+    role = row.get("role_name") or "일반"
+    if role not in _KLBA_ADMIN_ROLES:
+        return None, (_klba_jsonify(ok=False, error="관리자 권한이 없어요. 이사장·부이사장만 이용할 수 있어요."), 403)
+    return (row, token), None
+
+
+@app.get("/api/klba/admin/users")
+def klba_admin_users():
+    actor, fail = _klba_admin_actor()
+    if fail:
+        return fail
+    actor_row, _token = actor
+    rows, err = _klba_list_users()
+    if err:
+        return _klba_jsonify(ok=False, error="회원 목록을 불러오지 못했어요."), 502
+    rows = rows or []
+    have = {(r.get("role_name") or "") for r in rows}
+    taken = [r for r in _KLBA_SINGLE_ROLES if r in have]
+    return _klba_jsonify(
+        ok=True,
+        users=[_klba_user_admin_view(r) for r in rows],
+        me=actor_row.get("id"),
+        actor_role=actor_row.get("role_name") or "일반",
+        roles=_KLBA_ROLES,
+        signup_roles=_KLBA_SELF_SIGNUP_ROLES,
+        single_roles=_KLBA_SINGLE_ROLES,
+        taken_roles=taken,
+    )
+
+
+@app.post("/api/klba/admin/users/role")
+def klba_admin_user_role():
+    actor, fail = _klba_admin_actor()
+    if fail:
+        return fail
+    actor_row, _token = actor
+    body = _klba_request.get_json(silent=True) or {}
+    raw_id = body.get("user_id")
+    if raw_id is None:
+        raw_id = body.get("id")
+    try:
+        target_id = int(raw_id)
+    except Exception:
+        return _klba_jsonify(ok=False, error="등급을 바꿀 회원을 골라 주세요."), 400
+    new_role = (body.get("role") or "").strip()
+    if new_role and new_role not in _KLBA_ROLES:
+        return _klba_jsonify(ok=False, error="알 수 없는 등급이에요."), 400
+
+    actor_id = int(actor_row.get("id"))
+    actor_role = actor_row.get("role_name") or "일반"
+    target, err = _klba_get_user(target_id)
+    if err:
+        return _klba_jsonify(ok=False, error="회원 정보를 불러오지 못했어요."), 502
+    if not target:
+        return _klba_jsonify(ok=False, error="해당 회원을 찾을 수 없어요."), 404
+    target_role = target.get("role_name") or "일반"
+    if not new_role:
+        new_role = target_role
+    has_team = "team" in body
+    new_team = ((body.get("team") or "").strip()[:40] if has_team else (target.get("team") or ""))
+    if has_team and new_team and new_team not in _KLBA_TEAMS:
+        return _klba_jsonify(ok=False, error="소속 팀은 KLBA 15팀 중에서 골라 주세요."), 400
+    if new_role in _KLBA_TEAM_REQUIRED_ROLES and new_team not in _KLBA_TEAMS:
+        return _klba_jsonify(ok=False, error="%s 등급은 소속 팀(KLBA 15팀 중 1팀)을 꼭 골라 주세요." % new_role), 400
+    is_self = target_id == actor_id
+    lower_roles = list(_KLBA_SELF_SIGNUP_ROLES)   # 일반·팀리더·공연장·임원·사외이사·고문
+
+    if actor_role == "이사장":
+        if is_self:
+            # 이사장은 스스로 하위 등급(부이사장 포함)으로 내려갈 수 있다
+            if new_role == "이사장":
+                pass
+            elif new_role not in lower_roles and new_role != "부이사장":
+                return _klba_jsonify(ok=False, error="이 등급으로는 바꿀 수 없어요."), 403
+        else:
+            # 타인은 이사장이 될 수 없고, 나머지 등급으로 바꿀 수 있다
+            if new_role == "이사장":
+                return _klba_jsonify(ok=False, error="이사장 등급은 옮길 수 없어요. 이사장은 1명만 있을 수 있어요."), 403
+            if target_role == "이사장":
+                return _klba_jsonify(ok=False, error="다른 이사장 계정은 바꿀 수 없어요."), 403
+    elif actor_role == "부이사장":
+        if is_self:
+            if new_role == "이사장":
+                return _klba_jsonify(ok=False, error="부이사장은 스스로 이사장이 될 수 없어요."), 403
+            if new_role == "부이사장":
+                pass
+            elif new_role not in lower_roles:
+                return _klba_jsonify(ok=False, error="이 등급으로는 바꿀 수 없어요."), 403
+        else:
+            if target_role in _KLBA_ADMIN_ROLES:
+                return _klba_jsonify(ok=False, error="부이사장은 이사장·부이사장의 등급을 바꿀 수 없어요."), 403
+            if new_role in _KLBA_ADMIN_ROLES:
+                return _klba_jsonify(ok=False, error="부이사장은 이사장·부이사장 등급으로 바꿀 수 없어요."), 403
+            if new_role not in lower_roles:
+                return _klba_jsonify(ok=False, error="이 등급으로는 바꿀 수 없어요."), 403
+    else:
+        return _klba_jsonify(ok=False, error="관리자 권한이 없어요."), 403
+
+    # 단일 정원 등급은 다른 회원이 이미 갖고 있으면 중복 거절
+    if new_role in _KLBA_SINGLE_ROLES and new_role != target_role:
+        occupied, oerr = _klba_role_occupied_by_other(new_role, target_id)
+        if oerr:
+            return _klba_jsonify(ok=False, error="회원 정보를 확인하지 못했어요."), 502
+        if occupied:
+            return _klba_jsonify(
+                ok=False,
+                error="이미 다른 %s님이 있어요. %s은(는) 1명만 있을 수 있어요." % (new_role, new_role),
+                role_taken=True,
+            ), 409
+
+    changed = (new_role != target_role) or bool(has_team and (new_team or "") != (target.get("team") or ""))
+    if changed:
+        updated, uerr = _klba_update_user(target_id, role=new_role, team=new_team, set_team=has_team)
+        if uerr or not updated:
+            return _klba_jsonify(ok=False, error="등급을 바꾸지 못했어요."), 502
+        # 동시에 두 곳에서 바뀐 경우를 막기 위한 마지막 확인
+        if new_role in _KLBA_SINGLE_ROLES and new_role != target_role:
+            n, nerr = _klba_count_role(new_role)
+            if nerr or (n or 0) > 1:
+                _klba_update_user(target_id, role=target_role, team=(target.get("team") or ""), set_team=has_team)
+                return _klba_jsonify(
+                    ok=False,
+                    error="이미 다른 %s님이 있어요. %s은(는) 1명만 있을 수 있어요." % (new_role, new_role),
+                    role_taken=True,
+                ), 409
+    else:
+        updated = target
+
+    payload = {
+        "ok": True,
+        "changed": bool(changed),
+        "user": _klba_user_admin_view(updated),
+        "actor_role": (new_role if is_self else actor_role),
+    }
+    if is_self:
+        # 본인 등급을 바꾸면 새 토큰을 즉시 발급해 세션·UI 를 갱신한다
+        payload["token"] = _klba_make_token(updated)
+    return _klba_jsonify(**payload)
+
+
+# ── 카카오 1초 로그인 (OAuth 2.0) ───────────────────────────────────────────
+def _klba_kakao_redirect_uri():
+    return (_klba_request.url_root.rstrip("/") or "https://vn-studio-api.vercel.app") + "/api/klba/kakao/callback"
+
+
+def _klba_sign_state(kind="web"):
+    raw = "%s.%d" % (kind, int(_klba_time.time()) + 600)
+    sig = _klba_hmac.new(_KLBA_SECRET, raw.encode("utf-8"), _klba_hashlib.sha256).hexdigest()[:32]
+    return _klba_b64e((raw + "." + sig).encode("utf-8"))
+
+
+def _klba_check_state(state):
+    try:
+        parts = _klba_b64d(state or "").decode("utf-8").split(".")
+        if len(parts) != 3:
+            return False
+        raw, sig = parts[0] + "." + parts[1], parts[2]
+        want = _klba_hmac.new(_KLBA_SECRET, raw.encode("utf-8"), _klba_hashlib.sha256).hexdigest()[:32]
+        if not _klba_hmac.compare_digest(sig, want):
+            return False
+        if int(raw.split(".")[1]) < int(_klba_time.time()):
+            return False
+        return True
+    except Exception:
+        return False
+
+
+@app.get("/api/klba/kakao/start")
+def klba_kakao_start():
+    if not _KLBA_KAKAO_ID:
+        return _klba_jsonify(
+            ok=False,
+            error="카카오 로그인이 아직 설정되지 않았어요. 카카오 디벨로퍼스 앱 키를 등록하면 바로 열립니다.",
+            kakao=False,
+        ), 503
+    params = {
+        "response_type": "code",
+        "client_id": _KLBA_KAKAO_ID,
+        "redirect_uri": _klba_kakao_redirect_uri(),
+        "state": _klba_sign_state("web"),
+        "scope": "profile_nickname",
+    }
+    return _klba_redirect("https://kauth.kakao.com/oauth/authorize?" + _klba_urlparse.urlencode(params))
+
+
+@app.get("/api/klba/kakao/callback")
+def klba_kakao_callback():
+    code = _klba_request.args.get("code") or ""
+    state = _klba_request.args.get("state") or ""
+    err = _klba_request.args.get("error") or ""
+    back = _KLBA_WEB_ORIGIN + _KLBA_WEB_PATH
+    if err:
+        return _klba_redirect(back + "#klba_error=" + _klba_urlparse.quote("카카오 로그인이 취소됐어요."))
+    if not _KLBA_KAKAO_ID:
+        return _klba_redirect(back + "#klba_error=" + _klba_urlparse.quote("카카오 로그인이 아직 설정되지 않았어요."))
+    if not code or not _klba_check_state(state):
+        return _klba_redirect(back + "#klba_error=" + _klba_urlparse.quote("카카오 로그인 요청이 만료됐어요. 다시 시도해 주세요."))
+    try:
+        tok = _klba_requests.post(
+            "https://kauth.kakao.com/oauth/token",
+            data={
+                "grant_type": "authorization_code",
+                "client_id": _KLBA_KAKAO_ID,
+                "redirect_uri": _klba_kakao_redirect_uri(),
+                "code": code,
+                **({"client_secret": _KLBA_KAKAO_SECRET} if _KLBA_KAKAO_SECRET else {}),
+            },
+            timeout=15,
+        ).json()
+        access = tok.get("access_token")
+        if not access:
+            raise ValueError("no access_token")
+        info = _klba_requests.get(
+            "https://kapi.kakao.com/v2/user/me",
+            headers={"Authorization": "Bearer " + access},
+            timeout=15,
+        ).json()
+        kakao_id = info.get("id")
+        if not kakao_id:
+            raise ValueError("no kakao id")
+        profile = ((info.get("kakao_account") or {}).get("profile") or {})
+        nickname = (profile.get("nickname") or "카카오팬").strip()[:20]
+        row, ferr = _klba_find_user_by_kakao(kakao_id)
+        if ferr:
+            raise RuntimeError(ferr)
+        created = False
+        if not row:
+            row, cerr = _klba_create_user("kakao_" + str(kakao_id), nickname, None, "일반",
+                                          None, None, kakao_id=kakao_id, provider="kakao")
+            if cerr:
+                raise RuntimeError(cerr)
+            created = True
+        token = _klba_make_token(row)
+        frag = "#klba_token=%s%s" % (_klba_urlparse.quote(token),
+                                     "&klba_new=1" if created else "")
+        return _klba_redirect(back + frag)
+    except Exception:
+        return _klba_redirect(back + "#klba_error=" + _klba_urlparse.quote(
+            "카카오 로그인에 실패했어요. 잠시 후 다시 시도하거나 일반 회원가입을 이용해 주세요."))

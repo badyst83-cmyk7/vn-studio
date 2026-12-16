@@ -4968,6 +4968,39 @@ function startAivMic() {
     color: var(--text); font-size: 13px; font-family: inherit;
   }
   .chat-gate { border-color: rgba(244, 63, 94, 0.35); }
+  /* ── 회원 전용 잠금 화면(스노우랜드 톤) ───────────────────────────── */
+  .chat-lock {
+    display: none; position: relative; overflow: hidden;
+    padding: 26px 18px 22px; text-align: center;
+    border-color: rgba(96, 165, 250, 0.35);
+    background: linear-gradient(168deg, rgba(240, 248, 255, 0.97) 0%, rgba(226, 240, 255, 0.92) 55%, rgba(250, 245, 255, 0.96) 100%);
+  }
+  .chat-lock::before, .chat-lock::after { content: ""; position: absolute; border-radius: 50%; pointer-events: none; }
+  .chat-lock::before { width: 150px; height: 150px; top: -70px; right: -45px;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0) 68%); }
+  .chat-lock::after { width: 130px; height: 130px; bottom: -62px; left: -34px;
+    background: radial-gradient(circle, rgba(191, 219, 254, 0.6), rgba(191, 219, 254, 0) 70%); }
+  .chat-lock-inner { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 7px; }
+  .chat-lock-snow { font-size: 10.5px; letter-spacing: 0.22em; font-weight: 800; color: #4b7bb5; opacity: 0.8; }
+  .chat-lock-icon { width: 62px; height: 62px; border-radius: 22px; display: grid; place-items: center; font-size: 27px;
+    background: #ffffff; border: 1px solid rgba(147, 197, 253, 0.75);
+    box-shadow: 0 8px 18px rgba(59, 130, 246, 0.15); margin: 2px 0 4px; }
+  .chat-lock-title { margin: 0; font-size: 17px; font-weight: 800; color: #12324f; letter-spacing: -0.01em; }
+  .chat-lock-text { margin: 0; font-size: 12.5px; line-height: 1.6; color: #4a6580; max-width: 272px; word-break: keep-all; }
+  .chat-lock-actions { display: flex; gap: 8px; width: 100%; max-width: 300px; margin-top: 9px; }
+  .chat-lock-actions .btn { flex: 1; }
+  .chat-lock-hint { font-size: 11px; color: #6f8aa6; margin-top: 1px; line-height: 1.5; }
+  @media (prefers-color-scheme: dark) {
+    .chat-lock { border-color: rgba(129, 176, 235, 0.35);
+      background: linear-gradient(168deg, rgba(32, 44, 62, 0.97) 0%, rgba(27, 34, 48, 0.95) 55%, rgba(40, 32, 50, 0.97) 100%); }
+    .chat-lock::before { background: radial-gradient(circle, rgba(148, 187, 235, 0.22), rgba(148, 187, 235, 0) 68%); }
+    .chat-lock::after { background: radial-gradient(circle, rgba(96, 140, 200, 0.28), rgba(96, 140, 200, 0) 70%); }
+    .chat-lock-icon { background: #2b3648; border-color: rgba(129, 176, 235, 0.45); box-shadow: none; }
+    .chat-lock-snow { color: #9dc0e6; }
+    .chat-lock-title { color: #eaf3ff; }
+    .chat-lock-text { color: #b6c6d8; }
+    .chat-lock-hint { color: #93a7bd; }
+  }
   .chat-status { font-size: 11px; color: var(--muted); text-align: center; padding: 2px 0 0; }
 </style>
 <script>
@@ -6585,10 +6618,22 @@ function startAivMic() {
     sec.id = "panel-chat";
     sec.innerHTML =
       '<div class="sec-head"><h2 class="sec-title">V 채팅</h2><span class="sec-more">함께 연습하는 사람들</span></div>' +
-      '<div class="notice-bar">로그인한 사람끼리 곡과 이야기를 나눠요. 새 메시지는 4초마다 자동으로 받아오고, 마음에 드는 곡 카드는 <b>내 트레이닝에 저장</b>할 수 있어요.</div>' +
-      '<button class="btn jade" type="button" id="chat-pick-song" style="margin-bottom:10px;">🎵 인기차트 곡 보내기</button>' +
-      '<div class="card chat-gate" id="chat-gate"></div>' +
-      '<div class="card chat-shell">' +
+      '<div class="notice-bar" id="chat-notice">로그인한 사람끼리 곡과 이야기를 나눠요. 새 메시지는 4초마다 자동으로 받아오고, 마음에 드는 곡 카드는 <b>내 트레이닝에 저장</b>할 수 있어요.</div>' +
+      '<button class="btn jade" type="button" id="chat-pick-song" style="margin-bottom:10px;display:none;">🎵 인기차트 곡 보내기</button>' +
+      '<div class="card chat-lock" id="chat-lock">' +
+        '<div class="chat-lock-inner">' +
+          '<div class="chat-lock-snow">MEMBERS ONLY</div>' +
+          '<div class="chat-lock-icon">🔒</div>' +
+          '<h3 class="chat-lock-title">회원 전용 V 채팅</h3>' +
+          '<p class="chat-lock-text">회원가입 후 로그인해야 채팅 내용을 보고 대화에 참여할 수 있어요.</p>' +
+          '<div class="chat-lock-actions">' +
+            '<button class="btn primary" type="button" id="chat-lock-login">로그인</button>' +
+            '<button class="btn" type="button" id="chat-lock-join">회원가입</button>' +
+          '</div>' +
+          '<div class="chat-lock-hint">🎄 로그인하면 지금까지 오간 곡과 이야기가 바로 보여요</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="card chat-shell" id="chat-body" style="display:none;">' +
         '<div class="chat-list" id="chat-list"><div class="chat-empty">아직 메시지가 없어요. 위의 <b>🎵 인기차트 곡 보내기</b>로 마음에 드는 곡을 보내 보세요!</div></div>' +
         '<div class="chat-compose">' +
           '<input id="chat-input" type="text" maxlength="300" placeholder="로그인하고 메시지를 남겨 보세요">' +
@@ -6634,6 +6679,10 @@ function startAivMic() {
     if (send) send.addEventListener("click", chatSend);
     var pick = document.getElementById("chat-pick-song");
     if (pick) pick.addEventListener("click", openChatSongPicker);
+    var lockLogin = document.getElementById("chat-lock-login");
+    if (lockLogin) lockLogin.addEventListener("click", function () { openAuthModal("login"); });
+    var lockJoin = document.getElementById("chat-lock-join");
+    if (lockJoin) lockJoin.addEventListener("click", function () { openAuthModal("register"); });
     renderChatGate();
   }
 
@@ -6652,22 +6701,47 @@ function startAivMic() {
   }
   window.vnActivateTab = activateTab;
 
+  /* 회원 전용: 비로그인이면 채팅 목록·입력창을 화면에도 DOM 상태에도 남기지 않는다. */
+  function clearChatView() {
+    chatLastId = 0;
+    chatStarted = false;
+    var list = document.getElementById("chat-list");
+    if (list) list.innerHTML = '<div class="chat-empty">아직 메시지가 없어요.</div>';
+    var input = document.getElementById("chat-input");
+    if (input) input.value = "";
+    chatStatus("");
+  }
+  function stopChatPolling() {
+    if (chatTimer) { clearInterval(chatTimer); chatTimer = null; }
+  }
+  function applyChatLock() {
+    var lock = document.getElementById("chat-lock");
+    var body = document.getElementById("chat-body");
+    var pick = document.getElementById("chat-pick-song");
+    var notice = document.getElementById("chat-notice");
+    if (!lock || !body) return false;
+    var locked = !loggedIn();
+    lock.style.display = locked ? "block" : "none";
+    body.style.display = locked ? "none" : "block";
+    if (pick) pick.style.display = locked ? "none" : "inline-flex";
+    if (notice) notice.style.display = locked ? "none" : "block";
+    return locked;
+  }
   function renderChatGate() {
-    var gate = document.getElementById("chat-gate");
-    if (!gate) return;
-    if (loggedIn()) { gate.style.display = "none"; return; }
-    gate.style.display = "block";
-    gate.innerHTML =
-      '<div class="card-head"><span class="tag jade">🔒 로그인하고 함께하기</span></div>' +
-      '<div style="font-size:12.5px;color:var(--muted);line-height:1.55;margin-bottom:9px;">대화는 지금도 읽을 수 있어요. 글을 쓰거나 곡을 공유하려면 로그인해 주세요.</div>' +
-      '<div style="display:flex;gap:6px;">' +
-        '<button class="btn primary" type="button" onclick="openAuthModal(\'login\')" style="flex:1;">로그인</button>' +
-        '<button class="btn" type="button" onclick="openAuthModal(\'register\')" style="flex:1;">회원가입</button>' +
-      '</div>';
+    var locked = applyChatLock();
+    if (locked) {
+      stopChatPolling();
+      clearChatView();
+      return;
+    }
+    var panel = document.getElementById("panel-chat");
+    if (panel && panel.classList.contains("active")) startChatPolling();
   }
 
   function startChatPolling() {
-    renderChatGate();
+    /* 비로그인: 서버에 채팅 목록을 요청하지도, 폴링하지도 않는다. */
+    if (!loggedIn()) { applyChatLock(); stopChatPolling(); clearChatView(); return; }
+    applyChatLock();
     if (!chatStarted) {
       chatStarted = true;
       chatPoll(true);
@@ -6683,12 +6757,15 @@ function startAivMic() {
   }
 
   function chatPoll(initial) {
+    if (!loggedIn()) return;
     if (chatBusy) return;
     chatBusy = true;
     var q = "api/chat/list?after_id=" + (initial ? 0 : chatLastId) + "&limit=" + (initial ? 60 : 40);
     apiGet(q).then(function (d) {
       var list = document.getElementById("chat-list");
-      if (!list) return;
+      if (!list || !loggedIn()) return;
+      /* 서버가 토큰을 거절하면(만료·무효) 세션을 지우고 잠금 화면으로 돌아간다. */
+      if (d && d.login_required) { saveAuth("", null); renderChatGate(); return; }
       if (!d || !d.ok) { chatStatus("채팅 서버에 연결하지 못했어요. 잠시 뒤 다시 시도할게요."); return; }
       var msgs = d.messages || [];
       if (initial) { list.innerHTML = ""; chatLastId = 0; }
@@ -6786,6 +6863,7 @@ function startAivMic() {
     var btn = document.getElementById("chat-send");
     if (btn) btn.disabled = true;
     apiPost("api/chat/send", { kind: "text", text: text }).then(function (d) {
+      if (d && d.login_required) { saveAuth("", null); renderChatGate(); return; }
       if (d && d.ok && d.message) {
         appendChatMessage(d.message);
         input.value = "";
@@ -6799,6 +6877,7 @@ function startAivMic() {
   }
 
   function openChatSongPicker() {
+    if (!loggedIn()) { openAuthModal("login"); return; }
     var id = "vn-chatpick-modal";
     var old = document.getElementById(id);
     if (old) old.remove();
@@ -6859,6 +6938,8 @@ function startAivMic() {
 
   /* ── 로그인 상태가 바뀌면: 계정의 영상주소·곡 옮기기 ─────────────── */
   function onAuthChanged() {
+    /* 로그인 직후: 잠금 해제 + 목록 새로 받기 / 로그아웃 직후: 목록 DOM 즉시 비우고 재잠금 */
+    if (loggedIn()) { chatStarted = false; }
     renderChatGate();
     var input = document.getElementById("chat-input");
     if (input) input.placeholder = loggedIn() ? "메시지를 입력하고 Enter" : "로그인하고 메시지를 남겨 보세요";
