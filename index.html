@@ -4681,11 +4681,11 @@ function startAivMic() {
     .dock-label, .dock .tab-btn { font-size: 12.5px !important; letter-spacing: -0.8px !important; }
   }
 
-  /* 카드 하단 도구 줄: 동그라미(왼쪽) + 가사붙여넣기·주소수정(오른쪽)을 한 줄에 둔다 */
+  /* 카드 하단 도구 줄: 동그라미(왼쪽) + 가사붙여넣기·뮤비주소수정(오른쪽)을 한 줄에 둔다 */
   .vn-actions {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     flex-wrap: nowrap;
     min-width: 0;
   }
@@ -4695,7 +4695,7 @@ function startAivMic() {
     border-top: 1px dashed var(--border);
   }
   .vn-circ { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
-  /* 오른쪽 묶음은 붙여넣기 → 주소수정 순서로 오른쪽 끝에 붙인다 */
+  /* 오른쪽 묶음은 붙여넣기 → 뮤비주소수정 순서로 오른쪽 끝에 붙인다 */
   .vn-actions .vn-paste-btn { margin-left: auto; }
   .vn-actions .vn-paste-btn ~ .vn-url-btn { margin-left: 0; }
   .vn-actions.standalone .vn-url-btn { margin-left: auto; }
@@ -4717,7 +4717,7 @@ function startAivMic() {
     font-size: 10px; font-weight: 900; color: var(--accent);
   }
   .vn-actions .vn-btn.vn-url-btn {
-    font-size: 11.5px; font-weight: 700; padding: 8px 11px; line-height: 1.15;
+    font-size: 11.5px; font-weight: 700; padding: 8px 9px; line-height: 1.15;
     white-space: nowrap; border-radius: 10px;
   }
   .vn-actions .vn-btn.vn-url-btn.ov-set { border-color: rgba(56, 189, 248, 0.5); color: #38bdf8; }
@@ -4727,9 +4727,13 @@ function startAivMic() {
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     border-radius: 10px;
   }
+  /* 360~380px대: 뮤비주소수정 ✔ 까지 붙어도 가사 붙여넣기 글자가 잘리지 않게 살짝 줄인다 */
+  @media (max-width: 380px) {
+    .vn-paste-btn, .vn-actions .vn-btn.vn-url-btn { font-size: 11px; padding: 8px 8px; }
+  }
   /* 좁은 화면(330px대 이하)에서도 두 버튼이 한 줄에 다 들어가게 */
   @media (max-width: 345px) {
-    .vn-paste-btn, .vn-actions .vn-btn.vn-url-btn { font-size: 10.5px; padding: 6px 8px; }
+    .vn-paste-btn, .vn-actions .vn-btn.vn-url-btn { font-size: 10.5px; padding: 6px 6px; }
   }
 
   /* ── 보조 버튼(중복단어·가사 보기) 가독성 개선 ────────────────────── */
@@ -6118,8 +6122,8 @@ function startAivMic() {
     urlBtn.setAttribute("data-act", "url");
     urlBtn.setAttribute("aria-label", "뮤비주소수정");
     urlBtn.title = "가사뮤비·가라오케 주소 수정";
-    /* 곡 트레이닝 카드는 가사붙여넣기와 한 줄에 들어가야 해서 짧은 이름을 쓴다 */
-    urlBtn.textContent = bar.querySelector(".vn-paste-btn") ? "주소수정" : "뮤비주소수정";
+    /* 인기차트·곡 트레이닝 모두 같은 이름(뮤비주소수정)을 쓴다 */
+    urlBtn.textContent = "뮤비주소수정";
     if (bar.querySelector(".vn-paste-btn")) bar.insertBefore(circ, bar.firstChild);
     else bar.appendChild(circ);
     bar.appendChild(urlBtn);
@@ -6190,7 +6194,7 @@ function startAivMic() {
       var url = card.querySelector('.vn-actions [data-act="url"]');
       if (url) {
         var custom = isCustomUrl(key, "mv") || isCustomUrl(key, "kar");
-        url.textContent = custom ? "주소수정 ✔" : "주소수정";
+        url.textContent = custom ? "뮤비주소수정 ✔" : "뮤비주소수정";
         url.classList.toggle("ov-set", custom);
       }
     });
