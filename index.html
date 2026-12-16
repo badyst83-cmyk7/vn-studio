@@ -6180,7 +6180,8 @@ function startAivMic() {
       } catch (e) {
         if (ta && ta.parentNode) ta.parentNode.removeChild(ta);
       }
-      toast("복사가 막혀 있어요. 아래를 길게 눌러 복사해 주세요: " + text);
+      toast("복사가 막혀 있어요. 열린 창의 글자를 길게 눌러 복사해 주세요.");
+      openCopySheet(text);
     }
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -6189,6 +6190,30 @@ function startAivMic() {
       }
     } catch (e) {}
     legacyCopy();
+  }
+
+  /* 앱 안에서 클립보드가 막힐 때: 고를 수 있는 글자로 보여 주고 직접 복사하게 한다 */
+  function openCopySheet(text) {
+    var id = "vn-copy-sheet";
+    var old = document.getElementById(id);
+    if (old) old.remove();
+    var wrap = document.createElement("div");
+    wrap.id = id;
+    wrap.className = "auth-modal-backdrop open";
+    wrap.innerHTML =
+      '<div class="vn-share-box" style="max-width:340px;">' +
+        '<h3>📋 제목 + 가수</h3>' +
+        '<div class="vn-sub">아래 글자를 길게 눌러 <b>전체 선택 → 복사</b>한 뒤 유튜브 검색창에 붙여넣으세요.</div>' +
+        '<textarea class="vn-copy-text" readonly rows="2" style="min-height:64px;font-size:13px;line-height:1.5;">' + esc(text) + '</textarea>' +
+        '<div class="vn-close-row"><button class="btn vn-modal-close" type="button" data-role="close">닫기</button></div>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    var ta = wrap.querySelector("textarea");
+    setTimeout(function () {
+      try { ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length); } catch (e) {}
+    }, 60);
+    wrap.addEventListener("click", function (e) { if (e.target === wrap) wrap.remove(); });
+    wrap.querySelector('[data-role="close"]').onclick = function () { wrap.remove(); };
   }
 
   /* ── 카드에 동그라미 아이콘 버튼 붙이기 ─────────────────────────── */
