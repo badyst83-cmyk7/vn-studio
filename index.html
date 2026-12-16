@@ -584,6 +584,8 @@
       margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border);
       font-size: 12px; color: var(--gold); font-weight: 700;
     }
+    /* 제목이 길어 줄이 바뀌어도 접기·속도 버튼은 오른쪽 끝 */
+    .lyrics-head > div { margin-left: auto; }
     .lyrics-sec {
       margin: 12px 0 6px; font-size: 11px; font-weight: 800;
       color: var(--jade); letter-spacing: 0.4px;
@@ -4125,7 +4127,7 @@ function renderTrainingCards() {
       </div>
       <div class="vn-bottom" style="margin-top:10px;border-top:1px dashed var(--border);padding-top:10px;">
         <div class="vn-actions" data-vn-kind="train">
-          <button class="btn vn-paste-btn" type="button" onclick="toggleCardPasteBox(${sIdx})">📋 가사 직접 붙여넣기 / 수정</button>
+          <button class="btn vn-paste-btn" type="button" onclick="toggleCardPasteBox(${sIdx})">📋 가사 붙여넣기</button>
         </div>
         <div id="card-paste-${sIdx}" style="display:${(song.lyrics && song.lyrics.length) ? 'none' : 'block'};margin-top:8px;">
           <textarea id="card-paste-ta-${sIdx}" placeholder="여기에 이 곡의 베트남어 가사를 붙여넣으면 한 줄씩 한국어 번역·음성·중복단어까지 자동 생성돼요!" style="min-height:80px;"></textarea>
@@ -4679,19 +4681,23 @@ function startAivMic() {
     .dock-label, .dock .tab-btn { font-size: 12.5px !important; letter-spacing: -0.8px !important; }
   }
 
+  /* 카드 하단 도구 줄: 동그라미(왼쪽) + 가사붙여넣기·주소수정(오른쪽)을 한 줄에 둔다 */
   .vn-actions {
     display: flex;
     align-items: center;
     gap: 6px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    min-width: 0;
   }
   .vn-actions.standalone {
     margin-top: 8px;
     padding-top: 8px;
     border-top: 1px dashed var(--border);
   }
-  .vn-circ { display: flex; align-items: center; gap: 8px; }
-  .vn-actions .vn-circ.row-top { flex: 0 0 100%; justify-content: flex-end; }
+  .vn-circ { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+  /* 오른쪽 묶음은 붙여넣기 → 주소수정 순서로 오른쪽 끝에 붙인다 */
+  .vn-actions .vn-paste-btn { margin-left: auto; }
+  .vn-actions .vn-paste-btn ~ .vn-url-btn { margin-left: 0; }
   .vn-actions.standalone .vn-url-btn { margin-left: auto; }
   .vn-ico {
     width: 38px; height: 38px; padding: 0; flex: 0 0 auto; position: relative;
@@ -4711,15 +4717,19 @@ function startAivMic() {
     font-size: 10px; font-weight: 900; color: var(--accent);
   }
   .vn-actions .vn-btn.vn-url-btn {
-    font-size: 11.5px; font-weight: 700; padding: 8px 10px; line-height: 1.15;
+    font-size: 11.5px; font-weight: 700; padding: 8px 11px; line-height: 1.15;
     white-space: nowrap; border-radius: 10px;
   }
   .vn-actions .vn-btn.vn-url-btn.ov-set { border-color: rgba(56, 189, 248, 0.5); color: #38bdf8; }
   .vn-paste-btn {
-    flex: 1 1 auto; min-width: 0;
-    font-size: 11.5px; padding: 7px 10px; line-height: 1.2;
+    flex: 0 1 auto; min-width: 0; max-width: 58%;
+    font-size: 11.5px; font-weight: 700; padding: 8px 11px; line-height: 1.15;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     border-radius: 10px;
+  }
+  /* 좁은 화면(330px대 이하)에서도 두 버튼이 한 줄에 다 들어가게 */
+  @media (max-width: 345px) {
+    .vn-paste-btn, .vn-actions .vn-btn.vn-url-btn { font-size: 10.5px; padding: 6px 8px; }
   }
 
   /* ── 보조 버튼(중복단어·가사 보기) 가독성 개선 ────────────────────── */
@@ -4813,6 +4823,10 @@ function startAivMic() {
   .vn-sheet .vn-share-preview { flex: 1 1 auto; min-height: 0; max-height: 38vh; margin-bottom: 12px; }
   .vn-sheet-actions { display: grid; gap: 8px; flex: none; }
   .vn-sheet-actions .btn { font-size: 13px; padding: 11px; }
+  /* 시트 안 닫기 버튼도 오른쪽 끝 */
+  .vn-sheet-actions .vn-sheet-close {
+    justify-self: end; width: auto; min-width: 92px; padding: 9px 20px; font-weight: 800;
+  }
 
   .vn-toast {
     position: fixed; left: 50%; bottom: calc(78px + env(safe-area-inset-bottom));
@@ -4850,7 +4864,13 @@ function startAivMic() {
     color: var(--text); font-size: 13px; font-family: inherit; margin-bottom: 10px;
   }
   .vn-hint { font-size: 11.5px; color: var(--muted); line-height: 1.5; margin-bottom: 10px; }
-  .vn-modal-close { margin-top: 12px; }
+  /* 앱 전체 공통: 단독 닫기·취소 버튼은 오른쪽 끝에 붙인다 */
+  .vn-modal-close {
+    display: flex; width: auto; align-self: flex-end;
+    margin: 12px 0 0 auto; padding: 9px 18px; font-weight: 800;
+  }
+  .vn-close-row { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 12px; }
+  .vn-close-row .btn { margin-left: 0; }
 
   .vn-img-wrap {
     background: #fff; border-radius: 12px; overflow: auto;
@@ -5902,7 +5922,7 @@ function startAivMic() {
           '<button class="btn primary" type="button" id="vn-stext-copy">📋 공유 문구 복사</button>' +
           (navigator.share ? '<button class="btn" type="button" id="vn-stext-share">공유 창 열기</button>' : '') +
           (loggedIn() ? '<button class="btn" type="button" id="vn-stext-chat">🎙️ V 채팅으로 보내기</button>' : '') +
-          '<button class="btn" type="button" data-close="1">닫기</button>' +
+          '<button class="btn vn-sheet-close" type="button" data-close="1">닫기</button>' +
         '</div>' +
       '</div>';
     document.body.appendChild(wrap);
@@ -6085,7 +6105,7 @@ function startAivMic() {
       card.appendChild(bar);
     }
     var circ = document.createElement("div");
-    circ.className = bar.querySelector(".vn-paste-btn") ? "vn-circ row-top" : "vn-circ";
+    circ.className = "vn-circ";
     circ.innerHTML =
       '<button class="vn-ico" type="button" data-act="share" aria-label="곡 공유" title="공유 (카카오톡 등)">' + ICON_SHARE + '</button>' +
       '<button class="vn-ico" type="button" data-act="card" aria-label="요약 이미지" title="요약 이미지 보기·저장·공유">' + ICON_IMAGE + '</button>' +
@@ -6098,7 +6118,8 @@ function startAivMic() {
     urlBtn.setAttribute("data-act", "url");
     urlBtn.setAttribute("aria-label", "뮤비주소수정");
     urlBtn.title = "가사뮤비·가라오케 주소 수정";
-    urlBtn.textContent = "뮤비주소수정";
+    /* 곡 트레이닝 카드는 가사붙여넣기와 한 줄에 들어가야 해서 짧은 이름을 쓴다 */
+    urlBtn.textContent = bar.querySelector(".vn-paste-btn") ? "주소수정" : "뮤비주소수정";
     if (bar.querySelector(".vn-paste-btn")) bar.insertBefore(circ, bar.firstChild);
     else bar.appendChild(circ);
     bar.appendChild(urlBtn);
@@ -6169,7 +6190,7 @@ function startAivMic() {
       var url = card.querySelector('.vn-actions [data-act="url"]');
       if (url) {
         var custom = isCustomUrl(key, "mv") || isCustomUrl(key, "kar");
-        url.textContent = custom ? "뮤비주소수정 ✔" : "뮤비주소수정";
+        url.textContent = custom ? "주소수정 ✔" : "주소수정";
         url.classList.toggle("ov-set", custom);
       }
     });
