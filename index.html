@@ -10447,7 +10447,8 @@ function startAivMic() { if (window.avStart) avStart(); }
     var said = (AV.final + " " + AV.interim).replace(/\s+/g, " ").trim();
     if (AV.paused) {
       listenStop();
-      heard(said || "일시정지했어요 · ▶ 를 누르면 이어서 들어요", said ? "" : "hint");
+      if (AV.blocked) heard("🎤 미니앱에선 마이크가 제한돼요 · 크롬(is.gd/svChUv)에서 음성 채팅을 쓸 수 있어요", "warn");
+      else heard(said || "일시정지했어요 · ▶ 를 누르면 이어서 들어요", said ? "" : "hint");
     } else {
       heard(said || "다시 듣고 있어요…", said ? "" : "hint");
       AV.blocked = false;
