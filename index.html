@@ -7132,7 +7132,7 @@ function startAivMic() { if (window.avStart) avStart(); }
   }
 
   /* scale(s) 로 A4 한 장을 위에서 아래로 배치. c 가 null 이면 높이 측정만 한다. */
-  function planSummary(song, mvQr, karQr, c, s) {
+  function planSummary(song, mvQr, karQr, c, s, twoCol) {
     s = s || 1;
     var W = A4.W, H = A4.H, PAD = 64, CW = W - PAD * 2, HEAD = 104;
     var F = a4Fonts(s);
@@ -7206,28 +7206,61 @@ function startAivMic() { if (window.avStart) avStart(); }
       y = cy + chipH + lh.blockGap;
     }
 
-    /* 4) 가사 (베트남어 · 한국어) */
+    /* 4) 가사 (베트남어 · 한국어) — 긴 곡은 좌·우 2단으로 배치해 가독성을 높인다 */
     line("📖  가사 (베트남어 · 한국어)", PAD, y, fs(27), F.sec, "#e11d48");
     y += lh.sec;
     var lyr = song.lyrics || [];
-    for (i = 0; i < lyr.length; i++) {
-      var pair = lyr[i];
-      if (!pair) continue;
+    function measurePairH(pair, colW) {
+      if (!pair) return 0;
+      if (pair[0] === "SEC") return lh.secChip + Math.round(10 * s);
+      var h = wrapLines(pair[0], F.vi, colW).length * lh.vi;
+      h += wrapLines(pair[1] || "", F.ko, colW).length * lh.ko;
+      return h + lh.pairGap;
+    }
+    function drawPair(pair, x, topY, colW) {
+      if (!pair) return topY;
       if (pair[0] === "SEC") {
         var secH = lh.secChip;
         if (c) {
           c.fillStyle = "#fbe4ea";
-          rrect(c, PAD, y, Math.min(CW, Math.round(300 * s)), secH, Math.round(10 * s)); c.fill();
+          rrect(c, x, topY, Math.min(colW, Math.round(300 * s)), secH, Math.round(10 * s)); c.fill();
         }
-        line(pair[1], PAD + Math.round(14 * s), y + Math.round(secH * 0.12), fs(26), F.sub, "#a3173b");
-        y += secH + Math.round(10 * s);
-        continue;
+        line(pair[1], x + Math.round(14 * s), topY + Math.round(secH * 0.12), fs(26), F.sub, "#a3173b");
+        return topY + secH + Math.round(10 * s);
       }
-      var vl = wrapLines(pair[0], F.vi, CW);
-      for (var k = 0; k < vl.length; k++) { line(vl[k], PAD, y, fs(27), F.vi, "#241c26"); y += lh.vi; }
-      var kl = wrapLines(pair[1] || "", F.ko, CW);
-      for (k = 0; k < kl.length; k++) { line(kl[k], PAD, y, fs(21), F.ko, "#6f6270"); y += lh.ko; }
-      y += lh.pairGap;
+      var vl = wrapLines(pair[0], F.vi, colW);
+      for (var k = 0; k < vl.length; k++) { line(vl[k], x, topY, fs(27), F.vi, "#241c26"); topY += lh.vi; }
+      var kl = wrapLines(pair[1] || "", F.ko, colW);
+      for (k = 0; k < kl.length; k++) { line(kl[k], x, topY, fs(21), F.ko, "#6f6270"); topY += lh.ko; }
+      return topY + lh.pairGap;
+    }
+    if (twoCol && lyr.length >= 4) {
+      var colGap = Math.round(36 * s);
+      var colW = Math.floor((CW - colGap) / 2);
+      var heights = lyr.map(function (p) { return measurePairH(p, colW); });
+      var totalH = heights.reduce(function (a, b) { return a + b; }, 0);
+      var acc = 0, splitIdx = Math.ceil(lyr.length / 2), bestDiff = 1e9;
+      for (i = 1; i < lyr.length; i++) {
+        acc += heights[i - 1];
+        var diff = Math.abs(acc - totalH / 2);
+        /* 섹션 제목(SEC) 바로 앞에서 끊기면 가산점 */
+        var bonus = (lyr[i] && lyr[i][0] === "SEC") ? -40 : 0;
+        /* 섹션 제목 직후에서 끊는 것은 피한다 */
+        if (lyr[i - 1] && lyr[i - 1][0] === "SEC") diff += 120;
+        if (diff + bonus < bestDiff) { bestDiff = diff + bonus; splitIdx = i; }
+      }
+      var yL = y, yR = y;
+      for (i = 0; i < splitIdx; i++) yL = drawPair(lyr[i], PAD, yL, colW);
+      var rightX = PAD + colW + colGap;
+      for (i = splitIdx; i < lyr.length; i++) yR = drawPair(lyr[i], rightX, yR, colW);
+      var maxY = Math.max(yL, yR);
+      if (c && maxY > y + 20) {
+        c.fillStyle = "#f2e2e9";
+        c.fillRect(PAD + colW + Math.floor(colGap / 2), y, Math.max(1, Math.round(1.5 * s)), maxY - y - Math.round(8 * s));
+      }
+      y = maxY;
+    } else {
+      for (i = 0; i < lyr.length; i++) y = drawPair(lyr[i], PAD, y, CW);
     }
 
     /* 5) 영상 QR 2개 */
@@ -7280,14 +7313,22 @@ function startAivMic() { if (window.avStart) avStart(); }
     return { bottom: y, scale: s, W: W, H: H, PAD: PAD, CW: CW, HEAD: HEAD };
   }
 
-  /* A4 한 장(푸터 위 여백까지)에 다 들어오는 배율을 찾는다 */
+  /* A4 한 장(푸터 위 여백까지)에 다 들어오는 배율을 찾는다. 1단에서 0.88 미만으로 줄어야 하면 좌·우 2단으로 전환 */
   function fitSummaryScale(song, mvQr, karQr) {
     var maxBottom = A4.H - 88;
-    for (var i = 0; i <= 28; i++) {
-      var s = Math.round((1.0 - i * 0.02) * 100) / 100;
-      if (planSummary(song, mvQr, karQr, null, s).bottom <= maxBottom) return s;
+    for (var i = 0; i <= 6; i++) {
+      var s1 = Math.round((1.0 - i * 0.02) * 100) / 100;
+      if (planSummary(song, mvQr, karQr, null, s1, false).bottom <= maxBottom) {
+        return { scale: s1, twoCol: false };
+      }
     }
-    return 0.44;
+    for (var j = 0; j <= 28; j++) {
+      var s2 = Math.round((1.0 - j * 0.02) * 100) / 100;
+      if (planSummary(song, mvQr, karQr, null, s2, true).bottom <= maxBottom) {
+        return { scale: s2, twoCol: true };
+      }
+    }
+    return { scale: 0.44, twoCol: true };
   }
 
   function drawSummaryHeader(ctx) {
@@ -7309,7 +7350,9 @@ function startAivMic() { if (window.avStart) avStart(); }
   function renderSummary(song) {
     var mvQr = qrFor(song.mv_url);
     var karQr = qrFor(song.kar_url);
-    var scale = fitSummaryScale(song, mvQr, karQr);
+    var fit = fitSummaryScale(song, mvQr, karQr);
+    var scale = fit.scale;
+    var twoCol = fit.twoCol;
     var canvas = document.createElement("canvas");
     canvas.width = A4.OUT_W;     // A4 세로 1654×2339px (200dpi)
     canvas.height = A4.OUT_H;
@@ -7320,7 +7363,7 @@ function startAivMic() { if (window.avStart) avStart(); }
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, A4.W, A4.H);
     drawSummaryHeader(ctx);
-    planSummary(song, mvQr, karQr, ctx, scale);
+    planSummary(song, mvQr, karQr, ctx, scale, twoCol);
     /* 푸터 */
     ctx.fillStyle = "#eedee5";
     ctx.fillRect(64, A4.H - 68, A4.W - 128, 1.5);
