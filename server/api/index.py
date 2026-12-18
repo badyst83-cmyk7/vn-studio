@@ -1872,27 +1872,55 @@ _KLBA_WEB_ORIGIN = (_klba_os.environ.get("KLBA_WEB_ORIGIN") or "https://badyst83
 _KLBA_WEB_PATH = _klba_os.environ.get("KLBA_WEB_PATH") or "/klba-hub/"
 _KLBA_KAKAO_ID = _klba_os.environ.get("KAKAO_CLIENT_ID") or ""
 _KLBA_KAKAO_SECRET = _klba_os.environ.get("KAKAO_CLIENT_SECRET") or ""
-_KLBA_ROLES = ["일반", "팀리더", "공연장", "임원", "사외이사", "고문", "부이사장", "이사장"]
+_KLBA_ROLES = ["일반", "팀리더", "공연장", "이사", "사외이사", "고문", "부이사장", "이사장"]
+# 예전 데이터·예전 토큰에 남아 있을 수 있는 이름 (임원 = 이사, 2026-12-18 통일)
+_KLBA_LEGACY_ROLE_MAP = {"임원": "이사"}
 # 회원가입에서 기본으로 고를 수 있는 등급(권한은 임원·사외이사·고문이 같다)
-_KLBA_SELF_SIGNUP_ROLES = ["일반", "팀리더", "공연장", "임원", "사외이사", "고문"]
+_KLBA_SELF_SIGNUP_ROLES = ["일반", "팀리더", "공연장", "이사", "사외이사", "고문"]
 # 전체 1명만 존재할 수 있는 단일 정원 등급 — DB에 0명일 때만 가입 선택지에 나온다
 _KLBA_SINGLE_ROLES = ["부이사장", "이사장"]
 # 관리자 페이지(회원 목록·등급 변경)를 쓸 수 있는 등급
 _KLBA_ADMIN_ROLES = ["이사장", "부이사장"]
 # 임원과 같은 권한을 갖는 등급들
-_KLBA_EXEC_ROLES = ["임원", "사외이사", "고문", "부이사장", "이사장"]
+_KLBA_EXEC_ROLES = ["이사", "사외이사", "고문", "부이사장", "이사장"]
 # KLBA 15팀 (klba/teams.json · build_hub.py DATA.teams 와 같은 순서·이름)
 _KLBA_TEAMS = [
     "RUNE", "HASE", "MADKEEN", "1WATT", "MUUM", "SURPLUS", "Big9", "Adress", "로건",
     "브레이크오브데이", "비브라인", "갓진동", "레미디", "끈", "클로젯라디오",
 ]
 # 이 등급들은 소속 팀(15팀 중 1팀)을 꼬 고른다 (사외이사는 외부 직책이라 제외)
-_KLBA_TEAM_REQUIRED_ROLES = ["팀리더", "임원", "고문", "이사장", "부이사장"]
+_KLBA_TEAM_REQUIRED_ROLES = ["팀리더", "이사", "고문", "이사장", "부이사장"]
+# ── 가입 승인 상태 (관리자 페이지 '가입 승인 관리') ────────────────────────
+#  approved  승인 완료 · pending 승인 대기 · on_hold 보류 · blocked 차단
+_KLBA_APPROVAL_STATUSES = ["approved", "pending", "on_hold", "blocked"]
+_KLBA_APPROVAL_LABELS = {"approved": "승인 완료", "pending": "승인 대기",
+                         "on_hold": "보류", "blocked": "차단"}
+# 아래 등급은 가입 신청 뒤 이사장·부이사장 승인을 거쳐야 로그인할 수 있다.
+# (일반·팀리더·공연장은 예전처럼 바로 가입 — 2026-12-10 수완 님 결정)
+_KLBA_APPROVAL_ROLES = ["이사", "사외이사", "고문", "부이사장", "이사장"]
+_KLBA_STATUS_BLOCK_MSG = {
+    "pending": "가입 승인 대기 중이에요. 이사장·부이사장이 승인하면 로그인할 수 있어요.",
+    "on_hold": "가입이 보류된 계정이에요. 협회 사무국에 문의해 주세요.",
+    "blocked": "이용이 제한된 계정이에요. 협회 사무국에 문의해 주세요.",
+}
 _KLBA_LOGIN_RE = _klba_re.compile(r"^[a-z0-9][a-z0-9._\-]{2,31}$|^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$")
 _KLBA_LAST_SEND = {}                                      # 프로세스 단위 도배 방지(서버리스라 보조 수단)
 
 
 # ── 작은 도구 ───────────────────────────────────────────────────────────────
+def _klba_norm_role(role):
+    """'임원' 처럼 예전 이름으로 저장된 등급을 지금 이름('이사')으로 읽는다."""
+    r = (role or "").strip()
+    return _KLBA_LEGACY_ROLE_MAP.get(r, r or "일반")
+
+
+def _klba_norm_row(row):
+    """DB 행 하나의 role_name 을 지금 등급 이름으로 맞춘다(값이 없으면 그대로)."""
+    if isinstance(row, dict) and row.get("role_name"):
+        row["role_name"] = _klba_norm_role(row["role_name"])
+    return row
+
+
 def _klba_now_iso():
     return _klba_dt.datetime.now(_klba_dt.timezone.utc).replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -1962,10 +1990,43 @@ def _klba_token_user():
     return _klba_read_token(auth.split(None, 1)[1].strip())
 
 
+def _klba_status_of(row):
+    """승인 상태 — 값이 없던 예전 계정(마이그레이션 전)은 '승인 완료'로 본다."""
+    st = (row or {}).get("approval_status") or ""
+    return st if st in _KLBA_APPROVAL_STATUSES else "approved"
+
+
+def _klba_admin_exists():
+    """이사장·부이사장이 한 명이라도 있는지. 없으면 첫 관리자는 승인 없이 통과시킨다
+    (스스로 승인할 사람이 없어 잠기는 일을 막는다)."""
+    taken = _klba_taken_roles()
+    return bool(taken)
+
+
+def _klba_signup_status(role):
+    """가입 직후 상태 — 관리자 등급이 있는데 관리자 등급으로 신청하면 승인 대기."""
+    if role in _KLBA_APPROVAL_ROLES and _klba_admin_exists():
+        return "pending"
+    return "approved"
+
+
+def _klba_status_denied(row):
+    """상태 때문에 로그인·채팅이 막히면 (jsonify, code), 아니면 None."""
+    st = _klba_status_of(row)
+    if st in ("pending", "on_hold", "blocked"):
+        return _klba_jsonify(
+            ok=False,
+            error=_KLBA_STATUS_BLOCK_MSG.get(st, "이용할 수 없는 계정이에요."),
+            approval_status=st,
+            approval_label=_KLBA_APPROVAL_LABELS.get(st, ""),
+        ), 403
+    return None
+
+
 def _klba_user_public(row):
     if not row:
         return None
-    role = row.get("role_name") or row.get("role") or "일반"
+    role = _klba_norm_role(row.get("role_name") or row.get("role") or "일반")
     return {
         "id": row.get("id"),
         "login_id": row.get("login_id") or "",
@@ -1975,6 +2036,8 @@ def _klba_user_public(row):
         "venue": row.get("venue") or "",
         "provider": row.get("provider") or "local",
         "admin": role in _KLBA_ADMIN_ROLES,
+        "approval_status": _klba_status_of(row),
+        "approval_label": _KLBA_APPROVAL_LABELS[_klba_status_of(row)],
     }
 
 
@@ -1993,8 +2056,45 @@ def _klba_db():
         "id INTEGER PRIMARY KEY AUTOINCREMENT, login_id TEXT UNIQUE, nickname TEXT NOT NULL, "
         "password_hash TEXT, role_name TEXT NOT NULL DEFAULT '일반', team TEXT, venue TEXT, "
         "kakao_id TEXT UNIQUE, provider TEXT NOT NULL DEFAULT 'local', "
-        "created_at TEXT DEFAULT CURRENT_TIMESTAMP)"
+        "created_at TEXT DEFAULT CURRENT_TIMESTAMP, "
+        "approval_status TEXT NOT NULL DEFAULT 'approved')"
     )
+    # 예전 파일 DB 에는 없는 열이라 한 번만 붙인다
+    try:
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(klba_users)").fetchall()]
+        if "approval_status" not in cols:
+            conn.execute("ALTER TABLE klba_users ADD COLUMN approval_status TEXT NOT NULL DEFAULT 'approved'")
+    except Exception:
+        pass
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS klba_cert_requests ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, requester_id INTEGER, requester_nick TEXT, "
+        "requester_role TEXT, recipient_name TEXT NOT NULL, team_name TEXT, issue_date TEXT, "
+        "years TEXT, status TEXT NOT NULL DEFAULT 'pending_vice', approved_by INTEGER, "
+        "approved_by_nick TEXT, approved_at TEXT, reject_reason TEXT, "
+        "created_at TEXT DEFAULT CURRENT_TIMESTAMP, "
+        "drafter_at TEXT, vice_status TEXT, vice_by INTEGER, vice_nick TEXT, vice_at TEXT, "
+        "president_status TEXT, president_by INTEGER, president_nick TEXT, president_at TEXT, "
+        "reject_by INTEGER, reject_by_nick TEXT, reject_at TEXT, reject_stage TEXT, "
+        "issued_count INTEGER NOT NULL DEFAULT 0, first_issued_at TEXT, last_issued_at TEXT, "
+        "last_issued_by INTEGER, last_issued_nick TEXT)"
+    )
+    # 예전 파일 DB 에는 없는 결재 이력·발급 이력 열을 한 번씩 붙인다
+    try:
+        ccols = [r[1] for r in conn.execute("PRAGMA table_info(klba_cert_requests)").fetchall()]
+        for _col, _typ in (
+            ("drafter_at", "TEXT"), ("vice_status", "TEXT"), ("vice_by", "INTEGER"),
+            ("vice_nick", "TEXT"), ("vice_at", "TEXT"), ("president_status", "TEXT"),
+            ("president_by", "INTEGER"), ("president_nick", "TEXT"), ("president_at", "TEXT"),
+            ("reject_by", "INTEGER"), ("reject_by_nick", "TEXT"), ("reject_at", "TEXT"),
+            ("reject_stage", "TEXT"), ("issued_count", "INTEGER NOT NULL DEFAULT 0"),
+            ("first_issued_at", "TEXT"), ("last_issued_at", "TEXT"),
+            ("last_issued_by", "INTEGER"), ("last_issued_nick", "TEXT"),
+        ):
+            if _col not in ccols:
+                conn.execute("ALTER TABLE klba_cert_requests ADD COLUMN %s %s" % (_col, _typ))
+    except Exception:
+        pass
     conn.execute(
         "CREATE TABLE IF NOT EXISTS klba_chat_messages ("
         "id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, nickname TEXT, role_name TEXT, "
@@ -2031,7 +2131,8 @@ def _klba_sb(method, path, params=None, payload=None, prefer=None):
         return [], None
 
 
-_KLBA_USER_COLS = "id,login_id,nickname,password_hash,role_name,team,venue,kakao_id,provider,created_at"
+_KLBA_USER_COLS = ("id,login_id,nickname,password_hash,role_name,team,venue,kakao_id,provider,"
+                    "created_at,approval_status")
 
 
 def _klba_find_user_by_login(login_id):
@@ -2069,13 +2170,13 @@ def _klba_get_user(user_id):
         rows, err = _klba_sb("GET", "klba_users", params={"id": "eq.%s" % user_id, "select": _KLBA_USER_COLS, "limit": "1"})
         if err:
             return None, err
-        return (rows[0] if rows else None), None
+        return (_klba_norm_row(rows[0]) if rows else None), None
     conn = _klba_db()
     row = conn.execute("SELECT " + _KLBA_USER_COLS + " FROM klba_users WHERE id = ?", (user_id,)).fetchone()
     conn.close()
     if not row:
         return None, None
-    return dict(zip([c for c in _KLBA_USER_COLS.split(",")], row)), None
+    return _klba_norm_row(dict(zip([c for c in _KLBA_USER_COLS.split(",")], row))), None
 
 
 def _klba_count_role(role):
@@ -2130,19 +2231,19 @@ def _klba_list_users():
         rows, err = _klba_sb("GET", "klba_users", params={"select": _KLBA_USER_COLS, "order": "id.asc"})
         if err:
             return None, err
-        return rows or [], None
+        return [_klba_norm_row(r) for r in (rows or [])], None
     conn = _klba_db()
     rows = conn.execute("SELECT " + _KLBA_USER_COLS + " FROM klba_users ORDER BY id ASC").fetchall()
     conn.close()
     cols = [c for c in _KLBA_USER_COLS.split(",")]
-    return [dict(zip(cols, r)) for r in rows], None
+    return [_klba_norm_row(dict(zip(cols, r))) for r in rows], None
 
 
 def _klba_update_user_role(user_id, role):
     return _klba_update_user(user_id, role=role)
 
 
-def _klba_update_user(user_id, role=None, team=None, set_team=False):
+def _klba_update_user(user_id, role=None, team=None, set_team=False, nickname=None, status=None):
     payload = {}
     if role is not None:
         if role not in _KLBA_ROLES:
@@ -2150,6 +2251,12 @@ def _klba_update_user(user_id, role=None, team=None, set_team=False):
         payload["role_name"] = role
     if set_team:
         payload["team"] = (team or None)
+    if nickname is not None:
+        payload["nickname"] = nickname
+    if status is not None:
+        if status not in _KLBA_APPROVAL_STATUSES:
+            return None, "bad-status"
+        payload["approval_status"] = status
     if not payload:
         return _klba_get_user(user_id)
     if _KLBA_USE_SB:
@@ -2163,12 +2270,10 @@ def _klba_update_user(user_id, role=None, team=None, set_team=False):
     conn = _klba_db()
     sets = []
     vals = []
-    if "role_name" in payload:
-        sets.append("role_name = ?")
-        vals.append(payload["role_name"])
-    if "team" in payload:
-        sets.append("team = ?")
-        vals.append(payload["team"])
+    for col in ("role_name", "team", "nickname", "approval_status"):
+        if col in payload:
+            sets.append(col + " = ?")
+            vals.append(payload[col])
     vals.append(user_id)
     conn.execute("UPDATE klba_users SET " + ", ".join(sets) + " WHERE id = ?", tuple(vals))
     conn.commit()
@@ -2188,15 +2293,20 @@ def _klba_delete_user(user_id):
 
 
 def _klba_create_user(login_id, nickname, pw_hash, role="일반", team=None, venue=None,
-                      kakao_id=None, provider="local"):
+                      kakao_id=None, provider="local", approval_status="approved"):
     payload = {
         "login_id": login_id, "nickname": nickname, "password_hash": pw_hash,
         "role_name": role if role in _KLBA_ROLES else "일반",
         "team": team or None, "venue": venue or None,
         "kakao_id": (str(kakao_id) if kakao_id else None), "provider": provider,
+        "approval_status": approval_status if approval_status in _KLBA_APPROVAL_STATUSES else "approved",
     }
     if _KLBA_USE_SB:
         rows, err = _klba_sb("POST", "klba_users", payload=payload, prefer="return=representation")
+        if err and "approval_status" in err:
+            # 아직 열이 없는 DB 라면(마이그레이션 전) 상태 없이 저장하고 승인 완료로 본다
+            payload.pop("approval_status", None)
+            rows, err = _klba_sb("POST", "klba_users", payload=payload, prefer="return=representation")
         if err:
             low = err.lower()
             if "duplicate" in low or "23505" in low or "unique" in low:
@@ -2206,10 +2316,10 @@ def _klba_create_user(login_id, nickname, pw_hash, role="일반", team=None, ven
     conn = _klba_db()
     try:
         cur = conn.execute(
-            "INSERT INTO klba_users (login_id, nickname, password_hash, role_name, team, venue, kakao_id, provider) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO klba_users (login_id, nickname, password_hash, role_name, team, venue, "
+            "kakao_id, provider, approval_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (login_id, nickname, pw_hash, payload["role_name"], payload["team"], payload["venue"],
-             payload["kakao_id"], provider),
+             payload["kakao_id"], provider, payload["approval_status"]),
         )
         conn.commit()
         uid = cur.lastrowid
@@ -2219,7 +2329,8 @@ def _klba_create_user(login_id, nickname, pw_hash, role="일반", team=None, ven
     conn.close()
     return {"id": uid, "login_id": login_id, "nickname": nickname, "password_hash": pw_hash,
             "role_name": payload["role_name"], "team": team, "venue": venue,
-            "kakao_id": payload["kakao_id"], "provider": provider}, None
+            "kakao_id": payload["kakao_id"], "provider": provider,
+            "approval_status": payload["approval_status"]}, None
 
 
 def _klba_list_chat(after_id=0, limit=60):
@@ -2307,6 +2418,9 @@ def klba_config():
         single_roles=_KLBA_SINGLE_ROLES,
         taken_roles=taken,
         available_signup_roles=available,
+        approval_roles=_KLBA_APPROVAL_ROLES,
+        approval_statuses=_KLBA_APPROVAL_STATUSES,
+        approval_labels=_KLBA_APPROVAL_LABELS,
     )
 
 
@@ -2353,8 +2467,9 @@ def klba_auth_register():
     if exist:
         return _klba_jsonify(ok=False, error="이미 사용 중인 아이디예요. 로그인해 주세요.", exists=True), 409
 
+    signup_status = _klba_signup_status(role)
     row, err = _klba_create_user(login_id, nickname, _klba_hash_pw(password), role,
-                                 team or None, venue or None)
+                                 team or None, venue or None, approval_status=signup_status)
     if err == "duplicate":
         return _klba_jsonify(ok=False, error="이미 사용 중인 아이디예요. 로그인해 주세요.", exists=True), 409
     if err or not row:
@@ -2372,6 +2487,13 @@ def klba_auth_register():
                 error="%s 등급은 이미 1명이 등록되어 있어요. %s은(는) 1명만 가입할 수 있어요." % (role, role),
                 role_taken=True, taken_roles=taken,
             ), 409
+    if signup_status == "pending":
+        # 관리자 등급(임원·사외이사·고문·부이사장·이사장)은 이사장 승인 뒤에 로그인할 수 있다
+        return _klba_jsonify(
+            ok=True, pending=True, token=None,
+            message="가입 신청을 접수했어요. 이사장·부이사장이 승인하면 로그인할 수 있어요.",
+            user=_klba_user_public(row),
+        ), 202
     return _klba_jsonify(ok=True, token=_klba_make_token(row), user=_klba_user_public(row)), 201
 
 
@@ -2387,6 +2509,9 @@ def klba_auth_login():
         return _klba_jsonify(ok=False, error="회원 저장소에 연결하지 못했어요. 잠시 후 다시 시도해 주세요."), 502
     if not row or not row.get("password_hash") or not _klba_verify_pw(password, row.get("password_hash")):
         return _klba_jsonify(ok=False, error="아이디 또는 비밀번호가 맞지 않아요."), 401
+    denied = _klba_status_denied(row)
+    if denied:
+        return denied
     return _klba_jsonify(ok=True, token=_klba_make_token(row), user=_klba_user_public(row))
 
 
@@ -2439,6 +2564,9 @@ def klba_chat_send():
         return _klba_jsonify(ok=False, error="회원 정보를 확인하지 못했어요."), 502
     if not row:
         return _klba_jsonify(ok=False, error="로그인이 필요해요.", login_required=True), 401
+    denied = _klba_status_denied(row)
+    if denied:
+        return denied
     msg, err = _klba_add_chat(row, text)
     if err:
         return _klba_jsonify(ok=False, error="메시지를 저장하지 못했어요."), 502
@@ -2486,23 +2614,54 @@ def klba_admin_users():
     )
 
 
-@app.post("/api/klba/admin/users/role")
-def klba_admin_user_role():
-    actor, fail = _klba_admin_actor()
-    if fail:
-        return fail
-    actor_row, _token = actor
-    body = _klba_request.get_json(silent=True) or {}
+def _klba_admin_role_check(actor_role, is_self, target_role, new_role):
+    """등급 변경 규칙 — 서버가 최종 판단한다. 허용이면 None, 아니면 (jsonify, code).
+    · 이사장: 타인을 이사장으로 못 올리고, 다른 이사장 계정은 못 건드린다. 본인은 하위 등급·부이사장으로 내려갈 수 있다.
+    · 부이사장: 이사장·부이사장은 건드릴 수 없고, 본인은 하위 등급으로만 내려간다.
+    """
+    lower_roles = list(_KLBA_SELF_SIGNUP_ROLES)   # 일반·팀리더·공연장·임원·사외이사·고문
+    if actor_role == "이사장":
+        if is_self:
+            if new_role == "이사장":
+                return None
+            if new_role not in lower_roles and new_role != "부이사장":
+                return _klba_jsonify(ok=False, error="이 등급으로는 바꿀 수 없어요."), 403
+        else:
+            if new_role == "이사장":
+                return _klba_jsonify(ok=False, error="이사장 등급은 옮길 수 없어요. 이사장은 1명만 있을 수 있어요."), 403
+            if target_role == "이사장":
+                return _klba_jsonify(ok=False, error="다른 이사장 계정은 바꿀 수 없어요."), 403
+        return None
+    if actor_role == "부이사장":
+        if is_self:
+            if new_role == "이사장":
+                return _klba_jsonify(ok=False, error="부이사장은 스스로 이사장이 될 수 없어요."), 403
+            if new_role == "부이사장":
+                return None
+            if new_role not in lower_roles:
+                return _klba_jsonify(ok=False, error="이 등급으로는 바꿀 수 없어요."), 403
+            return None
+        if target_role in _KLBA_ADMIN_ROLES:
+            return _klba_jsonify(ok=False, error="부이사장은 이사장·부이사장의 등급을 바꿀 수 없어요."), 403
+        if new_role in _KLBA_ADMIN_ROLES:
+            return _klba_jsonify(ok=False, error="부이사장은 이사장·부이사장 등급으로 바꿀 수 없어요."), 403
+        if new_role not in lower_roles:
+            return _klba_jsonify(ok=False, error="이 등급으로는 바꿀 수 없어요."), 403
+        return None
+    return _klba_jsonify(ok=False, error="관리자 권한이 없어요."), 403
+
+
+def _klba_admin_change(actor_row, body):
+    """관리자 변경 한 번에 처리 — 등급·소속팀·닉네임·승인 상태(있는 항목만).
+    회원 등급(/role) · 회원 정보 수정(/update) · 가입 승인(/status)이 모두 이 함수를 쓴다.
+    """
     raw_id = body.get("user_id")
     if raw_id is None:
         raw_id = body.get("id")
     try:
         target_id = int(raw_id)
     except Exception:
-        return _klba_jsonify(ok=False, error="등급을 바꿀 회원을 골라 주세요."), 400
-    new_role = (body.get("role") or "").strip()
-    if new_role and new_role not in _KLBA_ROLES:
-        return _klba_jsonify(ok=False, error="알 수 없는 등급이에요."), 400
+        return _klba_jsonify(ok=False, error="고칠 회원을 골라 주세요."), 400
 
     actor_id = int(actor_row.get("id"))
     actor_role = actor_row.get("role_name") or "일반"
@@ -2512,47 +2671,42 @@ def klba_admin_user_role():
     if not target:
         return _klba_jsonify(ok=False, error="해당 회원을 찾을 수 없어요."), 404
     target_role = target.get("role_name") or "일반"
-    if not new_role:
-        new_role = target_role
+    is_self = target_id == actor_id
+
+    has_role = "role" in body and (body.get("role") or "").strip() != ""
     has_team = "team" in body
+    has_nick = "nickname" in body
+    has_status = "status" in body
+
+    new_role = (body.get("role") or "").strip() if has_role else target_role
+    if has_role and new_role not in _KLBA_ROLES:
+        return _klba_jsonify(ok=False, error="알 수 없는 등급이에요."), 400
     new_team = ((body.get("team") or "").strip()[:40] if has_team else (target.get("team") or ""))
     if has_team and new_team and new_team not in _KLBA_TEAMS:
         return _klba_jsonify(ok=False, error="소속 팀은 KLBA 15팀 중에서 골라 주세요."), 400
     if new_role in _KLBA_TEAM_REQUIRED_ROLES and new_team not in _KLBA_TEAMS:
         return _klba_jsonify(ok=False, error="%s 등급은 소속 팀(KLBA 15팀 중 1팀)을 꼭 골라 주세요." % new_role), 400
-    is_self = target_id == actor_id
-    lower_roles = list(_KLBA_SELF_SIGNUP_ROLES)   # 일반·팀리더·공연장·임원·사외이사·고문
 
-    if actor_role == "이사장":
+    new_nick = None
+    if has_nick:
+        new_nick = _klba_re.sub(r"\s+", " ", str(body.get("nickname") or "")).strip()
+        if len(new_nick) < 2 or len(new_nick) > 20:
+            return _klba_jsonify(ok=False, error="닉네임은 2~20자로 입력해 주세요."), 400
+
+    new_status = None
+    if has_status:
+        new_status = str(body.get("status") or "").strip()
+        if new_status not in _KLBA_APPROVAL_STATUSES:
+            return _klba_jsonify(ok=False, error="알 수 없는 승인 상태예요."), 400
         if is_self:
-            # 이사장은 스스로 하위 등급(부이사장 포함)으로 내려갈 수 있다
-            if new_role == "이사장":
-                pass
-            elif new_role not in lower_roles and new_role != "부이사장":
-                return _klba_jsonify(ok=False, error="이 등급으로는 바꿀 수 없어요."), 403
-        else:
-            # 타인은 이사장이 될 수 없고, 나머지 등급으로 바꿀 수 있다
-            if new_role == "이사장":
-                return _klba_jsonify(ok=False, error="이사장 등급은 옮길 수 없어요. 이사장은 1명만 있을 수 있어요."), 403
-            if target_role == "이사장":
-                return _klba_jsonify(ok=False, error="다른 이사장 계정은 바꿀 수 없어요."), 403
-    elif actor_role == "부이사장":
-        if is_self:
-            if new_role == "이사장":
-                return _klba_jsonify(ok=False, error="부이사장은 스스로 이사장이 될 수 없어요."), 403
-            if new_role == "부이사장":
-                pass
-            elif new_role not in lower_roles:
-                return _klba_jsonify(ok=False, error="이 등급으로는 바꿀 수 없어요."), 403
-        else:
-            if target_role in _KLBA_ADMIN_ROLES:
-                return _klba_jsonify(ok=False, error="부이사장은 이사장·부이사장의 등급을 바꿀 수 없어요."), 403
-            if new_role in _KLBA_ADMIN_ROLES:
-                return _klba_jsonify(ok=False, error="부이사장은 이사장·부이사장 등급으로 바꿀 수 없어요."), 403
-            if new_role not in lower_roles:
-                return _klba_jsonify(ok=False, error="이 등급으로는 바꿀 수 없어요."), 403
-    else:
-        return _klba_jsonify(ok=False, error="관리자 권한이 없어요."), 403
+            return _klba_jsonify(ok=False, error="내 계정의 승인 상태는 제가 바꿀 수 없어요. 다른 관리자에게 부탁해 주세요."), 403
+        if actor_role == "부이사장" and target_role in _KLBA_ADMIN_ROLES:
+            return _klba_jsonify(ok=False, error="부이사장은 이사장·부이사장의 승인 상태를 바꿀 수 없어요."), 403
+
+    if has_role or has_team:
+        fail = _klba_admin_role_check(actor_role, is_self, target_role, new_role)
+        if fail:
+            return fail
 
     # 단일 정원 등급은 다른 회원이 이미 갖고 있으면 중복 거절
     if new_role in _KLBA_SINGLE_ROLES and new_role != target_role:
@@ -2566,11 +2720,23 @@ def klba_admin_user_role():
                 role_taken=True,
             ), 409
 
-    changed = (new_role != target_role) or bool(has_team and (new_team or "") != (target.get("team") or ""))
+    cur_status = _klba_status_of(target)
+    changed = (
+        (new_role != target_role)
+        or bool(has_team and (new_team or "") != (target.get("team") or ""))
+        or bool(has_nick and new_nick != (target.get("nickname") or ""))
+        or bool(has_status and new_status != cur_status)
+    )
     if changed:
-        updated, uerr = _klba_update_user(target_id, role=new_role, team=new_team, set_team=has_team)
+        updated, uerr = _klba_update_user(
+            target_id,
+            role=(new_role if has_role else None),
+            team=new_team, set_team=has_team,
+            nickname=(new_nick if has_nick else None),
+            status=(new_status if has_status else None),
+        )
         if uerr or not updated:
-            return _klba_jsonify(ok=False, error="등급을 바꾸지 못했어요."), 502
+            return _klba_jsonify(ok=False, error="회원 정보를 바꾸지 못했어요."), 502
         # 동시에 두 곳에서 바뀐 경우를 막기 위한 마지막 확인
         if new_role in _KLBA_SINGLE_ROLES and new_role != target_role:
             n, nerr = _klba_count_role(new_role)
@@ -2590,10 +2756,39 @@ def klba_admin_user_role():
         "user": _klba_user_admin_view(updated),
         "actor_role": (new_role if is_self else actor_role),
     }
-    if is_self:
+    if is_self and changed:
         # 본인 등급을 바꾸면 새 토큰을 즉시 발급해 세션·UI 를 갱신한다
         payload["token"] = _klba_make_token(updated)
     return _klba_jsonify(**payload)
+
+
+@app.post("/api/klba/admin/users/role")
+def klba_admin_user_role():
+    actor, fail = _klba_admin_actor()
+    if fail:
+        return fail
+    return _klba_admin_change(actor[0], _klba_request.get_json(silent=True) or {})
+
+
+@app.post("/api/klba/admin/users/update")
+def klba_admin_user_update():
+    """관리자 페이지 '회원 정보 수정' — 닉네임·등급·소속팀·승인 상태를 한 번에."""
+    actor, fail = _klba_admin_actor()
+    if fail:
+        return fail
+    return _klba_admin_change(actor[0], _klba_request.get_json(silent=True) or {})
+
+
+@app.post("/api/klba/admin/users/status")
+def klba_admin_user_status():
+    """가입 승인 관리 — 승인 완료 / 승인 대기 / 보류 / 차단."""
+    actor, fail = _klba_admin_actor()
+    if fail:
+        return fail
+    body = _klba_request.get_json(silent=True) or {}
+    if "status" not in body:
+        return _klba_jsonify(ok=False, error="바꿀 승인 상태를 골라 주세요."), 400
+    return _klba_admin_change(actor[0], body)
 
 
 # ── 카카오 1초 로그인 (OAuth 2.0) ───────────────────────────────────────────
@@ -2681,6 +2876,9 @@ def klba_kakao_callback():
         row, ferr = _klba_find_user_by_kakao(kakao_id)
         if ferr:
             raise RuntimeError(ferr)
+        if row and _klba_status_of(row) in ("pending", "on_hold", "blocked"):
+            return _klba_redirect(back + "#klba_error=" + _klba_urlparse.quote(
+                _KLBA_STATUS_BLOCK_MSG.get(_klba_status_of(row), "이용할 수 없는 계정이에요.")))
         created = False
         if not row:
             row, cerr = _klba_create_user("kakao_" + str(kakao_id), nickname, None, "일반",
@@ -2695,3 +2893,624 @@ def klba_kakao_callback():
     except Exception:
         return _klba_redirect(back + "#klba_error=" + _klba_urlparse.quote(
             "카카오 로그인에 실패했어요. 잠시 후 다시 시도하거나 일반 회원가입을 이용해 주세요."))
+
+# ── 📜 활동 증명서 3단계 결재 (klba_cert_requests) ─────────────────────────
+#  결재선: 담당(작성자) → 부이사장 → 이사장(최종결재)
+#  · 이사·사외이사·고문이 「📝 결재 올리기」를 누르면 담당은 곧바로 결재완료,
+#    상태는 pending_vice(부이사장 결재 대기)로 올라간다.
+#  · 부이사장이 「부이사장 결재」를 하면 부이사장 결재완료 → pending_president.
+#    부이사장 본인이 작성자면 작성과 동시에 부이사장 결재완료 → pending_president.
+#  · 이사장이 「최종결재」를 하면 이사장 결재완료 → approved(최종결재 완료).
+#    이사장 본인이 직접 작성·발급하면 담당·부이사장(전결)·이사장(전결) 모두 결재완료 → 즉시 발급.
+#  · 부이사장이 아예 공석(0명)일 때만 이사장이 pending_vice 도 전결할 수 있다.
+#  · 반려: 부이사장은 pending_vice, 이사장은 pending_vice·pending_president.
+#  · 용어: 증명서 결재 맥락에서는 '승인' 대신 '결재'. (회원 가입 승인은 회원 관리 맥락 그대로)
+_KLBA_CERT_COLS = ("id,requester_id,requester_nick,requester_role,recipient_name,team_name,"
+                   "issue_date,years,status,approved_by,approved_by_nick,approved_at,"
+                   "reject_reason,created_at,"
+                   "drafter_at,vice_status,vice_by,vice_nick,vice_at,"
+                   "president_status,president_by,president_nick,president_at,"
+                   "reject_by,reject_by_nick,reject_at,reject_stage,"
+                   "issued_count,first_issued_at,last_issued_at,last_issued_by,last_issued_nick")
+_KLBA_CERT_STATUSES = ["pending_vice", "pending_president", "approved", "rejected"]
+_KLBA_CERT_LABELS = {
+    "pending_vice": "부이사장 결재 대기",
+    "pending_president": "이사장 최종결재 대기",
+    "approved": "최종결재 완료",
+    "rejected": "반려",
+}
+# 예전 2단계(승인/반려) 행 호환 — pending 은 부이사장 결재 대기로 읽는다
+_KLBA_CERT_LEGACY = {"pending": "pending_vice"}
+# 결재를 올릴 수 있는 등급(이사급) — 회원 관리·가입 승인은 이사장·부이사장만
+_KLBA_CERT_REQUEST_ROLES = ["이사", "사외이사", "고문", "부이사장", "이사장"]
+
+
+def _klba_cert_years(raw):
+    """'2025,2026' 또는 [2025,2026] → '2025,2026' (2025·2026 밖의 값은 버린다)."""
+    if isinstance(raw, (list, tuple)):
+        items = list(raw)
+    else:
+        items = str(raw or "").replace(" ", "").split(",")
+    have = set()
+    for it in items:
+        try:
+            y = int(str(it).strip())
+        except Exception:
+            continue
+        if y in (2025, 2026):
+            have.add(y)
+    if not have:
+        have = {2025, 2026}
+    return ",".join(str(y) for y in sorted(have))
+
+
+def _klba_cert_status(row):
+    """저장된 status 를 지금 4단계 중 하나로 읽는다(예전 pending → pending_vice)."""
+    s = (row or {}).get("status") or ""
+    s = _KLBA_CERT_LEGACY.get(s, s)
+    return s if s in _KLBA_CERT_STATUSES else "pending_vice"
+
+
+def _klba_cert_vice_vacant():
+    """부이사장이 아예 0명인지 — 공석일 때만 이사장이 부이사장 결재를 전결할 수 있다."""
+    n, err = _klba_count_role("부이사장")
+    if err:
+        return False          # 확인이 안 되면 전결을 허용하지 않는다(안전장치)
+    return (n or 0) == 0
+
+
+def _klba_cert_doc_no(row):
+    """발급 히스토리·A4 증명서 상단에 쓰는 문서번호 — 증명KLBA-제YYYY-MMDD-NNN (NNN = 접수번호)."""
+    issue = str((row or {}).get("issue_date") or "")
+    m = _klba_re.match(r"^(\d{4})-(\d{2})-(\d{2})$", issue)
+    y, md = (m.group(1), m.group(2) + m.group(3)) if m else ("0000", "0000")
+    try:
+        num = int((row or {}).get("id") or 0)
+    except Exception:
+        num = 0
+    return "증명KLBA-제%s-%s-%03d" % (y, md, num)
+
+
+def _klba_cert_view(row):
+    if not row:
+        return None
+    out = dict(row)
+    try:
+        out["issued_count"] = int(out.get("issued_count") or 0)
+    except Exception:
+        out["issued_count"] = 0
+    out["issued"] = out["issued_count"] > 0
+    out["doc_no"] = _klba_cert_doc_no(out)
+    years = _klba_cert_years(out.get("years"))
+    out["years"] = years
+    out["year_list"] = [int(y) for y in years.split(",") if y]
+    st = _klba_cert_status(out)
+    out["status"] = st
+    out["status_label"] = _KLBA_CERT_LABELS.get(st, st)
+    out["requester_role"] = _klba_norm_role(out.get("requester_role"))
+    out["is_final"] = (st == "approved")
+    out["is_rejected"] = (st == "rejected")
+    # 단계별 상태 — 화면의 [담당 ✓] → [부이사장 ⏳/✓] → [이사장 🔒/⏳/✓] 결재선 박스가 그대로 쓴다
+    vice_raw = (out.get("vice_status") or "").strip()
+    pres_raw = (out.get("president_status") or "").strip()
+    if not vice_raw:      # 예전 2단계 행 호환
+        vice_raw = "approved" if st in ("approved", "pending_president") else "waiting"
+    if not pres_raw:
+        pres_raw = "approved" if st == "approved" else "waiting"
+    if st == "pending_president":
+        vice_state = "done"
+    elif st == "pending_vice":
+        vice_state = "wait"
+    elif st == "approved":
+        vice_state = "done"
+    elif st == "rejected":
+        vice_state = "reject" if (out.get("reject_stage") or "") == "vice" else "done"
+    elif vice_raw in ("approved", "skipped"):
+        vice_state = "done"
+    else:
+        vice_state = "lock"
+    if st == "approved":
+        pres_state = "done"
+    elif st == "pending_president":
+        pres_state = "wait"
+    elif st == "rejected" and (out.get("reject_stage") or "") == "president":
+        pres_state = "reject"
+    else:
+        pres_state = "lock"
+    out["vice_status"] = vice_raw
+    out["president_status"] = pres_raw
+    out["stages"] = {
+        "drafter": {"state": "done", "nick": out.get("requester_nick") or "",
+                    "role": out["requester_role"],
+                    "at": out.get("drafter_at") or out.get("created_at")},
+        "vice": {"state": vice_state, "nick": out.get("vice_nick") or "",
+                 "at": out.get("vice_at"), "note": ("전결" if vice_raw == "skipped" else "")},
+        "president": {"state": pres_state, "nick": out.get("president_nick") or "",
+                      "at": out.get("president_at")},
+    }
+    return out
+
+
+def _klba_cert_list(actor_row, all_requests=False):
+    if _KLBA_USE_SB:
+        params = {"select": _KLBA_CERT_COLS, "order": "id.desc", "limit": "200"}
+        if not all_requests:
+            params["requester_id"] = "eq.%s" % int(actor_row.get("id"))
+        rows, err = _klba_sb("GET", "klba_cert_requests", params=params)
+        if err:
+            return None, err
+        return rows or [], None
+    conn = _klba_db()
+    if all_requests:
+        rows = conn.execute("SELECT " + _KLBA_CERT_COLS + " FROM klba_cert_requests "
+                            "ORDER BY id DESC LIMIT 200").fetchall()
+    else:
+        rows = conn.execute("SELECT " + _KLBA_CERT_COLS + " FROM klba_cert_requests "
+                            "WHERE requester_id = ? ORDER BY id DESC LIMIT 200",
+                            (int(actor_row.get("id")),)).fetchall()
+    conn.close()
+    cols = [c for c in _KLBA_CERT_COLS.split(",")]
+    return [dict(zip(cols, r)) for r in rows], None
+
+
+def _klba_cert_add(actor_row, payload):
+    data = {
+        "requester_id": int(actor_row.get("id")),
+        "requester_nick": (actor_row.get("nickname") or "")[:40],
+        "requester_role": _klba_norm_role(actor_row.get("role_name")),
+        "recipient_name": payload["recipient_name"],
+        "team_name": payload["team_name"],
+        "issue_date": payload["issue_date"],
+        "years": payload["years"],
+        "status": payload["status"],
+        "approved_by": payload.get("approved_by"),
+        "approved_by_nick": payload.get("approved_by_nick"),
+        "approved_at": payload.get("approved_at"),
+        "reject_reason": payload.get("reject_reason"),
+        "drafter_at": payload.get("drafter_at"),
+        "vice_status": payload.get("vice_status") or "waiting",
+        "vice_by": payload.get("vice_by"),
+        "vice_nick": payload.get("vice_nick"),
+        "vice_at": payload.get("vice_at"),
+        "president_status": payload.get("president_status") or "waiting",
+        "president_by": payload.get("president_by"),
+        "president_nick": payload.get("president_nick"),
+        "president_at": payload.get("president_at"),
+        "reject_by": payload.get("reject_by"),
+        "reject_by_nick": payload.get("reject_by_nick"),
+        "reject_at": payload.get("reject_at"),
+        "reject_stage": payload.get("reject_stage"),
+        "issued_count": payload.get("issued_count") or 0,
+        "first_issued_at": payload.get("first_issued_at"),
+        "last_issued_at": payload.get("last_issued_at"),
+        "last_issued_by": payload.get("last_issued_by"),
+        "last_issued_nick": payload.get("last_issued_nick"),
+    }
+    if _KLBA_USE_SB:
+        rows, err = _klba_sb("POST", "klba_cert_requests", payload=data, prefer="return=representation")
+        if err:
+            return None, err
+        return (rows[0] if rows else None), None
+    conn = _klba_db()
+    keys = list(data.keys())
+    cur = conn.execute(
+        "INSERT INTO klba_cert_requests (" + ", ".join(keys) + ") "
+        "VALUES (" + ", ".join("?" for _ in keys) + ")",
+        tuple(data[k] for k in keys))
+    new_id = cur.lastrowid
+    conn.commit()
+    row = conn.execute("SELECT " + _KLBA_CERT_COLS + " FROM klba_cert_requests WHERE id = ?",
+                       (new_id,)).fetchone()
+    conn.close()
+    cols = [c for c in _KLBA_CERT_COLS.split(",")]
+    return (dict(zip(cols, row)) if row else None), None
+
+
+def _klba_cert_get(req_id):
+    if _KLBA_USE_SB:
+        rows, err = _klba_sb("GET", "klba_cert_requests",
+                             params={"id": "eq.%s" % int(req_id), "select": _KLBA_CERT_COLS, "limit": "1"})
+        if err:
+            return None, err
+        return (rows[0] if rows else None), None
+    conn = _klba_db()
+    row = conn.execute("SELECT " + _KLBA_CERT_COLS + " FROM klba_cert_requests WHERE id = ?",
+                       (int(req_id),)).fetchone()
+    conn.close()
+    if not row:
+        return None, None
+    cols = [c for c in _KLBA_CERT_COLS.split(",")]
+    return dict(zip(cols, row)), None
+
+
+def _klba_cert_set(req_id, fields):
+    if _KLBA_USE_SB:
+        rows, err = _klba_sb("PATCH", "klba_cert_requests",
+                             params={"id": "eq.%s" % int(req_id)}, payload=fields,
+                             prefer="return=representation")
+        if err:
+            return None, err
+        return (rows[0] if rows else None), None
+    conn = _klba_db()
+    sets = ", ".join("%s = ?" % k for k in fields)
+    conn.execute("UPDATE klba_cert_requests SET " + sets + " WHERE id = ?",
+                 tuple(fields.values()) + (int(req_id),))
+    conn.commit()
+    row = conn.execute("SELECT " + _KLBA_CERT_COLS + " FROM klba_cert_requests WHERE id = ?",
+                       (int(req_id),)).fetchone()
+    conn.close()
+    cols = [c for c in _KLBA_CERT_COLS.split(",")]
+    return (dict(zip(cols, row)) if row else None), None
+
+
+def _klba_cert_actor():
+    """로그인한 회원을 DB에서 다시 확인한다(증명서 결재 공통)."""
+    token = _klba_token_user()
+    if not token:
+        return None, (_klba_jsonify(ok=False, error="로그인이 필요해요.", login_required=True), 401)
+    row, err = _klba_get_user(token.get("kuid"))
+    if err:
+        return None, (_klba_jsonify(ok=False, error="회원 정보를 확인하지 못했어요."), 502)
+    if not row:
+        return None, (_klba_jsonify(ok=False, error="로그인이 필요해요.", login_required=True), 401)
+    denied = _klba_status_denied(row)
+    if denied:
+        return None, denied
+    return row, None
+
+
+def _klba_cert_payload(body):
+    name = _klba_re.sub(r"\s+", " ", str(body.get("recipient_name") or "")).strip()[:20]
+    team = _klba_re.sub(r"\s+", " ", str(body.get("team_name") or "")).strip()[:16]
+    issue = str(body.get("issue_date") or "").strip()
+    if len(name) < 1:
+        return None, "수신자 이름을 입력해 주세요."
+    if not team:
+        team = "기획팀"
+    if not _klba_re.match(r"^\d{4}-\d{2}-\d{2}$", issue):
+        return None, "발급일자를 골라 주세요."
+    return {
+        "recipient_name": name,
+        "team_name": team,
+        "issue_date": issue,
+        "years": _klba_cert_years(body.get("years")),
+    }, None
+
+
+@app.get("/api/klba/cert/list")
+def klba_cert_list():
+    actor, fail = _klba_cert_actor()
+    if fail:
+        return fail
+    role = _klba_norm_role(actor.get("role_name"))
+    is_admin = role in _KLBA_ADMIN_ROLES
+    can_request = role in _KLBA_CERT_REQUEST_ROLES
+    if (_klba_request.args.get("scope") or "") == "history":
+        return klba_cert_history()
+    scope_all = is_admin and (_klba_request.args.get("scope") or "") == "all"
+    if not can_request:
+        return _klba_jsonify(ok=False, error="증명서 결재는 이사급(이사·사외이사·고문·부이사장·이사장)만 볼 수 있어요."), 403
+    rows, err = _klba_cert_list(actor, all_requests=scope_all)
+    if err:
+        return _klba_jsonify(ok=False, error="결재 문서 목록을 불러오지 못했어요."), 502
+    vacant = _klba_cert_vice_vacant()
+    return _klba_jsonify(
+        ok=True,
+        requests=[_klba_cert_view(r) for r in (rows or [])],
+        me=actor.get("id"),
+        me_nick=actor.get("nickname") or "",
+        actor_role=role,
+        can_request=can_request,
+        can_approve=is_admin,
+        can_vice=(role == "부이사장"),
+        can_final=(role == "이사장"),
+        can_self_issue=(role == "이사장"),   # 직접 작성 즉시 발급(전결)은 이사장만
+        vice_vacant=vacant,                  # 부이사장 공석 여부 — 공석일 때만 이사장 전결 안내
+        scope="all" if scope_all else "mine",
+        statuses=_KLBA_CERT_STATUSES,
+        status_labels=_KLBA_CERT_LABELS,
+    )
+
+
+@app.post("/api/klba/cert/request")
+def klba_cert_request():
+    actor, fail = _klba_cert_actor()
+    if fail:
+        return fail
+    role = _klba_norm_role(actor.get("role_name"))
+    if role not in _KLBA_CERT_REQUEST_ROLES:
+        return _klba_jsonify(ok=False, error="증명서 결재 올리기는 이사급만 할 수 있어요."), 403
+    data, msg = _klba_cert_payload(_klba_request.get_json(silent=True) or {})
+    if msg:
+        return _klba_jsonify(ok=False, error=msg), 400
+    now = _klba_now_iso()
+    nick = actor.get("nickname") or ""
+    uid = actor.get("id")
+    data["drafter_at"] = now                 # 1단계 담당(작성자)은 올리는 순간 결재완료
+    data["vice_status"] = "waiting"
+    data["president_status"] = "waiting"
+    if role == "이사장":
+        # 이사장 본인이 직접 작성·발급 → 담당·부이사장(전결)·이사장(전결) 모두 결재완료, 즉시 발급 가능
+        #   자동 생성 + 자동 최종결재 + 발급 기록(issued_count=1)까지 한 번에 남긴다.
+        data.update({
+            "status": "approved",
+            "vice_status": "skipped", "vice_by": uid, "vice_nick": nick, "vice_at": now,
+            "president_status": "approved", "president_by": uid, "president_nick": nick, "president_at": now,
+            "approved_by": uid, "approved_by_nick": nick, "approved_at": now,
+            "issued_count": 1, "first_issued_at": now, "last_issued_at": now,
+            "last_issued_by": uid, "last_issued_nick": nick,
+        })
+        stage = "president"
+    elif role == "부이사장":
+        # 부이사장 본인이 작성자 → 담당 + 부이사장 결재완료, 이사장 최종결재 대기로 올라간다
+        data.update({
+            "status": "pending_president",
+            "vice_status": "approved", "vice_by": uid, "vice_nick": nick, "vice_at": now,
+        })
+        stage = "vice"
+    else:
+        data["status"] = "pending_vice"
+        stage = None
+    row, err = _klba_cert_add(actor, data)
+    if err:
+        return _klba_jsonify(ok=False, error="결재 문서를 저장하지 못했어요."), 502
+    return _klba_jsonify(ok=True, request=_klba_cert_view(row),
+                         auto_stage=stage, auto_approved=(stage == "president")), 201
+
+
+@app.post("/api/klba/cert/vice-approve")
+def klba_cert_vice_approve():
+    """2단계 — 부이사장 1차 결재: pending_vice → pending_president."""
+    actor, fail = _klba_cert_actor()
+    if fail:
+        return fail
+    role = _klba_norm_role(actor.get("role_name"))
+    body = _klba_request.get_json(silent=True) or {}
+    try:
+        req_id = int(body.get("id"))
+    except Exception:
+        return _klba_jsonify(ok=False, error="부이사장 결재할 문서를 골라 주세요."), 400
+    if role != "부이사장":
+        return _klba_jsonify(ok=False, error="부이사장 결재는 부이사장만 할 수 있어요."), 403
+    row, err = _klba_cert_get(req_id)
+    if err:
+        return _klba_jsonify(ok=False, error="결재 문서를 불러오지 못했어요."), 502
+    if not row:
+        return _klba_jsonify(ok=False, error="해당 결재 문서를 찾을 수 없어요."), 404
+    st = _klba_cert_status(row)
+    if st != "pending_vice":
+        return _klba_jsonify(
+            ok=False,
+            error="부이사장 결재 대기 상태인 문서만 부이사장 결재를 할 수 있어요(지금: %s)." % _KLBA_CERT_LABELS.get(st, st),
+        ), 409
+    now = _klba_now_iso()
+    nick = actor.get("nickname") or ""
+    updated, uerr = _klba_cert_set(req_id, {
+        "status": "pending_president",
+        "vice_status": "approved",
+        "vice_by": actor.get("id"),
+        "vice_nick": nick,
+        "vice_at": now,
+        "reject_reason": None,
+    })
+    if uerr:
+        return _klba_jsonify(ok=False, error="부이사장 결재 처리에 실패했어요."), 502
+    return _klba_jsonify(ok=True, request=_klba_cert_view(updated),
+                         message="부이사장 결재 완료 — 이사장 최종결재 대기로 올라갔어요.")
+
+
+@app.post("/api/klba/cert/final-approve")
+def klba_cert_final_approve():
+    """3단계 — 이사장 최종결재: pending_president → approved.
+    부이사장이 공석(0명)일 때만 pending_vice 도 담당·부이사장(전결)·이사장(전결)로 한 번에 마친다."""
+    actor, fail = _klba_cert_actor()
+    if fail:
+        return fail
+    role = _klba_norm_role(actor.get("role_name"))
+    body = _klba_request.get_json(silent=True) or {}
+    try:
+        req_id = int(body.get("id"))
+    except Exception:
+        return _klba_jsonify(ok=False, error="최종결재할 문서를 골라 주세요."), 400
+    if role != "이사장":
+        return _klba_jsonify(ok=False, error="최종결재는 이사장만 할 수 있어요."), 403
+    row, err = _klba_cert_get(req_id)
+    if err:
+        return _klba_jsonify(ok=False, error="결재 문서를 불러오지 못했어요."), 502
+    if not row:
+        return _klba_jsonify(ok=False, error="해당 결재 문서를 찾을 수 없어요."), 404
+    st = _klba_cert_status(row)
+    now = _klba_now_iso()
+    nick = actor.get("nickname") or ""
+    uid = actor.get("id")
+    if st == "pending_president":
+        fields = {
+            "status": "approved",
+            "president_status": "approved", "president_by": uid, "president_nick": nick, "president_at": now,
+            "approved_by": uid, "approved_by_nick": nick, "approved_at": now,
+        }
+        message = "최종결재 완료 — 이제 작성한 이사가 A4 증명서로 발급할 수 있어요."
+        shortcut = False
+    elif st == "pending_vice":
+        if not _klba_cert_vice_vacant():
+            return _klba_jsonify(
+                ok=False,
+                error="아직 부이사장 1차 결재 전이에요. 부이사장이 결재하면 이사장 최종결재로 올라가요.",
+            ), 409
+        # 부이사장 공석 — 이사장 전결(담당·부이사장·이사장 모두 결재완료)
+        fields = {
+            "status": "approved",
+            "vice_status": "skipped", "vice_by": uid, "vice_nick": nick, "vice_at": now,
+            "president_status": "approved", "president_by": uid, "president_nick": nick, "president_at": now,
+            "approved_by": uid, "approved_by_nick": nick, "approved_at": now,
+        }
+        message = "부이사장이 공석이라 이사장이 1차 결재까지 전결했어요 — 최종결재 완료."
+        shortcut = True
+    else:
+        return _klba_jsonify(
+            ok=False,
+            error="최종결재할 수 없는 상태예요(%s)." % _KLBA_CERT_LABELS.get(st, st),
+        ), 409
+    updated, uerr = _klba_cert_set(req_id, fields)
+    if uerr:
+        return _klba_jsonify(ok=False, error="최종결재 처리에 실패했어요."), 502
+    return _klba_jsonify(ok=True, request=_klba_cert_view(updated),
+                         message=message, vice_vacant_shortcut=shortcut)
+
+
+@app.post("/api/klba/cert/approve")
+def klba_cert_approve():
+    """예전 클라이언트 호환 — 지금 등급·단계에 맞는 결재로 넘긴다.
+    부이사장 → 부이사장 결재 / 이사장 → 최종결재(부이사장 공석 시 전결 포함)."""
+    actor, fail = _klba_cert_actor()
+    if fail:
+        return fail
+    role = _klba_norm_role(actor.get("role_name"))
+    if role == "부이사장":
+        return klba_cert_vice_approve()
+    if role == "이사장":
+        return klba_cert_final_approve()
+    return _klba_jsonify(ok=False, error="결재는 부이사장·이사장만 할 수 있어요."), 403
+
+
+@app.post("/api/klba/cert/reject")
+def klba_cert_reject():
+    actor, fail = _klba_cert_actor()
+    if fail:
+        return fail
+    role = _klba_norm_role(actor.get("role_name"))
+    if role not in _KLBA_ADMIN_ROLES:
+        return _klba_jsonify(ok=False, error="반려는 부이사장·이사장만 할 수 있어요."), 403
+    body = _klba_request.get_json(silent=True) or {}
+    try:
+        req_id = int(body.get("id"))
+    except Exception:
+        return _klba_jsonify(ok=False, error="반려할 문서를 골라 주세요."), 400
+    reason = _klba_re.sub(r"\s+", " ", str(body.get("reason") or "")).strip()[:120]
+    row, err = _klba_cert_get(req_id)
+    if err:
+        return _klba_jsonify(ok=False, error="결재 문서를 불러오지 못했어요."), 502
+    if not row:
+        return _klba_jsonify(ok=False, error="해당 결재 문서를 찾을 수 없어요."), 404
+    st = _klba_cert_status(row)
+    if st == "pending_vice":
+        stage = "vice"            # 부이사장·이사장 모두 반려할 수 있다
+    elif st == "pending_president":
+        if role != "이사장":
+            return _klba_jsonify(ok=False, error="이사장 최종결재 대기 문서는 이사장만 반려할 수 있어요."), 403
+        stage = "president"
+    else:
+        return _klba_jsonify(
+            ok=False,
+            error="결재 대기 중인 문서만 반려할 수 있어요(지금: %s)." % _KLBA_CERT_LABELS.get(st, st),
+        ), 409
+    updated, uerr = _klba_cert_set(req_id, {
+        "status": "rejected",
+        "reject_stage": stage,
+        "reject_by": actor.get("id"),
+        "reject_by_nick": actor.get("nickname") or "",
+        "reject_at": _klba_now_iso(),
+        "reject_reason": reason or None,
+    })
+    if uerr:
+        return _klba_jsonify(ok=False, error="반려 처리에 실패했어요."), 502
+    return _klba_jsonify(ok=True, request=_klba_cert_view(updated))
+
+
+def _klba_cert_history_rows():
+    """결재완료(approved)이면서 실제로 한 번 이상 발급(issued_count>0)된 전체 내역."""
+    if _KLBA_USE_SB:
+        rows, err = _klba_sb("GET", "klba_cert_requests",
+                             params={"select": _KLBA_CERT_COLS, "status": "eq.approved",
+                                     "order": "id.desc", "limit": "300"})
+        if err:
+            return None, err
+        out = [dict(r) for r in (rows or []) if int(r.get("issued_count") or 0) > 0]
+    else:
+        conn = _klba_db()
+        rows = conn.execute(
+            "SELECT " + _KLBA_CERT_COLS + " FROM klba_cert_requests "
+            "WHERE status = 'approved' AND COALESCE(issued_count, 0) > 0 "
+            "ORDER BY COALESCE(last_issued_at, '') DESC, id DESC LIMIT 300").fetchall()
+        conn.close()
+        cols = [c for c in _KLBA_CERT_COLS.split(",")]
+        out = [dict(zip(cols, r)) for r in rows]
+
+    def _sort_key(r):
+        return (str(r.get("last_issued_at") or ""), int(r.get("id") or 0))
+
+    out.sort(key=_sort_key, reverse=True)
+    return out, None
+
+
+@app.post("/api/klba/cert/issue")
+def klba_cert_issue():
+    """실제 발급(A4 이미지 저장) 기록 — 최종결재 완료(approved) 문서만.
+    권한: 작성자 본인 또는 이사장·부이사장. issued_count + 1, 최초/최종 발급일시 갱신."""
+    actor, fail = _klba_cert_actor()
+    if fail:
+        return fail
+    role = _klba_norm_role(actor.get("role_name"))
+    if role not in _KLBA_CERT_REQUEST_ROLES:
+        return _klba_jsonify(ok=False, error="증명서 발급은 이사급만 할 수 있어요."), 403
+    body = _klba_request.get_json(silent=True) or {}
+    try:
+        req_id = int(body.get("id"))
+    except Exception:
+        return _klba_jsonify(ok=False, error="발급 기록을 남길 문서를 골라 주세요."), 400
+    row, err = _klba_cert_get(req_id)
+    if err:
+        return _klba_jsonify(ok=False, error="결재 문서를 불러오지 못했어요."), 502
+    if not row:
+        return _klba_jsonify(ok=False, error="해당 결재 문서를 찾을 수 없어요."), 404
+    st = _klba_cert_status(row)
+    if st != "approved":
+        return _klba_jsonify(
+            ok=False,
+            error="최종결재 완료된 문서만 발급할 수 있어요(지금: %s)." % _KLBA_CERT_LABELS.get(st, st),
+        ), 409
+    is_admin = role in _KLBA_ADMIN_ROLES
+    is_drafter = str(row.get("requester_id")) == str(actor.get("id"))
+    if not (is_admin or is_drafter):
+        return _klba_jsonify(ok=False, error="발급 기록은 작성자 본인 또는 이사장·부이사장만 남길 수 있어요."), 403
+    now = _klba_now_iso()
+    try:
+        count = int(row.get("issued_count") or 0) + 1
+    except Exception:
+        count = 1
+    updated, uerr = _klba_cert_set(req_id, {
+        "issued_count": count,
+        "first_issued_at": row.get("first_issued_at") or now,
+        "last_issued_at": now,
+        "last_issued_by": actor.get("id"),
+        "last_issued_nick": actor.get("nickname") or "",
+    })
+    if uerr:
+        return _klba_jsonify(ok=False, error="발급 기록을 저장하지 못했어요."), 502
+    return _klba_jsonify(ok=True, request=_klba_cert_view(updated), issued_count=count)
+
+
+@app.get("/api/klba/cert/history")
+def klba_cert_history():
+    """📚 발급 히스토리 — 이사장·부이사장·이사(사외이사·고문 포함) 모두 조회.
+    최종결재 완료(approved)이면서 실제 발급된(issued_count>0) 내역만 보인다.
+    결재 진행 중인 남의 pending_* / rejected 문서는 여기에 나오지 않는다."""
+    actor, fail = _klba_cert_actor()
+    if fail:
+        return fail
+    role = _klba_norm_role(actor.get("role_name"))
+    if role not in _KLBA_CERT_REQUEST_ROLES:
+        return _klba_jsonify(ok=False, error="발급 히스토리는 이사급(이사·사외이사·고문·부이사장·이사장)만 볼 수 있어요."), 403
+    rows, err = _klba_cert_history_rows()
+    if err:
+        return _klba_jsonify(ok=False, error="발급 히스토리를 불러오지 못했어요."), 502
+    hist = [_klba_cert_view(r) for r in (rows or [])]
+    return _klba_jsonify(
+        ok=True,
+        history=hist,
+        requests=hist,
+        count=len(hist),
+        actor_role=role,
+        statuses=_KLBA_CERT_STATUSES,
+        status_labels=_KLBA_CERT_LABELS,
+    )
