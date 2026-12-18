@@ -2513,6 +2513,7 @@
           <div class="aiv-top-tools">
             <button class="aiv-tts" id="aiv-sound-btn" type="button" onclick="toggleAivSound()" aria-label="자동 음성 읽기">🔊</button>
             <button class="aiv-spd" id="aiv-speed-btn" type="button" onclick="cycleAivSpeed()" aria-label="말하기 속도">1x</button>
+            <button class="vn-kb-close" id="aiv-kb-close" type="button" onmousedown="event.preventDefault()" onclick="window.__vnKbBlur && window.__vnKbBlur('aiv')">닫기 ▾</button>
           </div>
         </div>
 
@@ -8120,6 +8121,7 @@ function startAivMic() { if (window.avStart) avStart(); }
         '</div>' +
       '</div>' +
       '<div class="card chat-shell" id="chat-body" style="display:none;">' +
+        '<div class="vchat-kb-head"><span>💬 V 채팅</span><button type="button" class="vn-kb-close" onmousedown="event.preventDefault()" onclick="window.__vnKbBlur && window.__vnKbBlur(\'vchat\')">닫기 ▾</button></div>' +
         '<div class="chat-list" id="chat-list"><div class="chat-empty">아직 메시지가 없어요. 위의 <b>🎵 인기차트 곡 보내기</b>로 마음에 드는 곡을 보내 보세요!</div></div>' +
         '<div class="chat-compose">' +
           '<input id="chat-input" type="text" maxlength="300" placeholder="로그인하고 메시지를 남겨 보세요">' +
@@ -10313,6 +10315,48 @@ function startAivMic() { if (window.avStart) avStart(); }
   @media (prefers-reduced-motion: reduce) {
     .aiv-voice .av-wave i { animation: none; transform: scaleY(0.72); }
   }
+/* ── V 채팅 & AI 채팅 키보드 등장 시 상단 고정 풀스크린 모드 ── */
+.vn-kb-close {
+  display: none; border: 1px solid rgba(148,163,184,0.45);
+  background: rgba(255,255,255,0.9); color: #1f2937;
+  font-size: 11.5px; font-weight: 700; padding: 5px 10px;
+  border-radius: 999px; cursor: pointer;
+}
+.vchat-kb-head {
+  display: none; align-items: center; justify-content: space-between;
+  padding: 10px 14px; border-bottom: 1px solid rgba(148,163,184,0.22);
+  font-size: 15px; font-weight: 800; flex: 0 0 auto;
+}
+body.vn-vchat-kb-open, body.vn-aiv-kb-open { overflow: hidden; }
+body.vn-vchat-kb-open .dock, body.vn-aiv-kb-open .dock { display: none !important; }
+body.vn-vchat-kb-open #chat-body {
+  position: fixed; left: 0; right: 0;
+  top: var(--vn-vv-top, 0px); height: var(--vn-vv-h, 100dvh);
+  z-index: 9500; border-radius: 0; border: 0; margin: 0; padding: 0;
+  display: flex !important; flex-direction: column;
+  background: var(--card, #ffffff);
+}
+body.vn-vchat-kb-open .vchat-kb-head { display: flex; }
+body.vn-vchat-kb-open .vchat-kb-head .vn-kb-close { display: inline-flex; align-items: center; }
+body.vn-vchat-kb-open #chat-list {
+  flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; padding: 10px 12px;
+}
+body.vn-vchat-kb-open .chat-compose {
+  flex: 0 0 auto; padding: 8px 10px; border-top: 1px solid rgba(148,163,184,0.22);
+}
+body.vn-vchat-kb-open #chat-status { display: none; }
+body.vn-aiv-kb-open #aiv-chat-card {
+  position: fixed; left: 0; right: 0;
+  top: var(--vn-vv-top, 0px); height: var(--vn-vv-h, 100dvh);
+  z-index: 9500; border-radius: 0; border: 0; margin: 0;
+  display: flex !important; flex-direction: column;
+}
+body.vn-aiv-kb-open .aiv-top { flex: 0 0 auto; }
+body.vn-aiv-kb-open #aiv-kb-close { display: inline-flex; align-items: center; }
+body.vn-aiv-kb-open .aiv-stage { flex: 1 1 auto; min-height: 0; height: auto !important; }
+body.vn-aiv-kb-open .aiv-msgs { height: 100%; overflow-y: auto; }
+body.vn-aiv-kb-open .aiv-sugg-wrap { flex: 0 0 auto; max-height: 72px; overflow-y: auto; }
+body.vn-aiv-kb-open .aiv-inputbar { flex: 0 0 auto; }
 </style>
 <script>
 /* ===== vn-aiv · 말풍선 터치 재생 + 음성 녹음 바 =====================
@@ -10585,6 +10629,67 @@ function startAivMic() { if (window.avStart) avStart(); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind);
   else bind();
   setTimeout(bind, 600);
+})();
+</script>
+<script>
+(function () {
+  function syncVv() {
+    var vv = window.visualViewport;
+    var h = vv ? Math.round(vv.height) : window.innerHeight;
+    var top = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+    document.documentElement.style.setProperty("--vn-vv-h", h + "px");
+    document.documentElement.style.setProperty("--vn-vv-top", top + "px");
+  }
+  function scrollBottom(which) {
+    var box = document.getElementById(which === "aiv" ? "aiv-messages" : "chat-list");
+    if (box) box.scrollTop = box.scrollHeight;
+  }
+  function bindKb(inputId, bodyClass, which, sendSel) {
+    var inp = document.getElementById(inputId);
+    if (!inp || inp.__vnKb) return;
+    inp.__vnKb = 1;
+    inp.addEventListener("focus", function () {
+      syncVv();
+      document.body.classList.add(bodyClass);
+      setTimeout(function () { syncVv(); scrollBottom(which); }, 60);
+      setTimeout(function () { syncVv(); scrollBottom(which); }, 260);
+    });
+    inp.addEventListener("blur", function () {
+      setTimeout(function () {
+        var el = document.getElementById(inputId);
+        if (el && document.activeElement === el) return;
+        document.body.classList.remove(bodyClass);
+      }, 120);
+    });
+    var sb = document.querySelector(sendSel);
+    if (sb && !sb.__vnKbSend) {
+      sb.__vnKbSend = 1;
+      sb.addEventListener("mousedown", function (ev) { ev.preventDefault(); });
+    }
+  }
+  window.__vnKbBlur = function (which) {
+    var id = which === "aiv" ? "aiv-input" : "chat-input";
+    var cls = which === "aiv" ? "vn-aiv-kb-open" : "vn-vchat-kb-open";
+    var el = document.getElementById(id);
+    if (el) el.blur();
+    document.body.classList.remove(cls);
+  };
+  function init() {
+    bindKb("aiv-input", "vn-aiv-kb-open", "aiv", ".aiv-send");
+    bindKb("chat-input", "vn-vchat-kb-open", "vchat", "#chat-send");
+  }
+  if (window.visualViewport && !window.__vnVvBound) {
+    window.__vnVvBound = 1;
+    var onVv = function () {
+      if (document.body.classList.contains("vn-aiv-kb-open")) { syncVv(); scrollBottom("aiv"); }
+      if (document.body.classList.contains("vn-vchat-kb-open")) { syncVv(); scrollBottom("vchat"); }
+    };
+    window.visualViewport.addEventListener("resize", onVv);
+    window.visualViewport.addEventListener("scroll", onVv);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+  setTimeout(init, 700);
 })();
 </script>
 <!-- vn-aiv:end -->
