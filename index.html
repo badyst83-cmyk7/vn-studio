@@ -3768,11 +3768,36 @@ function renderReplyQuiz() {
   const card = document.getElementById("reply-quiz-card");
   if (!card) return;
   card.dataset.init = "1";
-  const withViewer = VLIVE_BOOK.filter(x => x.turns.some(t => t.who === "시청자") && x.turns.some(t => t.who === "나"));
-  const qItem = withViewer[Math.floor(Math.random() * withViewer.length)];
-  const vTurn = qItem.turns.find(t => t.who === "시청자");
-  const aTurn = qItem.turns.find(t => t.who === "나" && qItem.turns.indexOf(t) > qItem.turns.indexOf(vTurn)) || qItem.turns.find(t => t.who === "나");
-  const distractors = shuffle(withViewer.filter(x => x.id !== qItem.id)).slice(0, 2).map(x => x.turns.find(t => t.who === "나"));
+  const pairs = [];
+  const allMyTurns = [];
+  Object.entries(CONV_POOLS || {}).forEach(([poolKey, turns]) => {
+    if (!Array.isArray(turns)) return;
+    turns.forEach((t, idx) => {
+      if (t && t.who === "나" && t.vi) allMyTurns.push(t);
+      if (t && t.who === "시청자" && t.vi && t.vi !== "Bạn tên gì?") {
+        const nextTurn = turns[idx + 1];
+        if (nextTurn && nextTurn.who === "나" && nextTurn.vi) {
+          pairs.push({ id: poolKey + "#" + idx, vTurn: t, aTurn: nextTurn });
+        }
+      }
+    });
+  });
+  if (!pairs.length) {
+    card.innerHTML = `<div style="font-size:13px;color:var(--muted);">문제를 불러오지 못했어.</div>`;
+    return;
+  }
+  const picked = pairs[Math.floor(Math.random() * pairs.length)];
+  const vTurn = picked.vTurn;
+  const aTurn = picked.aTurn;
+  const distractors = [];
+  const usedVi = new Set([aTurn.vi]);
+  for (const d of shuffle(allMyTurns)) {
+    if (!usedVi.has(d.vi)) {
+      usedVi.add(d.vi);
+      distractors.push(d);
+      if (distractors.length >= 2) break;
+    }
+  }
   const choices = shuffle([{ ...aTurn, ok: true }, ...distractors.map(d => ({ ...d, ok: false }))]);
 
   card.innerHTML = `
