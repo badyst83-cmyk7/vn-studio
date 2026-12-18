@@ -7097,8 +7097,8 @@ function startAivMic() { if (window.avStart) avStart(); }
   function a4Fonts(s) {
     function f(size, weight) { return weight + " " + Math.max(8, Math.round(size * s)) + "px " + FONT_STACK; }
     return {
-      title: f(52, "800"), sub: f(26, "600"), sec: f(27, "800"),
-      vi: f(27, "700"), ko: f(21, "400"),
+      title: f(52, "800"), sub: f(26, "600"), sec: f(28, "800"),
+      vi: f(31, "800"), ko: f(24, "500"),
       chip: f(21, "700"), chipKo: f(19, "400"),
       small: f(19, "500"), tiny: f(16, "500"),
       brand: "700 26px " + FONT_STACK, brandR: "600 22px " + FONT_STACK,
@@ -7138,9 +7138,9 @@ function startAivMic() { if (window.avStart) avStart(); }
     var F = a4Fonts(s);
     function fs(size) { return Math.max(8, Math.round(size * s)); }
     var lh = {
-      title: Math.round(60 * s), sub: Math.round(34 * s), sec: Math.round(38 * s),
-      vi: Math.round(35 * s), ko: Math.round(28 * s), pairGap: Math.round(10 * s),
-      secChip: Math.round(36 * s), chip: Math.round(44 * s), chipGap: Math.round(10 * s),
+      title: Math.round(60 * s), sub: Math.round(34 * s), sec: Math.round(40 * s),
+      vi: Math.round(40 * s), ko: Math.round(32 * s), pairGap: Math.round(13 * s),
+      secChip: Math.round(38 * s), chip: Math.round(44 * s), chipGap: Math.round(10 * s),
       blockGap: Math.round(22 * s)
     };
     var y = HEAD + Math.round(30 * s);
@@ -7229,9 +7229,9 @@ function startAivMic() { if (window.avStart) avStart(); }
         return topY + secH + Math.round(10 * s);
       }
       var vl = wrapLines(pair[0], F.vi, colW);
-      for (var k = 0; k < vl.length; k++) { line(vl[k], x, topY, fs(27), F.vi, "#241c26"); topY += lh.vi; }
+      for (var k = 0; k < vl.length; k++) { line(vl[k], x, topY, fs(31), F.vi, "#161018"); topY += lh.vi; }
       var kl = wrapLines(pair[1] || "", F.ko, colW);
-      for (k = 0; k < kl.length; k++) { line(kl[k], x, topY, fs(21), F.ko, "#6f6270"); topY += lh.ko; }
+      for (k = 0; k < kl.length; k++) { line(kl[k], x, topY, fs(24), F.ko, "#524454"); topY += lh.ko; }
       return topY + lh.pairGap;
     }
     if (twoCol && lyr.length >= 4) {
