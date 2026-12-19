@@ -2165,6 +2165,63 @@ def _klba_find_user_by_kakao(kakao_id):
     return dict(zip([c for c in _KLBA_USER_COLS.split(",")], row)), None
 
 
+def _klba_norm_text(s):
+    return _klba_re.sub(r"\s+", " ", str(s or "").strip()).lower()
+
+
+def _klba_identity_problem(nickname, role, team, venue):
+    """아이디 찾기·비밀번호 재설정 입력 검증 — 문제가 있으면 오류 문구, 없으면 None."""
+    if len(nickname) < 2:
+        return "닉네임(활동명)을 2자 이상 입력해 주세요."
+    if role not in _KLBA_ROLES:
+        return "가입할 때 고른 등급을 선택해 주세요."
+    if role in _KLBA_TEAM_REQUIRED_ROLES and team not in _KLBA_TEAMS:
+        return "%s 등급은 소속 팀(KLBA 15팀 중 1팀)을 골라 주세요." % role
+    if role == "공연장" and not venue:
+        return "공연장 등급은 소속 공연장을 골라 주세요."
+    return None
+
+
+def _klba_row_matches_identity(row, nickname, role, team, venue):
+    """저장된 회원 행이 닉네임·등급·소속(팀/공연장)과 모두 맞는지."""
+    if not row:
+        return False
+    if _klba_norm_text(row.get("nickname")) != _klba_norm_text(nickname):
+        return False
+    if _klba_norm_role(row.get("role_name") or "일반") != role:
+        return False
+    if role in _KLBA_TEAM_REQUIRED_ROLES and (row.get("team") or "") != team:
+        return False
+    if role == "공연장" and (row.get("venue") or "") != venue:
+        return False
+    return True
+
+
+def _klba_find_users_by_nickname(nickname):
+    """닉네임이 같은 회원 행 전체(대소문자·공백 무시)."""
+    want = _klba_norm_text(nickname)
+    if not want:
+        return [], None
+    rows, err = _klba_list_users()
+    if err:
+        return None, err
+    return [r for r in (rows or []) if _klba_norm_text(r.get("nickname")) == want], None
+
+
+def _klba_set_password(user_id, pw_hash):
+    if _KLBA_USE_SB:
+        rows, err = _klba_sb("PATCH", "klba_users", params={"id": "eq.%s" % user_id},
+                              payload={"password_hash": pw_hash}, prefer="return=representation")
+        if err:
+            return None, err
+        return (_klba_norm_row(rows[0]) if rows else None), None
+    conn = _klba_db()
+    conn.execute("UPDATE klba_users SET password_hash = ? WHERE id = ?", (pw_hash, user_id))
+    conn.commit()
+    conn.close()
+    return _klba_get_user(user_id)
+
+
 def _klba_get_user(user_id):
     if _KLBA_USE_SB:
         rows, err = _klba_sb("GET", "klba_users", params={"id": "eq.%s" % user_id, "select": _KLBA_USER_COLS, "limit": "1"})
@@ -2404,9 +2461,11 @@ def _klba_allow_cross_origin(resp):
 @app.get("/api/klba/config")
 def klba_config():
     taken = _klba_taken_roles()
-    if taken is None:
-        taken = []
-    available = list(_KLBA_SELF_SIGNUP_ROLES) + [r for r in _KLBA_SINGLE_ROLES if r not in taken]
+    # 저장소를 확인하지 못했으면(taken is None) 이사장·부이사장은 열지 않는다 — 이미 1명이 있는데
+    # 다시 가입 선택지가 보이는 일을 막는 쪽으로 실패한다(fail-closed).
+    available = list(_KLBA_SELF_SIGNUP_ROLES) + (
+        [r for r in _KLBA_SINGLE_ROLES if r not in taken] if taken is not None else []
+    )
     return _klba_jsonify(
         ok=True,
         service="klba-hub",
@@ -2416,7 +2475,7 @@ def klba_config():
         roles=_KLBA_ROLES,
         signup_roles=_KLBA_SELF_SIGNUP_ROLES,
         single_roles=_KLBA_SINGLE_ROLES,
-        taken_roles=taken,
+        taken_roles=(taken or []),
         available_signup_roles=available,
         approval_roles=_KLBA_APPROVAL_ROLES,
         approval_statuses=_KLBA_APPROVAL_STATUSES,
@@ -2526,6 +2585,80 @@ def klba_auth_me():
     if not row:
         return _klba_jsonify(ok=False, error="로그인이 필요해요.", login_required=True), 401
     return _klba_jsonify(ok=True, user=_klba_user_public(row))
+
+
+@app.post("/api/klba/auth/find-id")
+def klba_auth_find_id():
+    """아이디 찾기 — 닉네임 + 가입 등급(+ 소속 팀/공연장)이 모두 맞는 계정의 아이디를 알려 준다."""
+    body = _klba_request.get_json(silent=True) or {}
+    nickname = _klba_re.sub(r"\s+", " ", str(body.get("nickname") or "").strip())
+    role = _klba_norm_role(str(body.get("role") or "").strip())
+    team = str(body.get("team") or "").strip()
+    venue = str(body.get("venue") or "").strip()
+    problem = _klba_identity_problem(nickname, role, team, venue)
+    if problem:
+        return _klba_jsonify(ok=False, error=problem), 400
+    rows, err = _klba_find_users_by_nickname(nickname)
+    if err:
+        return _klba_jsonify(ok=False, error="회원 저장소에 연결하지 못했어요. 잠시 후 다시 시도해 주세요."), 502
+    hits = [r for r in (rows or []) if _klba_row_matches_identity(r, nickname, role, team, venue)]
+    if not hits:
+        return _klba_jsonify(
+            ok=False,
+            error="입력한 닉네임·가입 등급·소속 정보와 일치하는 계정을 찾지 못했어요. 다시 확인해 주세요.",
+        ), 404
+    hit = hits[0]
+    if (hit.get("provider") or "local") == "kakao" and not hit.get("password_hash"):
+        return _klba_jsonify(
+            ok=True, kakao=True, login_id="",
+            message="카카오 계정으로 가입되어 있어요. 로그인 화면의 '카카오로 1초 로그인'을 눌러 주세요.",
+        )
+    login_id = hit.get("login_id") or ""
+    return _klba_jsonify(
+        ok=True, kakao=False, login_id=login_id,
+        message="가입하신 아이디는 '%s'예요. 이 아이디로 로그인해 주세요." % login_id,
+    )
+
+
+@app.post("/api/klba/auth/reset-password")
+def klba_auth_reset_password():
+    """비밀번호 찾기(재설정) — 아이디·닉네임·등급·소속이 모두 맞을 때만 새 비밀번호를 저장한다."""
+    body = _klba_request.get_json(silent=True) or {}
+    login_id = str(body.get("login_id") or "").strip().lower()
+    nickname = _klba_re.sub(r"\s+", " ", str(body.get("nickname") or "").strip())
+    role = _klba_norm_role(str(body.get("role") or "").strip())
+    team = str(body.get("team") or "").strip()
+    venue = str(body.get("venue") or "").strip()
+    new_password = body.get("new_password") or body.get("password") or ""
+    if not login_id:
+        return _klba_jsonify(ok=False, error="아이디를 입력해 주세요."), 400
+    problem = _klba_identity_problem(nickname, role, team, venue)
+    if problem:
+        return _klba_jsonify(ok=False, error=problem), 400
+    if len(new_password) < 4:
+        return _klba_jsonify(ok=False, error="새 비밀번호를 4자 이상 입력해 주세요."), 400
+    row, err = _klba_find_user_by_login(login_id)
+    if err:
+        return _klba_jsonify(ok=False, error="회원 저장소에 연결하지 못했어요. 잠시 후 다시 시도해 주세요."), 502
+    if not row:
+        return _klba_jsonify(
+            ok=False,
+            error="입력한 아이디로 가입된 계정이 없어요. 아이디 찾기로 먼저 확인해 주세요.",
+        ), 404
+    if (row.get("provider") or "local") == "kakao" and not row.get("password_hash"):
+        return _klba_jsonify(
+            ok=False, kakao=True,
+            error="카카오 계정은 비밀번호가 없어요. '카카오로 1초 로그인'을 눌러 주세요.",
+        ), 400
+    if not _klba_row_matches_identity(row, nickname, role, team, venue):
+        return _klba_jsonify(
+            ok=False,
+            error="아이디·닉네임·가입 등급·소속 정보가 서로 일치하지 않아요. 다시 확인해 주세요.",
+        ), 404
+    updated, uerr = _klba_set_password(row.get("id"), _klba_hash_pw(new_password))
+    if uerr or not updated:
+        return _klba_jsonify(ok=False, error="비밀번호를 바꾸지 못했어요. 잠시 후 다시 시도해 주세요."), 502
+    return _klba_jsonify(ok=True, message="비밀번호를 새로 바꿨어요. 새 비밀번호로 로그인해 주세요.")
 
 
 # ── 팬채팅 라우트 (로그인 토큰이 유효할 때만 내용·전송 허용) ────────────────
