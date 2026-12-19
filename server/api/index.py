@@ -41,6 +41,331 @@ DB_PATH = os.environ.get("VN_DB_PATH") or (
 )
 UA = {"User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36"}
 
+# ── 린 선생님 음성: 마이크로소프트 엣지 신경망 TTS (표준 라이브러리만) ──────────
+# 20세 베트남 여성 목소리(vi-VN-HoaiMyNeural)를 조금 높고 또랑또랑하게(pitch +18Hz,
+# rate +8%) 말한다. 인터넷이 막히거나 서비스가 잠시 응답하지 않으면 호출한 쪽에서
+# 구글 음성으로 넘어간다(소리가 끊기지 않게).
+import base64
+import socket
+import ssl
+import struct
+import uuid
+
+_TTS_TAG = "linh-v2"
+TRUSTED_CLIENT_TOKEN = "6A5AA1D4EAFF4E9FB37E23D68491D6F4"
+_EDGE_VER = "143.0.3650.75"
+_SEC_MS_GEC_VERSION = "2-" + _EDGE_VER
+_WSS_HOST = "speech.platform.bing.com"
+_WSS_PATH = "/consumer/speech/synthesize/readaloud/edge/v1"
+_WIN_EPOCH = 11644473600
+_U32 = 0xFFFFFFFF
+
+# 린 선생님 목소리 설정: 언어별 여성 음성 + 20살 톤(높이/속도)
+LINH_VOICES = {
+    "vi": {"voice": "vi-VN-HoaiMyNeural", "pitch": "+18Hz", "rate": "+8%"},
+    "ko": {"voice": "ko-KR-SunHiNeural", "pitch": "+16Hz", "rate": "+8%"},
+    "en": {"voice": "en-US-AriaNeural", "pitch": "+12Hz", "rate": "+6%"},
+}
+
+_SHA256_INITIAL = (0x6A09E667, 0xBB67AE85, 0x3C6EF372, 0xA54FF53A, 0x510E527F, 0x9B05688C, 0x1F83D9AB, 0x5BE0CD19)
+_SHA256_STATE = (0xFD9FBEA2, 0x91243CE7, 0xBE499094, 0xCD2E1E0A, 0x6C006F49, 0x04BD35AB, 0xFEB0A7E4, 0x03EFFBD2)
+_SHA256_SCHEDULE = (0xEB24BF9E, 0x1558691F, 0xA0C09EE2, 0x0CFA32BA, 0xA622EE8C, 0xD1DD9491, 0xC0DD25A0, 0xF9E70AB6,
+                    0xF0C31573, 0x7058CE4E, 0x7188E606, 0x00E5AB33, 0xD258B060, 0x72766564)
+_SHA256_ROUND = (0x428A2F98, 0x71374491, 0xB5C0FBCF, 0xE9B5DBA5, 0x3956C25B, 0x59F111F1, 0x923F82A4, 0xAB1C5ED5,
+                 0xD807AA98, 0x12835B01, 0x243185BE, 0x550C7DC3, 0x72BE5D74, 0x80DEB1FE, 0x9BDC06A7, 0xC19BF174,
+                 0xE49B69C1, 0xEFBE4786, 0x0FC19DC6, 0x240CA1CC, 0x2DE92C6F, 0x4A7484AA, 0x5CB0A9DC, 0x76F988DA,
+                 0x983E5152, 0xA831C66D, 0xB00327C8, 0xBF597FC7, 0xC6E00BF3, 0xD5A79147, 0x06CA6351, 0x14292967,
+                 0x27B70A85, 0x2E1B2138, 0x4D2C6DFC, 0x53380D13, 0x650A7354, 0x766A0ABB, 0x81C2C92E, 0x92722C85,
+                 0xA2BFE8A1, 0xA81A664B, 0xC24B8B70, 0xC76C51A3, 0xD192E819, 0xD6990624, 0xF40E3585, 0x106AA070,
+                 0x19A4C116, 0x1E376C08, 0x2748774C, 0x34B0BCB5, 0x391C0CB3, 0x4ED8AA4A, 0x5B9CCA4F, 0x682E6FF3,
+                 0x748F82EE, 0x78A5636F, 0x84C87814, 0x8CC70208, 0x90BEFFFA, 0xA4506CEB, 0xBEF9A3F7, 0xC67178F2)
+_SHA256_ADJ = 0xC9DC06A7
+_SHA256_BLOCK = (*_SHA256_ROUND[:14], _SHA256_ADJ, *_SHA256_ROUND[15:])
+_SIG0_ADJ = 0x059C0B80
+_SIG1_ADJ = 0x000B92C0
+_CS64_C = ((0xE82E91B1, 0xB32700D0), (0x44DE24C6, 0x88DFF51D), (0x3BEB65BC, 0x29514038), (0xC89C5933, 0xB328CBDF),
+           (0x8D1EC211, 0xD405B4D5), (0x314EF5D5, 0x26E55F3C), (0xE92491B1, 0x607801C6), (0xF0A5B9D5, 0x82B2C1FB),
+           (0x06064CF3, 0xFA51A3DA), (0xDA79FA60, 0x207CC464), (0xBED20560, 0x3C3C74F3), (0x89F9C9F8, 0xD2D14B61),
+           (0x35FA38C6, 0xBB04A2C1), (0xCB49E3C6, 0xC5626167))
+_CS64_F = 0x82893933
+_CS64_A0 = 0xF2F90B1A
+_CS64_A1 = 0x0B1A0000
+
+
+def _rol16(x):
+    x &= _U32
+    return ((x << 16) | (x >> 16)) & _U32
+
+
+def _s0(x):
+    return ((x >> 7) ^ (x << 25) ^ (x >> 18) ^ (x << 14) ^ (x >> 3)) & _U32
+
+
+def _s1(x):
+    return ((x >> 17) ^ (x << 15) ^ (x >> 19) ^ (x << 13) ^ (x >> 10)) & _U32
+
+
+def _sha_rounds(state, words, first=0):
+    a, b, c, d, e, f, g, h = state
+    consts = _SHA256_BLOCK if first == 14 else _SHA256_ROUND
+    aligned = min(64, ((first + 7) // 8) * 8)
+    for i in range(first, aligned):
+        re_, ra = e * 0x100000001, a * 0x100000001
+        t1 = h + ((re_ >> 6) ^ (re_ >> 11) ^ (re_ >> 25)) + (g ^ (e & (f ^ g))) + consts[i] + words[i]
+        t2 = ((ra >> 2) ^ (ra >> 13) ^ (ra >> 22)) + ((a & b) | (c & (a | b)))
+        a, b, c, d, e, f, g, h = (t1 + t2) & _U32, a, b, c, (d + t1) & _U32, e, f, g
+    for i in range(aligned, 64, 8):
+        re_, ra = e * 0x100000001, a * 0x100000001
+        t1 = h + ((re_ >> 6) ^ (re_ >> 11) ^ (re_ >> 25)) + (g ^ (e & (f ^ g))) + consts[i] + words[i]
+        d = (d + t1) & _U32
+        h = (t1 + ((ra >> 2) ^ (ra >> 13) ^ (ra >> 22)) + ((a & b) | (c & (a | b)))) & _U32
+        re_, ra = d * 0x100000001, h * 0x100000001
+        t1 = g + ((re_ >> 6) ^ (re_ >> 11) ^ (re_ >> 25)) + (f ^ (d & (e ^ f))) + consts[i + 1] + words[i + 1]
+        c = (c + t1) & _U32
+        g = (t1 + ((ra >> 2) ^ (ra >> 13) ^ (ra >> 22)) + ((h & a) | (b & (h | a)))) & _U32
+        re_, ra = c * 0x100000001, g * 0x100000001
+        t1 = f + ((re_ >> 6) ^ (re_ >> 11) ^ (re_ >> 25)) + (e ^ (c & (d ^ e))) + consts[i + 2] + words[i + 2]
+        b = (b + t1) & _U32
+        f = (t1 + ((ra >> 2) ^ (ra >> 13) ^ (ra >> 22)) + ((g & h) | (a & (g | h)))) & _U32
+        re_, ra = b * 0x100000001, f * 0x100000001
+        t1 = e + ((re_ >> 6) ^ (re_ >> 11) ^ (re_ >> 25)) + (d ^ (b & (c ^ d))) + consts[i + 3] + words[i + 3]
+        a = (a + t1) & _U32
+        e = (t1 + ((ra >> 2) ^ (ra >> 13) ^ (ra >> 22)) + ((f & g) | (h & (f | g)))) & _U32
+        re_, ra = a * 0x100000001, e * 0x100000001
+        t1 = d + ((re_ >> 6) ^ (re_ >> 11) ^ (re_ >> 25)) + (c ^ (a & (b ^ c))) + consts[i + 4] + words[i + 4]
+        h = (h + t1) & _U32
+        d = (t1 + ((ra >> 2) ^ (ra >> 13) ^ (ra >> 22)) + ((e & f) | (g & (e | f)))) & _U32
+        re_, ra = h * 0x100000001, d * 0x100000001
+        t1 = c + ((re_ >> 6) ^ (re_ >> 11) ^ (re_ >> 25)) + (b ^ (h & (a ^ b))) + consts[i + 5] + words[i + 5]
+        g = (g + t1) & _U32
+        c = (t1 + ((ra >> 2) ^ (ra >> 13) ^ (ra >> 22)) + ((d & e) | (f & (d | e)))) & _U32
+        re_, ra = g * 0x100000001, c * 0x100000001
+        t1 = b + ((re_ >> 6) ^ (re_ >> 11) ^ (re_ >> 25)) + (a ^ (g & (h ^ a))) + consts[i + 6] + words[i + 6]
+        f = (f + t1) & _U32
+        b = (t1 + ((ra >> 2) ^ (ra >> 13) ^ (ra >> 22)) + ((c & d) | (e & (c | d)))) & _U32
+        re_, ra = f * 0x100000001, b * 0x100000001
+        t1 = a + ((re_ >> 6) ^ (re_ >> 11) ^ (re_ >> 25)) + (h ^ (f & (g ^ h))) + consts[i + 7] + words[i + 7]
+        e = (e + t1) & _U32
+        a = (t1 + ((ra >> 2) ^ (ra >> 13) ^ (ra >> 22)) + ((b & c) | (d & (b | c)))) & _U32
+    return a, b, c, d, e, f, g, h
+
+
+def _sha_expand(words, start=16):
+    for i in range(start, 64):
+        x, y = words[i - 2], words[i - 15]
+        s1 = (x >> 17) ^ (x << 15) ^ (x >> 19) ^ (x << 13) ^ (x >> 10)
+        s0 = (y >> 7) ^ (y << 25) ^ (y >> 18) ^ (y << 14) ^ (y >> 3)
+        words.append((s1 + words[i - 7] + s0 + words[i - 16]) & _U32)
+
+
+def _sha_init(data):
+    words = [0] * 14 + [int.from_bytes(data[:3], "big"), int.from_bytes(data[3:7], "big")]
+    for i in range(16, 30):
+        v = _SHA256_SCHEDULE[i - 16]
+        if i - 2 >= 14:
+            v += (_s1(words[i - 2]) ^ _SIG1_ADJ) if i == 16 else _s1(words[i - 2])
+        if i - 7 >= 14:
+            v += words[i - 7]
+        if i - 15 >= 14:
+            v += (_s0(words[i - 15]) ^ _SIG0_ADJ) if i == 29 else _s0(words[i - 15])
+        words.append(v & _U32)
+    words.append((_s1(words[28]) + words[23] + _s0(words[15]) + words[14] + _SHA256_ADJ - _SHA256_ROUND[14]) & _U32)
+    _sha_expand(words, 31)
+    working = _sha_rounds(_SHA256_STATE, words, 14)
+    return tuple((x + y) & _U32 for x, y in zip(_SHA256_INITIAL, working))
+
+
+def _sha_digest(data):
+    length = 57 + len(data)
+    pad = data[7:] + b"\x80" + b"\x00" * ((55 - length) % 64) + struct.pack(">Q", length * 8)
+    state = _sha_init(data[:7])
+    for off in range(0, len(pad), 64):
+        words = list(struct.unpack(">16I", pad[off:off + 64]))
+        _sha_expand(words)
+        working = _sha_rounds(state, words)
+        state = tuple((x + y) & _U32 for x, y in zip(state, working))
+    return struct.pack(">8I", *state)
+
+
+def _cs64(data, digest):
+    ka, kb = struct.unpack_from("<II", digest)
+    ka |= 1
+    kb |= 1
+    factors = ((ka * _CS64_F) & _U32, (kb * _CS64_F) & _U32)
+    terms = [(c * factors[i % 2]) & _U32 for i, (c, _) in enumerate(_CS64_C)]
+    offs = [o for _, o in _CS64_C]
+    padded = b"\x00" + data + b"\x00" * ((-len(b"\x00" + data)) % 4)
+    words = list(struct.unpack(f"<{len(padded) // 4}I", padded)) if padded else []
+    if len(words) % 2:
+        words.append(0)
+    for i, w in enumerate(words):
+        term = w * (ka if i % 2 == 0 else kb)
+        off = _rol16(w) * (0xEF0569FB if i % 2 == 0 else 0xC31713DB)
+        if i == 0:
+            term += _CS64_A0 * factors[0]
+            off += _CS64_A1
+        terms.append(term & _U32)
+        offs.append(off & _U32)
+    swap_acc = swap_last = state = acc = 0
+    for i in range(0, len(terms), 2):
+        x, y = terms[i], terms[i + 1]
+        t = _rol16((offs[i] + x) & _U32)
+        q = (t * 0x76F50F34) & _U32
+        swap_acc += (_rol16(q) * 0xC3EFEA97 + q) & _U32
+        t = _rol16((offs[i + 1] + y) & _U32)
+        q = (t * 0x1881CE3C) & _U32
+        swap_last = (_rol16(q) * 0x35BD1EC9 + q) & _U32
+        swap_acc = (swap_acc + swap_last) & _U32
+        state = (state * ka + x) & _U32
+        for c in (0xCF98B111, 0x87085B9F, 0x12CEB96D, 0x257E1D83):
+            state = (_rol16(state) * c) & _U32
+        acc += state
+        t = (state * kb + y) & _U32
+        for c in (0xA27416F5, 0xD38396FF):
+            t = (_rol16(t) * c) & _U32
+        state = (_rol16((_rol16(t) * 0x7C932B89) & _U32) * 0xBFA49F69) & _U32
+        acc = (acc + state) & _U32
+    return swap_last ^ state, swap_acc ^ acc
+
+
+def _sec_ms_gec():
+    ticks = time.time() + _WIN_EPOCH
+    ticks -= ticks % 300
+    ticks *= 1e9 / 100
+    raw = f"{ticks:.0f}{TRUSTED_CLIENT_TOKEN}".encode("ascii")
+    digest = _sha_digest(raw)
+    cs = struct.pack("<II", *_cs64(raw, digest)).hex().upper()
+    return f"{cs}-{digest.hex().upper()}"
+
+
+class _WS:
+    """아주 작은 웹소켓 클라이언트 (텍스트·바이너리 프레임만)"""
+
+    def __init__(self, sock, rest=b""):
+        self.s = sock
+        self.buf = rest
+
+    def _read(self, n):
+        while len(self.buf) < n:
+            chunk = self.s.recv(65536)
+            if not chunk:
+                raise IOError("ws closed")
+            self.buf += chunk
+        out, self.buf = self.buf[:n], self.buf[n:]
+        return out
+
+    def send(self, text):
+        payload = text.encode("utf-8")
+        mask = os.urandom(4)
+        head = bytearray([0x81])
+        n = len(payload)
+        if n < 126:
+            head.append(0x80 | n)
+        elif n < 65536:
+            head.append(0x80 | 126)
+            head += struct.pack(">H", n)
+        else:
+            head.append(0x80 | 127)
+            head += struct.pack(">Q", n)
+        head += mask
+        self.s.sendall(bytes(head) + bytes(b ^ mask[i % 4] for i, b in enumerate(payload)))
+
+    def recv(self, timeout=4.0):
+        self.s.settimeout(timeout)
+        while True:
+            h = self._read(2)
+            opcode = h[0] & 0x0F
+            n = h[1] & 0x7F
+            if n == 126:
+                n = struct.unpack(">H", self._read(2))[0]
+            elif n == 127:
+                n = struct.unpack(">Q", self._read(8))[0]
+            data = self._read(n)
+            if opcode == 8:
+                return "close", data
+            if opcode == 9:
+                continue
+            if opcode == 10:
+                continue
+            return ("text" if opcode == 1 else "bin"), data
+
+
+def edge_tts_mp3(text, lang="vi", voice=None, pitch=None, rate=None, timeout=4.0):
+    """린 선생님 신경망 음성 MP3 바이트. 실패하면 예외를 던진다."""
+    cfg = LINH_VOICES.get(lang) or LINH_VOICES["vi"]
+    voice = voice or cfg["voice"]
+    pitch = pitch or cfg["pitch"]
+    rate = rate or cfg["rate"]
+    text = (text or "").strip()
+    if not text:
+        raise ValueError("empty text")
+    qs = (f"TrustedClientToken={TRUSTED_CLIENT_TOKEN}&ConnectionId={uuid.uuid4().hex}"
+          f"&Sec-MS-GEC={_sec_ms_gec()}&Sec-MS-GEC-Version={_SEC_MS_GEC_VERSION}")
+    ctx = ssl.create_default_context()
+    # 365일 전에 만료된 루트 인증서를 쓰는 기기를 위해 기본 검증만 사용한다
+    sock = socket.create_connection((_WSS_HOST, 443), timeout=timeout)
+    try:
+        s = ctx.wrap_socket(sock, server_hostname=_WSS_HOST)
+        key = base64.b64encode(os.urandom(16)).decode()
+        req = (
+            f"GET {_WSS_PATH}?{qs} HTTP/1.1\r\nHost: {_WSS_HOST}\r\nUpgrade: websocket\r\n"
+            "Connection: Upgrade\r\n"
+            f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n"
+            "Pragma: no-cache\r\nCache-Control: no-cache\r\n"
+            "Origin: chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold\r\n"
+            "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0\r\n"
+            "Accept-Encoding: gzip, deflate\r\nAccept-Language: en-US,en;q=0.9\r\n"
+            f"Cookie: muid={os.urandom(16).hex().upper()};\r\n\r\n"
+        )
+        s.sendall(req.encode())
+        resp = b""
+        while b"\r\n\r\n" not in resp:
+            chunk = s.recv(4096)
+            if not chunk:
+                raise IOError("handshake closed")
+            resp += chunk
+        head, rest = resp.split(b"\r\n\r\n", 1)
+        if b" 101 " not in head.split(b"\r\n")[0] + b" ":
+            raise IOError("ws handshake refused: " + head.split(b"\r\n")[0].decode("latin1", "replace"))
+        ws = _WS(s, rest)
+        stamp = time.strftime("%a %b %d %Y %H:%M:%S GMT+0000 (Coordinated Universal Time)", time.gmtime())
+        ws.send(
+            f"X-Timestamp:{stamp}\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n"
+            '{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false",'
+            '"wordBoundaryEnabled":"true"},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}\r\n'
+        )
+        ssml = (
+            "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'>"
+            f"<voice name='{voice}'><prosody pitch='{pitch}' rate='{rate}' volume='+0%'>"
+            f"{html.escape(text[:900])}</prosody></voice></speak>"
+        )
+        ws.send(f"X-RequestId:{uuid.uuid4().hex}\r\nContent-Type:application/ssml+xml\r\n"
+                f"X-Timestamp:{stamp}Z\r\nPath:ssml\r\n\r\n{ssml}")
+        audio = bytearray()
+        deadline = time.time() + timeout + 3
+        while time.time() < deadline:
+            kind, data = ws.recv(timeout=max(0.5, deadline - time.time()))
+            if kind == "bin":
+                hlen = int.from_bytes(data[:2], "big")
+                if b"Path:audio" in data[2:2 + hlen]:
+                    audio += data[hlen + 2:]
+            elif kind == "text":
+                if b"Path:turn.end" in data:
+                    break
+            else:
+                break
+        if len(audio) < 200:
+            raise IOError("no audio")
+        return bytes(audio)
+    finally:
+        try:
+            sock.close()
+        except Exception:
+            pass
+
+
+
 # ── 로그인·곡 보관 저장소 ─────────────────────────────────────────────────
 # SUPABASE_URL 과 SUPABASE_SERVICE_ROLE_KEY 가 환경변수에 있으면 Supabase(무료 영구 DB)를 쓰고,
 # 없으면(피클 미니앱 안에서 도는 경우) 기존 로컬 SQLite 로 이어서 동작한다.
@@ -1255,15 +1580,187 @@ def search_lyrics_web(title, artist):
     return []
 
 
+# ── AI 프리토킹 (린 선생님) · 시나리오 엔진 v2 ──────────────────────────────
+AIV_SCENARIOS = {
+    "coffee": {
+        "rel": "카페 직원 ↔ 손님", "sit": "호치민 카페에서 음료 주문하기", "my": "손님", "ai": "카페 직원",
+        "open": ("Dạ em chào anh! Anh muốn uống gì hôm nay ạ?", "네 안녕하세요! 오늘 어떤 음료를 드릴까요?"),
+        "turns": [
+            ("Dạ, anh muốn uống cà phê sữa đá hay cà phê đen ạ?", "연유 아이스커피로 하시겠어요, 블랙커피로 하시겠어요?"),
+            ("Dạ vâng. Anh muốn ít đá hay nhiều đá ạ?", "네. 얼음은 적게 드릴까요, 많이 드릴까요?"),
+            ("Dạ của anh năm mươi nghìn đồng ạ. Anh trả tiền mặt hay quét mã ạ?", "총 5만 동이에요. 현금으로 하시겠어요, QR 결제로 하시겠어요?"),
+            ("Cảm ơn anh nhiều! Mời anh ngồi đợi một chút ạ.", "감사합니다! 잠시 앉아서 기다려 주세요."),
+        ],
+        "hints": [
+            ("Cho tôi một ly cà phê sữa đá nhé.", "연유 아이스커피 한 잔 주세요."),
+            ("Cho tôi ít đá thôi ạ.", "얼음은 조금만 주세요."),
+            ("Tôi trả bằng tiền mặt.", "현금으로 계산할게요."),
+        ],
+    },
+    "taxi": {
+        "rel": "그랩 기사 ↔ 승객", "sit": "그랩으로 시내 목적지까지 가기", "my": "승객", "ai": "그랩 기사",
+        "open": ("Chào anh! Anh đi đâu ạ? Anh đặt xe trên ứng dụng rồi phải không ạ?", "안녕하세요! 어디로 가시나요? 앱으로 차를 부르셨죠?"),
+        "turns": [
+            ("Dạ vâng, điểm đến của anh ở Quận 1 đúng không ạ?", "네, 목적지는 1군이 맞으세요?"),
+            ("Đường đang hơi đông, anh có muốn đi đường khác cho nhanh không ạ?", "길이 좀 막히는데, 더 빠른 길로 돌아갈까요?"),
+            ("Dạ tới rồi ạ. Tổng cộng là tám mươi nghìn đồng ạ.", "다 왔습니다. 총 8만 동이에요."),
+            ("Dạ cảm ơn anh! Chúc anh một ngày tốt lành ạ.", "감사합니다! 좋은 하루 보내세요."),
+        ],
+        "hints": [
+            ("Cho tôi đến phố đi bộ Nguyễn Huệ nhé.", "응우옌후에 보행자 거리로 가 주세요."),
+            ("Đi đường nào nhanh hơn cũng được ạ.", "더 빠른 길로 가 주세요."),
+            ("Anh cho tôi xuống ở đây là được ạ.", "여기서 내려주시면 돼요."),
+        ],
+    },
+    "food": {
+        "rel": "식당 직원 ↔ 손님", "sit": "베트남 식당에서 음식 주문하기", "my": "손님", "ai": "식당 직원",
+        "open": ("Dạ em chào anh! Anh dùng gì ạ? Hôm nay quán có phở bò và bún chả ạ.", "안녕하세요! 무엇을 드시겠어요? 오늘 소고기 쌀국수와 분짜가 있어요."),
+        "turns": [
+            ("Dạ anh muốn một tô lớn hay tô nhỏ ạ?", "큰 그릇으로 드릴까요, 작은 그릇으로 드릴까요?"),
+            ("Anh có ăn được rau thơm và ớt không ạ?", "향채와 고추는 드실 수 있으세요?"),
+            ("Dạ đồ uống thì anh dùng trà đá hay nước cam ạ?", "음료는 얼음차로 하시겠어요, 오렌지주스로 하시겠어요?"),
+            ("Dạ món của anh ra ngay ạ. Chúc anh ăn ngon miệng!", "음식 바로 나갑니다. 맛있게 드세요!"),
+        ],
+        "hints": [
+            ("Cho tôi một tô phở bò, tô lớn nhé.", "소고기 쌀국수 큰 그릇으로 주세요."),
+            ("Tôi không ăn được cay ạ.", "저는 매운 걸 못 먹어요."),
+            ("Cho tôi một ly trà đá ạ.", "얼음차 한 잔 주세요."),
+        ],
+    },
+    "tiktok": {
+        "rel": "베트남 시청자 ↔ 라이브 진행자", "sit": "틱톡 라이브에서 시청자와 소통하기", "my": "라이브 진행자", "ai": "베트남 시청자",
+        "open": ("Chào mọi người! Em đang live đây ạ. Anh gửi lời chào đến khán giả Việt Nam nhé?", "여러분 안녕하세요! 라이브 중이에요. 베트남 시청자에게 인사 한마디 해주세요?"),
+        "turns": [
+            ("Khán giả đang hỏi anh học tiếng Việt bao lâu rồi ạ?", "시청자들이 베트남어 배운 지 얼마나 됐는지 물어봐요."),
+            ("Mọi người muốn nghe anh hát một câu tiếng Việt đó ạ!", "다들 베트남어로 한 소절 들려달래요!"),
+            ("Anh có muốn hẹn gặp khán giả ở Việt Nam không ạ?", "베트남에서 시청자들을 만날 계획 있으세요?"),
+            ("Cảm ơn anh đã lên sóng cùng em! Hẹn gặp lại mọi người ạ.", "함께해 주셔서 감사합니다! 다음에 또 만나요."),
+        ],
+        "hints": [
+            ("Xin chào các bạn Việt Nam! Tôi rất vui được gặp các bạn.", "베트남 여러분 안녕하세요! 만나서 반가워요."),
+            ("Tôi đang học tiếng Việt mỗi ngày ạ.", "저는 매일 베트남어를 공부하고 있어요."),
+            ("Cảm ơn các bạn đã xem live nhé!", "라이브 봐주셔서 감사해요!"),
+        ],
+    },
+    "hotel": {
+        "rel": "호텔 프런트 ↔ 투숙객", "sit": "호텔 체크인하고 조식 문의하기", "my": "투숙객", "ai": "호텔 프런트",
+        "open": ("Dạ em chào anh! Anh cho em xem giấy tờ và mã đặt phòng ạ.", "안녕하세요! 신분증과 예약 번호를 보여주세요."),
+        "turns": [
+            ("Dạ phòng của anh ở tầng bảy, nhìn ra biển ạ.", "객실은 7층이고 바다가 보여요."),
+            ("Bữa sáng từ sáu giờ đến chín giờ ạ. Anh muốn ăn lúc mấy giờ ạ?", "조식은 6시부터 9시까지예요. 몇 시에 드시겠어요?"),
+            ("Anh có cần thêm khăn tắm hay nước suối không ạ?", "수건이나 생수 더 필요하세요?"),
+            ("Dạ nếu cần gì anh cứ gọi lễ tân ạ. Chúc anh nghỉ ngơi vui vẻ!", "필요한 게 있으면 프런트로 연락 주세요. 편히 쉬세요!"),
+        ],
+        "hints": [
+            ("Tôi đã đặt phòng rồi ạ.", "예약해 두었어요."),
+            ("Bữa sáng ở đâu ạ?", "조식은 어디서 먹나요?"),
+            ("Cho tôi thêm một chai nước ạ.", "물 한 병 더 주세요."),
+        ],
+    },
+    "shop": {
+        "rel": "가게 점원 ↔ 손님", "sit": "시장에서 옷과 기념품 사기", "my": "손님", "ai": "가게 점원",
+        "open": ("Dạ em chào anh! Anh xem áo dài hay đồ lưu niệm ạ?", "안녕하세요! 아오자이 보세요, 기념품 보세요?"),
+        "turns": [
+            ("Cái này là hàng thủ công, một trăm hai mươi nghìn đồng ạ.", "이건 수공예품이고 12만 동이에요."),
+            ("Anh muốn màu khác không ạ? Em có màu xanh và màu hồng ạ.", "다른 색 원하세요? 파란색과 분홍색이 있어요."),
+            ("Nếu anh lấy hai cái em giảm cho anh hai mươi nghìn ạ.", "두 개 사시면 2만 동 깎아 드릴게요."),
+            ("Dạ em gói lại cho anh nhé. Cảm ơn anh nhiều ạ!", "포장해 드릴게요. 감사합니다!"),
+        ],
+        "hints": [
+            ("Cái này bao nhiêu tiền ạ?", "이거 얼마예요?"),
+            ("Đắt quá, giảm giá cho tôi nhé.", "너무 비싸요, 좀 깎아 주세요."),
+            ("Tôi lấy cái này ạ.", "이거로 할게요."),
+        ],
+    },
+}
+
+AIV_DEFAULT = {
+    "rel": "베트남어 선생님 ↔ 학습자", "sit": "자유 대화", "my": "학습자", "ai": "베트남어 선생님",
+    "open": ("Chào anh! Chúng ta bắt đầu nhé. Anh thử nói một câu tiếng Việt xem ạ?", "안녕하세요! 시작해 볼까요. 베트남어로 한 문장 말해 볼래요?"),
+    "turns": [
+        ("Hay quá! Anh nói lại câu đó chậm hơn một chút nhé.", "좋아요! 그 문장을 조금 천천히 다시 말해볼래요?"),
+        ("Dạ em hiểu rồi. Anh muốn hỏi em điều gì nữa ạ?", "이해했어요. 저에게 더 물어보고 싶은 게 있나요?"),
+        ("Anh nói tiếng Việt ngày càng tốt đó ạ!", "베트남어가 점점 좋아지고 있어요!"),
+        ("Cảm ơn anh! Mình luyện thêm một câu nữa nhé.", "감사합니다! 한 문장만 더 연습해 봐요."),
+    ],
+    "hints": [
+        ("Xin chào, tôi là người Hàn Quốc.", "안녕하세요, 저는 한국 사람이에요."),
+        ("Anh nói chậm hơn một chút được không ạ?", "조금 천천히 말해 줄 수 있나요?"),
+        ("Tôi muốn học tiếng Việt mỗi ngày.", "저는 매일 베트남어를 배우고 싶어요."),
+    ],
+}
+
+AIV_VI_MARK = re.compile(r"[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]", re.I)
+
+
 @app.post("/api/ai_chat")
 def ai_chat():
+    """AI 프리토킹: 시나리오별 첫 인사·대사·추천 답변 + 사용자 문장 교정 피드백."""
     body = request.get_json(silent=True) or {}
-    relation = (body.get("relation") or "틱톡 팬 ↔ 한국 가수").strip()
-    situation = (body.get("situation") or "틱톡 라이브 소통").strip()
-    my_role = (body.get("my_role") or "한국 보컬 케이").strip()
-    ai_role = (body.get("ai_role") or "베트남 팬").strip()
+    sc_id = (body.get("scenario") or "").strip()
+    sc = AIV_SCENARIOS.get(sc_id) or AIV_DEFAULT
+    relation = (body.get("relation") or sc["rel"]).strip()
+    situation = (body.get("situation") or sc["sit"]).strip()
+    my_role = (body.get("my_role") or sc["my"]).strip()
+    ai_role = (body.get("ai_role") or sc["ai"]).strip()
     user_text = (body.get("user_text") or "").strip()
-    turn_idx = int(body.get("turn_idx") or 0)
+    try:
+        turn_idx = int(body.get("turn_idx") or 0)
+    except (TypeError, ValueError):
+        turn_idx = 0
+    turns = sc["turns"]
+    hints = [list(h) for h in sc["hints"]]
+
+    # 0) 따라말하기 발음 피드백 — 목표 문장(target)과 인식된 말(heard)을 비교해 린 선생님 코멘트
+    if (body.get("kind") or "").strip() == "pron":
+        import unicodedata
+
+        def _pw(s):
+            s = re.sub(r"[.,!?…~\"'“”‘’]", " ", (s or "").lower())
+            return [w for w in s.split() if w]
+
+        def _bare(w):
+            w = unicodedata.normalize("NFD", w)
+            w = "".join(ch for ch in w if not unicodedata.combining(ch))
+            return w.replace("đ", "d")
+
+        tgt = _pw(body.get("target") or "")
+        hrd = _pw(body.get("heard") or user_text or "")
+        hrd_b = [_bare(w) for w in hrd]
+        ok_w, near_w, miss_w = [], [], []
+        for w in tgt:
+            if w in hrd:
+                ok_w.append(w)
+            elif _bare(w) in hrd_b:
+                near_w.append(w)
+            else:
+                miss_w.append(w)
+        pct = int(round((len(ok_w) + len(near_w)) * 100 / len(tgt))) if tgt else 0
+        focus_w = (miss_w + near_w)[:3]
+        focus = focus_w[0] if focus_w else ""
+        if pct >= 100 and not focus_w:
+            fb_txt = "정말 완벽해요! 발음도 성조도 원어민 같아요. 이 문장은 이제 자신 있게 말해도 되겠는데요?"
+            tip = "다음 문장에도 도전해 볼까요?"
+        elif pct >= 80:
+            if near_w and not miss_w:
+                fb_txt = f"정말 잘했어요! 단어는 다 맞혔는데 '{near_w[0]}'처럼 성조가 있는 단어는 성조를 또박또박 살려 볼까요?"
+                tip = "성조가 빠진 단어: " + ", ".join(near_w[:3])
+            else:
+                fb_txt = f"정말 잘했어요! '{focus}' 발음만 한 번 더 같이 해 볼까요?"
+                tip = "조금 아쉬운 단어: " + ", ".join(focus_w)
+        elif pct >= 60:
+            fb_txt = f"아쉬워요, 거의 다 왔어요! '{focus}' 부분만 성조를 살짝 더 신경 써서 한 번 더 따라해 봐요!"
+            tip = "다시 들을 단어: " + ", ".join(focus_w)
+        elif pct >= 30:
+            fb_txt = f"좋아요, 조금씩 들려요! '{focus}' 부분을 한 번 더 천천히 따라해 봐요!"
+            tip = "다시 들을 단어: " + ", ".join(focus_w)
+        else:
+            fb_txt = "괜찮아요, 처음엔 다 그래요! 제가 정답 문장을 천천히 다시 들려줄게요. 한 번 더 따라해 봐요!"
+            tip = "정답 문장을 린 선생님 목소리로 들려줄게요."
+        return jsonify(ok=True, engine="linh_pron", pron=True, feedback=fb_txt, tip=tip,
+                       score=pct, missing=miss_w[:4], tone=near_w[:4],
+                       target=(body.get("target") or "").strip(),
+                       heard=(body.get("heard") or user_text or "").strip())
 
     def ko_to_vi(txt):
         try:
@@ -1277,94 +1774,68 @@ def ai_chat():
                 return "".join(seg[0] for seg in (r.json()[0] or []) if seg and seg[0])
         except Exception:
             pass
-        return txt
+        return ""
 
     def vi_to_ko(txt):
-        return translate_batch_vi_to_ko([txt])[0] if txt else ""
+        try:
+            return translate_batch_vi_to_ko([txt])[0] if txt else ""
+        except Exception:
+            return ""
 
-    # Scenario script pools tailored by situation keyword
-    if "공연" in situation or "미팅" in situation or "기획" in relation:
-        ai_turns = [
-            ("Chào anh Kei! Tôi rất ấn tượng với giọng hát của anh. Anh có kế hoạch biểu diễn ở Việt Nam chưa?", "케이 님 안녕하세요! 목소리가 정말 인상적이에요. 베트남 공연 계획 있으신가요?"),
-            ("Nếu chúng tôi mời anh hát khách mời tại TP.HCM tháng sau, anh thấy thế nào?", "다음 달 호치민 무대에 게스트로 초대하면 어떠실까요?"),
-            ("Tuyệt vời! Anh muốn hát bài tiếng Việt nào trên sân khấu cùng khán giả?", "좋아요! 무대에서 관객들과 어떤 베트남 노래를 부르고 싶으세요?"),
-        ]
-        hints = [
-            ("Tôi rất sẵn sàng! Nếu có cơ hội, tôi muốn hát ở Sài Gòn.", "저는 준비되어 있어요! 기회가 되면 사이공에서 노래하고 싶어요."),
-            ("Chúng ta có thể bàn thêm về lịch trình và bài hát nhé.", "일정과 곡에 대해 더 이야기 나눠볼 수 있어요."),
-        ]
-    elif "카페" in situation or "식당" in situation or "주문" in situation:
-        ai_turns = [
-            ("Xin chào quý khách! Hôm nay anh muốn dùng món gì ạ?", "어서 오세요 손님! 오늘 어떤 메뉴 드시겠어요?"),
-            ("Dạ có ngay ạ! Anh muốn uống ít đá hay bình thường ạ?", "네 바로 준비해 드릴게요! 얼음은 적게 드릴까요, 보통으로 드릴까요?"),
-            ("Tổng cộng của anh hết năm mươi nghìn đồng. Anh dùng tiền mặt hay chuyển khoản?", "총 5만 동입니다. 현금으로 하시겠어요, 계좌이체로 하시겠어요?"),
-        ]
-        hints = [
-            ("Cho tôi một ly cà phê sữa đá ít ngọt nhé.", "연유 아이스 커피 덜 달게 한 잔 주세요."),
-            ("Tôi trả bằng tiền mặt. Cảm ơn bạn!", "현금으로 계산할게요. 감사합니다!"),
-        ]
-    else:
-        ai_turns = [
-            ("Chào anh Kei! Hôm nay anh khỏe không? Tối nay anh định hát bài gì thế?", "케이 오빠 안녕하세요! 오늘 컨디션 어떠세요? 오늘 밤엔 무슨 노래 부르실 거예요?"),
-            ("Em thích nghe giọng trầm ấm của anh lắm! Anh học tiếng Việt lâu chưa?", "오빠의 중저음 따뜻한 목소리 너무 좋아요! 베트남어 배우신 지 오래됐나요?"),
-            ("Bao giờ anh ra bài hát tiếng Việt mới vậy? Tụi em hóng lắm luôn!", "언제 새 베트남어 곡 나오나요? 저희 진짜 손꼽아 기다리고 있어요!"),
-        ]
-        hints = [
-            ("Hôm nay tôi rất vui! Cảm ơn bạn đã vào xem live nhé.", "오늘 기분 정말 좋아요! 라이브 보러 와줘서 고마워요."),
-            ("Tôi đang luyện hát mỗi ngày để sớm ra mắt bài mới.", "신곡을 빨리 내려고 매일 노래 연습하고 있어요."),
-        ]
+    def out(**kw):
+        base = dict(ok=True, engine="aiv2", scenario=sc_id or "default",
+                    relation=relation, situation=situation,
+                    my_role=my_role, ai_role=ai_role,
+                    feedback="", better_vi="", better_ko="", hints=hints,
+                    reply_vi="", reply_ko="")
+        base.update(kw)
+        return jsonify(base)
 
+    # 1) 대화 시작 → 시나리오 첫 인사
     if user_text == "__START__":
-        vi, ko = ai_turns[0]
-        return jsonify(
-            ok=True,
-            feedback="",
-            better_vi="",
-            better_ko="",
-            hints=hints,
-            reply_vi=vi,
-            reply_ko=ko,
-        )
+        vi, ko = sc["open"]
+        return out(reply_vi=vi, reply_ko=ko)
 
-    is_dont_know = any(k in user_text.lower() for k in ("모르겠", "힌트", "모름", "어떻게", "도와줘", "hint", "help", "?")) and len(user_text) < 20
+    # 2) 도움 요청
+    is_dont_know = any(k in user_text.lower() for k in ("모르겠", "힌트", "모름", "도와줘", "hint", "help")) or user_text.strip() in ("?", "??")
     if is_dont_know:
-        return jsonify(
-            ok=True,
-            feedback="💡 괜찮아! 이럴 땐 아래 추천 문장 중 하나를 눌러서 소리 먼저 듣고 그대로 따라 말해 봐!",
-            better_vi=hints[0][0],
-            better_ko=hints[0][1],
-            hints=hints,
-            reply_vi="",
-            reply_ko="",
+        h = hints[turn_idx % len(hints)]
+        return out(feedback="괜찮아! 아래 추천 문장을 눌러 소리를 먼저 듣고 그대로 따라 말해 봐.",
+                   better_vi=h[0], better_ko=h[1])
+
+    nxt = turns[turn_idx % len(turns)]
+    h = hints[turn_idx % len(hints)]
+
+    # 3) 한국어로 답한 경우 → 베트남어 표현 제안
+    if re.search(r"[가-힣]", user_text):
+        converted = ko_to_vi(user_text)
+        return out(
+            feedback="한국어로 말한 내용을 베트남어로 바꾸면 이렇게 말할 수 있어! 성조 살려서 따라 읽어 봐.",
+            better_vi=converted or h[0],
+            better_ko=user_text,
+            reply_vi=nxt[0], reply_ko=nxt[1],
         )
 
-    has_ko = bool(re.search(r"[가-힣]", user_text))
-    if has_ko:
-        converted = ko_to_vi(user_text)
-        feedback = f"🗣️ 방금 한국어로 말한 내용을 베트남어로 바꾸면 이렇게 표현할 수 있어! (성조 살려서 소리 내어 따라 읽어 봐!)"
-        better_vi = converted
-        better_ko = user_text
-    else:
-        back_ko = vi_to_ko(user_text)
-        polished = ko_to_vi(back_ko) if back_ko else user_text
-        if polished.lower().strip(".!? ") == user_text.lower().strip(".!? "):
-            feedback = f"👏 자연스러운 베트남어 문장이야! ('{back_ko}') 끝 성조만 또렷하게 마무리하면 완벽해."
-            better_vi = user_text + (" nhé!" if "nhé" not in user_text.lower() else "")
-            better_ko = back_ko
-        else:
-            feedback = f"👍 뜻은 잘 통했어! ('{back_ko}') 원어민처럼 더 자연스럽게 다듬으면 아래 문장도 좋아."
-            better_vi = polished
-            better_ko = back_ko
-
-    nxt = ai_turns[(turn_idx + 1) % len(ai_turns)]
-    return jsonify(
-        ok=True,
-        feedback=feedback,
-        better_vi=better_vi,
-        better_ko=better_ko,
-        hints=hints,
-        reply_vi=nxt[0],
-        reply_ko=nxt[1],
+    # 4) 베트남어로 답한 경우 → 뜻 확인 + 표현 다듬기
+    back_ko = vi_to_ko(user_text)
+    label = (" (" + back_ko + ")") if back_ko else ""
+    if not AIV_VI_MARK.search(user_text):
+        return out(
+            feedback="성조 기호 없이 입력했어. 같은 글자도 성조에 따라 뜻이 달라지니 기호까지 넣어 보자!" + label,
+            better_vi=h[0], better_ko=h[1],
+            reply_vi=nxt[0], reply_ko=nxt[1],
+        )
+    polite = re.search(r"(ạ|nhé|nhá|ơi|dạ)\b", user_text, re.I) is not None
+    if polite:
+        return out(
+            feedback="자연스러운 베트남어야! 공손한 말투까지 좋았어." + label,
+            better_vi="", better_ko="",
+            reply_vi=nxt[0], reply_ko=nxt[1],
+        )
+    return out(
+        feedback="뜻은 잘 통했어! 끝에 'ạ' 나 'nhé' 를 붙이면 원어민처럼 더 자연스러워져." + label,
+        better_vi="", better_ko="",
+        reply_vi=nxt[0], reply_ko=nxt[1],
     )
 
 
@@ -1733,34 +2204,84 @@ def get_title_ko():
 
 @app.get("/api/tts")
 def tts():
+    """🎀 린 선생님 목소리 — 앱의 모든 음성이 이 한 곳을 거친다.
+
+    1순위: 마이크로소프트 엣지 신경망 음성(20세 베트남 여성 HoaiMy, pitch +18Hz / rate +8%)
+    2순위: 구글 번역 음성(여성) — 신경망 음성이 잠시 응답하지 않을 때
+    두 음성 모두 tts_cache 에 남겨 다음 요청은 곧바로 재생된다.
+    """
     q = (request.args.get("q") or "").strip()[:180]
     lang = (request.args.get("lang") or "vi").strip()
     if lang not in ("vi", "ko", "en"):
         lang = "vi"
     if not q:
         return Response(b"", status=400)
-    key = f"{lang}:{q}"
+    voice = (request.args.get("v") or "").strip() or None
+    key = f"{_TTS_TAG}:{lang}:{voice or ''}:{q}"
     conn = get_db()
-    row = conn.execute("SELECT mp3 FROM tts_cache WHERE k = ?", (key,)).fetchone()
-    if row and row[0]:
+    try:
+        row = conn.execute("SELECT mp3 FROM tts_cache WHERE k = ?", (key,)).fetchone()
+        if row and row[0]:
+            return Response(row[0], mimetype="audio/mpeg",
+                            headers={"Cache-Control": "public, max-age=2592000"})
+    except Exception:
+        pass
+    # 1) 린 선생님 신경망 음성 (요청 한도 10초 안에 끝나도록 전체 시간을 묶어 둔다)
+    t_start = time.time()
+    try:
+        mp3 = edge_tts_mp3(q, lang, voice=voice, timeout=3.5)
+    except Exception:
+        mp3 = None
+    if not mp3 and (time.time() - t_start) < 4.6:
+        # 아주 잠깐 끊기는 경우가 있어 한 번 더 시도한다
+        try:
+            time.sleep(0.2)
+            mp3 = edge_tts_mp3(q, lang, voice=voice, timeout=2.4)
+        except Exception:
+            mp3 = None
+    if mp3:
+        try:
+            conn.execute("INSERT OR REPLACE INTO tts_cache (k, mp3) VALUES (?, ?)", (key, mp3))
+            conn.commit()
+        except Exception:
+            pass
         conn.close()
-        return Response(row[0], mimetype="audio/mpeg")
+        return Response(mp3, mimetype="audio/mpeg",
+                        headers={"Cache-Control": "public, max-age=2592000"})
+    # 2) 구글 음성(여성)으로 이어 읽기 — 소리가 끊기지 않게
+    gkey = f"g:{lang}:{q}"
+    try:
+        row = conn.execute("SELECT mp3 FROM tts_cache WHERE k = ?", (gkey,)).fetchone()
+        if row and row[0]:
+            conn.close()
+            return Response(row[0], mimetype="audio/mpeg")
+    except Exception:
+        pass
     try:
         r = requests.get(
             "https://translate.google.com/translate_tts",
             params={"ie": "UTF-8", "client": "tw-ob", "tl": lang, "q": q},
             headers=UA,
-            timeout=6,
+            timeout=4,
         )
         if r.status_code == 200 and len(r.content) > 200:
-            conn.execute("INSERT OR REPLACE INTO tts_cache (k, mp3) VALUES (?, ?)", (key, r.content))
-            conn.commit()
+            try:
+                conn.execute("INSERT OR REPLACE INTO tts_cache (k, mp3) VALUES (?, ?)", (gkey, r.content))
+                conn.commit()
+            except Exception:
+                pass
             conn.close()
             return Response(r.content, mimetype="audio/mpeg")
     except Exception:
         pass
     conn.close()
     return Response(b"", status=502)
+
+
+@app.get("/api/tts_voice")
+def tts_voice():
+    """앱이 '지금 어떤 린 선생님 목소리로 읽는지' 확인할 수 있는 안내용."""
+    return jsonify(ok=True, tag=_TTS_TAG, voices=LINH_VOICES)
 
 
 @app.post("/api/analyze")
