@@ -3445,6 +3445,17 @@ window.VN_LINH_VOICE = { pitch: 1.32, rateBoost: 1.05, audioPitch: 1.11, tag: "l
     }
     next();
   }
+  /* 미리 받기: 화면에 곧 나올 문장을 미리 서버 캐시에 담아 둔다(첫 재생이 빨라진다) */
+  function prefetch(text, lang) {
+    var urls = ttsUrls(text, lang);
+    if (!urls.length) return;
+    try {
+      var p = fetch(urls[0], { mode: "no-cors", cache: "force-cache" });
+      if (p && typeof p.catch === "function") p.catch(function () {});
+    } catch (e) {}
+  }
+  window.vnLinhPrefetch = prefetch;
+
   window.vnLinhPlay = playText;
 
   /* 고정 MP3(내장 원어민 음성·구글 음성) 재생 — 같은 재생기, 같은 톤 */
@@ -3476,6 +3487,25 @@ window.VN_LINH_VOICE = { pitch: 1.32, rateBoost: 1.05, audioPitch: 1.11, tag: "l
   };
   window.vnLinhTone = function (a, rate) { applyTone(a, rate, LV.audioPitch); };
   window.vnLinhPickVoice = pickVoice;
+
+  /* 따라말하기를 시작하면, 말하는 동안 자주 쓰는 한국어 코멘트를 미리 받아 둔다.
+     (한 번에 몰아 요청하지 않고 1.2초 간격으로 하나씩) */
+  var warmed = false;
+  window.vnLinhWarmFeedback = function () {
+    if (warmed) return;
+    warmed = true;
+    var lines = [
+      "정말 완벽해요! 발음도 성조도 아주 좋아요.",
+      "정말 잘했어요! 단어는 다 맞혔어요. 성조만 한 번 더 살려 볼게요.",
+      "정말 잘했어요! 한 단어만 더 정확하게 해 볼게요.",
+      "아쉬워요, 거의 다 왔어요! 다시 한 번 천천히 따라해 봐요.",
+      "좋아요, 조금씩 들려요! 제가 다시 들려줄게요. 천천히 따라해 보세요.",
+      "괜찮아요, 처음엔 다 그래요. 제가 정답을 천천히 들려줄게요. 한 번 더 따라해 봐요."
+    ];
+    for (var i = 0; i < lines.length; i++) {
+      (function (t, delay) { setTimeout(function () { prefetch(t, "ko"); }, delay); })(lines[i], i * 1200);
+    }
+  };
 })();
 
 // Audio playback (bundled native MP3 first, SpeechSynthesis fallback)
@@ -3715,6 +3745,7 @@ function prShowLinhFeedback(fb, info) {
   if (bReplay) bReplay.onclick = (e) => { e.preventDefault(); prVoiceSay(lf.say); };
   if (bTarget) bTarget.onclick = (e) => { e.preventDefault(); prVoiceSay([{ text: info.target || "", lang: "vi", rate: 0.8 }]); };
   /* ① 한국어 코멘트 → ② 틀린 단어·목표 문장을 린 선생님 목소리로 자동 재생 */
+  try { if (window.vnLinhPrefetch && info.target) window.vnLinhPrefetch(info.target, "vi"); } catch (e) {}
   prVoiceSay(lf.say);
   /* 온라인(공개 웹·미니앱 백엔드)이 응답하면 말풍선을 더 구체적인 피드백으로 다듬는다 */
   prAskLinhOnline(info).then(d => { if (d) prApplyOnlineFeedback(fb, seq, d); });
@@ -4072,6 +4103,8 @@ function checkPronunciation(targetVi, feedbackEl, phraseId, tipText) {
   feedbackEl.classList.remove("paused");
   feedbackEl.classList.add("recording");
   prHeard(feedbackEl, "듣고 있어요 · 베트남어로 말해보세요", "hint");
+  try { if (window.vnLinhWarmFeedback) window.vnLinhWarmFeedback(); } catch (e) {}
+  try { if (window.vnLinhPrefetch) window.vnLinhPrefetch(targetVi, "vi"); } catch (e) {}
   prListenStart();
   prStopTimer();
   __prV.timer = setInterval(() => {
