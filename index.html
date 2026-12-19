@@ -3304,6 +3304,18 @@ function speakVi(text, rate = 1.0, feedbackEl = null) {
   }
 }
 
+/* ══════════════════════════════════════════════════════════════════
+   발음 테스트 (따라말하기) — 린 선생님 AI 탭과 같은 방식으로 통일
+   · SpeechRecognition(vi-VN) continuous + interim 실시간 인식
+   · 상태 안내 박스(듣고 있어요 · 베트남어로 말해보세요) + 인디고 파형 녹음 바
+     🗑 취소 | ⏸ 일시정지·재개 / 파형 / 타이머 | ➤ 채점(전송)
+   · 음성 인식을 쓸 수 없거나 권한이 막히면 키보드 입력 보조 카드로 전환
+   ══════════════════════════════════════════════════════════════════ */
+
+function escapePronHtml(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+}
+
 function gradePronunciation(targetVi, heard, attempt, feedbackEl, phraseId, tipText) {
   const clean = s => s.toLowerCase().replace(/[.,!?]/g, "").trim();
   const targetWords = clean(targetVi).split(/\s+/).filter(Boolean);
@@ -3316,8 +3328,8 @@ function gradePronunciation(targetVi, heard, attempt, feedbackEl, phraseId, tipT
     if (ok) matched += 1;
     const label = origWords[i] || tw;
     return ok
-      ? `<span style="color:var(--ok);font-weight:700;">${label}</span>`
-      : `<span style="color:var(--bad);text-decoration:underline;font-weight:700;">${label}</span>`;
+      ? `<span class="pr-w ok">${label}</span>`
+      : `<span class="pr-w bad">${label}</span>`;
   }).join(" ");
 
   const pct = targetWords.length ? Math.round((matched / targetWords.length) * 100) : 0;
@@ -3327,161 +3339,310 @@ function gradePronunciation(targetVi, heard, attempt, feedbackEl, phraseId, tipT
   }
   const resultEl = feedbackEl.querySelector(".pron-result") || feedbackEl;
   resultEl.innerHTML = `
-    <div style="margin-top:8px;padding:10px;border-radius:10px;background:var(--surface-2);border:1px solid ${passed ? '#10b981' : '#f59e0b'};">
-      <div style="font-weight:800;font-size:13px;color:${passed ? 'var(--ok)' : 'var(--warn)'};">
-        ${passed ? `🎉 PASS! (${pct}% 일치 · ${attempt}차 도전 성공!)` : `🔄 ${attempt}차 도전: ${pct}% 일치 (80% 이상 통과!)`}
+    <div class="pr-res ${passed ? "pass" : "retry"}">
+      <div class="pr-res-hd">${passed ? `🎉 PASS! (${pct}% 일치 · ${attempt}차 도전 성공!)` : `🔄 ${attempt}차 도전: ${pct}% 일치 (80% 이상 통과!)`}</div>
+      <div class="pr-res-body">
+        <div class="pr-res-heard"><b>인식된 말</b> “${escapePronHtml(heard)}”</div>
+        <div class="pr-res-words"><b>단어별 피드백</b> ${wordHtml}</div>
       </div>
-      <div style="margin-top:6px;font-size:12.5px;line-height:1.5;">
-        <div><b>인식된 말:</b> "${heard}"</div>
-        <div style="margin-top:4px;"><b>단어별 피드백:</b> ${wordHtml}</div>
-      </div>
-      ${!passed ? `<div style="margin-top:6px;font-size:12px;color:var(--warn);">💡 빨간 밑줄 단어의 성조를 <b>0.75x 천천히</b>로 다시 듣고 될 때까지 도전해 봐! (${tipText || ''})</div>` : `<div style="margin-top:6px;font-size:12px;color:var(--ok);">완벽해! 다음 문장도 도전해 보자 💪</div>`}
+      ${!passed ? `<div class="pr-res-tip">💡 빨간 밑줄 단어의 성조를 <b>0.75x 천천히</b>로 다시 듣고 될 때까지 도전해 봐! ${escapePronHtml(tipText || "")}</div>` : `<div class="pr-res-tip ok">완벽해! 다음 문장도 도전해 보자 💪</div>`}
     </div>
   `;
 }
 
 function showFallbackPronTester(targetVi, feedbackEl, phraseId, tipText, reasonMsg) {
+  if (!feedbackEl) return;
   const gUrl = `https://translate.google.com/?sl=vi&tl=ko&op=translate&text=${encodeURIComponent(targetVi)}`;
-  let attempt = 0;
   feedbackEl.classList.add("show");
+  feedbackEl.classList.remove("recording", "paused");
   feedbackEl.innerHTML = `
-    <div style="font-size:12.5px;line-height:1.5;">
-      <div>🎙️ <b>발음 테스트</b> · ${reasonMsg}</div>
-      <div style="margin-top:4px;color:var(--muted);">안드로이드 키보드 <b>🎤 마이크(베트남어)</b>로 아래 칸에 말하고 <b>채점하기</b>를 누르면 단어별 피드백을 해줄게!</div>
-      <div style="display:flex;gap:6px;margin-top:8px;">
-        <input type="text" class="pron-input" placeholder="키보드 🎤 마이크로 말하기..." style="flex:1;min-width:0;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;">
-        <button class="btn primary pron-grade-btn" type="button">채점하기</button>
+    <div class="pr-fb">
+      <div class="pr-fb-title">🎙️ 발음 테스트</div>
+      <div class="pr-fb-why">${escapePronHtml(reasonMsg)}</div>
+      <div class="pr-fb-desc">안드로이드 키보드 <b>🎤 마이크(베트남어)</b>로 아래 칸에 말하고 <b>채점하기</b>를 누르면 단어별 피드백을 해줄게!</div>
+      <div class="pr-fb-row">
+        <input type="text" class="pron-input" placeholder="키보드 🎤 마이크로 말하기..." autocomplete="off" enterkeyhint="done">
+        <button class="pron-grade-btn" type="button">채점하기</button>
       </div>
-      <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">
-        <button class="btn pron-retry-mic" type="button">🎙️ 마이크 다시 연결</button>
-        <a class="btn jade" href="${gUrl}">🌐 구글 번역기에서 말하기 ↗</a>
+      <div class="pr-fb-links">
+        <button class="pr-fb-retry pron-retry-mic" type="button">🎙️ 마이크 다시 연결</button>
+        <a class="pr-fb-link" href="${gUrl}" target="_blank" rel="noopener">🌐 구글 번역기에서 말하기 ↗</a>
       </div>
-      <div class="pron-result"></div>
+      <div class="pr-result pron-result"></div>
     </div>
   `;
   const input = feedbackEl.querySelector(".pron-input");
-  feedbackEl.querySelector(".pron-grade-btn").onclick = () => {
+  const submit = () => {
     const val = (input.value || "").trim();
-    if (!val) return;
-    attempt += 1;
-    gradePronunciation(targetVi, val, attempt, feedbackEl, phraseId, tipText);
+    if (!val) { try { input.focus(); } catch (e) {} return; }
+    feedbackEl._prAttempt = (feedbackEl._prAttempt || 0) + 1;
+    gradePronunciation(targetVi, val, feedbackEl._prAttempt, feedbackEl, phraseId, tipText);
   };
+  feedbackEl.querySelector(".pron-grade-btn").onclick = submit;
+  input.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && !ev.isComposing) { ev.preventDefault(); submit(); }
+  });
   feedbackEl.querySelector(".pron-retry-mic").onclick = () => checkPronunciation(targetVi, feedbackEl, phraseId, tipText);
-
-  // 음성 인식이 없는 브라우저(삼성인터넷 등)에서도 마이크로 연습할 수 있게, 내 발음을 녹음해 비교 청취
-  if (IS_STATIC_BUILD && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder) {
-    const row = document.createElement("div");
-    row.style.cssText = "margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;";
-    const recBtn = document.createElement("button");
-    recBtn.className = "btn jade";
-    recBtn.type = "button";
-    recBtn.textContent = "🎙️ 내 발음 녹음해서 비교하기";
-    const recMsg = document.createElement("span");
-    recMsg.style.cssText = "font-size:11.5px;color:var(--muted);";
-    recBtn.onclick = () => recordMyVoice(recBtn, recMsg);
-    row.appendChild(recBtn);
-    row.appendChild(recMsg);
-    const anchor = feedbackEl.querySelector(".pron-result");
-    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(row, anchor);
-    else feedbackEl.appendChild(row);
-  }
 }
 
-// 원어민 음성 → 내 녹음 순서로 비교할 수 있게 6초 녹음 후 바로 재생
-async function recordMyVoice(btn, msg) {
-  if (btn.dataset.recording === "1") return;
-  let stream = null;
+/* ── 따라말하기 녹음 바 엔진 (린 선생님 탭과 같은 음성 인식 파이프라인) ── */
+const __prV = {
+  on: false, paused: false, rec: null, sec: 0, timer: null, fb: null,
+  target: "", phraseId: null, tipText: "", finalMap: {}, base: 0, final: "", interim: "", blocked: false
+};
+
+function prSR() {
+  try { return window.SpeechRecognition || window.webkitSpeechRecognition || null; } catch (e) { return null; }
+}
+function prFmt(sec) {
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return m + ":" + (s < 10 ? "0" : "") + s;
+}
+function prBuildWave(w) {
+  if (!w || w.childNodes.length) return;
+  for (let i = 0; i < 26; i++) w.appendChild(document.createElement("i"));
+}
+function prHeard(fb, text, kind) {
+  const h = fb && fb.querySelector(".pr-heard");
+  if (!h) return;
+  h.textContent = text || "";
+  h.className = "pr-heard" + (kind ? " " + kind : "");
+  if (text) h.classList.add("on");
+}
+function prRebuildFinal() {
+  const keys = [];
+  for (const k in __prV.finalMap) { const n = Number(k); if (!isNaN(n)) keys.push(n); }
+  keys.sort((a, b) => a - b);
+  const out = [];
+  for (let i = 0; i < keys.length; i++) {
+    const t = __prV.finalMap[keys[i]];
+    if (t) out.push(t);
+  }
+  return out.join(" ").replace(/\s+/g, " ").trim();
+}
+function prSaid() {
+  return ((__prV.final || "") + " " + (__prV.interim || "")).replace(/\s+/g, " ").trim();
+}
+function prSetTime(sec) {
+  const t = __prV.fb && __prV.fb.querySelector(".pr-time");
+  if (t) t.textContent = prFmt(sec);
+}
+function prStopTimer() {
+  if (__prV.timer) { clearInterval(__prV.timer); __prV.timer = null; }
+}
+function prListenStop() {
+  const r = __prV.rec;
+  __prV.rec = null;
+  if (!r) return;
+  try { r.onend = null; r.onerror = null; r.onresult = null; } catch (e) {}
+  try { r.stop(); } catch (e) {}
+  try { if (r.abort) r.abort(); } catch (e) {}
+}
+function prEnsureScaffold(fb) {
+  if (!fb || fb.querySelector(".pr-voice")) return;
+  fb.innerHTML = `
+    <div class="pr-heard" aria-live="polite"></div>
+    <div class="pr-voice">
+      <button class="pr-del" type="button" aria-label="녹음 취소">🗑</button>
+      <div class="pr-pill">
+        <button class="pr-pause" type="button" aria-label="일시정지"><span class="ic"></span></button>
+        <div class="pr-wave" aria-hidden="true"></div>
+        <span class="pr-time">0:00</span>
+      </div>
+      <button class="pr-send" type="button" aria-label="채점하기">➤</button>
+    </div>
+    <div class="pr-extra"></div>
+    <div class="pr-result pron-result"></div>
+  `;
+  const d = fb.querySelector(".pr-del");
+  const p = fb.querySelector(".pr-pause");
+  const s = fb.querySelector(".pr-send");
+  if (d) d.onclick = (e) => { e.preventDefault(); prClose(); };
+  if (p) p.onclick = (e) => { e.preventDefault(); prTogglePause(); };
+  if (s) s.onclick = (e) => { e.preventDefault(); prSend(); };
+  prBuildWave(fb.querySelector(".pr-wave"));
+}
+function prListenStart() {
+  const fb = __prV.fb;
+  if (!fb) return;
+  const SR = prSR();
+  if (!SR) {
+    showFallbackPronTester(__prV.target, fb, __prV.phraseId, __prV.tipText, "이 브라우저에서는 마이크 음성 인식을 쓸 수 없어요. 키보드 🎤 마이크로 대신해 보세요!");
+    return;
+  }
+  if (__prV.rec) return;
+  const base = __prV.base || 0;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const rec = new SR();
+    rec.lang = "vi-VN";
+    rec.interimResults = true;
+    rec.continuous = true;
+    rec.maxAlternatives = 1;
+    rec.onresult = (ev) => {
+      let itr = "";
+      const res = ev.results || [];
+      for (let i = 0; i < res.length; i++) {
+        const r = res[i];
+        if (!r || !r[0]) continue;
+        const txt = r[0].transcript || "";
+        /* 확정된 문장은 자리(인덱스)마다 한 번만 담는다 — 같은 말이 두 번 들어가지 않게 */
+        if (r.isFinal) __prV.finalMap[base + i] = txt.replace(/\s+/g, " ").trim();
+        else itr += " " + txt;
+      }
+      let maxKey = 0;
+      for (const k in __prV.finalMap) { const n = Number(k); if (!isNaN(n) && n >= maxKey) maxKey = n + 1; }
+      __prV.base = maxKey;
+      __prV.final = prRebuildFinal();
+      __prV.interim = String(itr || "").replace(/\s+/g, " ").trim();
+      if (__prV.final) __prV.blocked = false;
+      const shown = prSaid();
+      prHeard(fb, shown || "듣고 있어요 · 베트남어로 말해보세요", shown ? "" : "hint");
+    };
+    rec.onerror = (e) => {
+      const err = (e && e.error) || "";
+      if (err === "no-speech") {
+        prHeard(fb, prSaid() || "아직 잘 안 들려요 · 조금 크게 한 번 더 말해볼래요?", prSaid() ? "" : "hint");
+        return;
+      }
+      __prV.blocked = true;
+      prListenStop();
+      prStopTimer();
+      __prV.on = false; __prV.paused = false;
+      if (fb) fb.classList.remove("recording", "paused");
+      const why = (err === "not-allowed" || err === "service-not-allowed")
+        ? "마이크 권한이 꺼져 있어요. 주소창 옆 🔒 → 마이크 → 허용으로 바꾸고 다시 눌러 주세요."
+        : (err === "audio-capture"
+          ? "마이크를 찾지 못했어요 · 기기 마이크를 확인해 주세요."
+          : "마이크를 열지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+      showFallbackPronTester(__prV.target, fb, __prV.phraseId, __prV.tipText, why);
+    };
+    rec.onend = () => {
+      __prV.rec = null;
+      /* 크롬은 잠깐씩 인식을 끊는다 — 일시정지/취소가 아니면 이어서 듣는다 */
+      if (__prV.on && !__prV.paused && !__prV.blocked) {
+        setTimeout(() => {
+          if (__prV.on && !__prV.paused && !__prV.blocked && !__prV.rec) prListenStart();
+        }, 280);
+      }
+    };
+    rec.start();
+    __prV.rec = rec;
   } catch (e) {
-    msg.textContent = "마이크 권한을 허용해야 녹음할 수 있어요.";
+    __prV.blocked = true;
+    prListenStop();
+    prStopTimer();
+    __prV.on = false; __prV.paused = false;
+    if (fb) fb.classList.remove("recording", "paused");
+    showFallbackPronTester(__prV.target, fb, __prV.phraseId, __prV.tipText, "지금은 마이크 음성 인식을 켤 수 없어요. 키보드로 대신해 보세요.");
+  }
+}
+function prTogglePause() {
+  if (!__prV.on) return;
+  __prV.paused = !__prV.paused;
+  const fb = __prV.fb;
+  if (!fb) return;
+  fb.classList.toggle("paused", __prV.paused);
+  const p = fb.querySelector(".pr-pause");
+  if (p) p.setAttribute("aria-label", __prV.paused ? "이어서 녹음" : "일시정지");
+  const said = prSaid();
+  if (__prV.paused) {
+    prListenStop();
+    prHeard(fb, said || "일시정지했어요 · ▶ 를 누르면 이어서 들어요", said ? "" : "hint");
+  } else {
+    prHeard(fb, said || "다시 듣고 있어요…", said ? "" : "hint");
+    __prV.blocked = false;
+    prListenStart();
+  }
+}
+function prSend() {
+  if (!__prV.on) return;
+  const fb = __prV.fb;
+  if (!fb) return;
+  const said = prSaid();
+  if (!said) {
+    prHeard(fb, "아직 인식된 말이 없어요 · 다시 말해보거나 🗑 로 취소해 주세요", "warn");
     return;
   }
-  let mr = null;
-  try { mr = new MediaRecorder(stream); } catch (e) {
-    msg.textContent = "이 브라우저는 녹음을 지원하지 않아요.";
-    stream.getTracks().forEach(t => t.stop());
+  prListenStop();
+  prStopTimer();
+  __prV.on = false; __prV.paused = false;
+  fb.classList.remove("recording", "paused");
+  prHeard(fb, "");
+  fb._prAttempt = (fb._prAttempt || 0) + 1;
+  const attempt = fb._prAttempt;
+  gradePronunciation(__prV.target, said, attempt, fb, __prV.phraseId, __prV.tipText);
+  const extra = fb.querySelector(".pr-extra");
+  if (extra) {
+    extra.innerHTML = "";
+    const again = document.createElement("button");
+    again.type = "button";
+    again.className = "pr-again";
+    again.textContent = `🔄 다시 말하기 (${attempt + 1}차 도전)`;
+    again.onclick = () => checkPronunciation(__prV.target, fb, __prV.phraseId, __prV.tipText);
+    extra.appendChild(again);
+    const kb = document.createElement("button");
+    kb.type = "button";
+    kb.className = "pr-kb-link";
+    kb.textContent = "⌨️ 키보드로 입력해서 채점";
+    kb.onclick = () => showFallbackPronTester(__prV.target, fb, __prV.phraseId, __prV.tipText, "키보드로 입력해서 채점해 볼게요.");
+    extra.appendChild(kb);
+  }
+}
+function prClose() {
+  prListenStop();
+  prStopTimer();
+  const fb = __prV.fb;
+  __prV.on = false; __prV.paused = false; __prV.blocked = false;
+  __prV.sec = 0; __prV.final = ""; __prV.interim = ""; __prV.finalMap = {}; __prV.base = 0;
+  __prV.fb = null;
+  if (fb) {
+    fb.classList.remove("show", "recording", "paused");
+    fb.innerHTML = "";
+  }
+}
+function checkPronunciation(targetVi, feedbackEl, phraseId, tipText) {
+  if (!feedbackEl) return;
+  /* 다른 문장 카드가 녹음 중이면 먼저 정리한다 */
+  if (__prV.fb && __prV.fb !== feedbackEl) prClose();
+  const SR = prSR();
+  feedbackEl.classList.add("show");
+  if (!SR) {
+    prListenStop();
+    prStopTimer();
+    __prV.on = false;
+    showFallbackPronTester(targetVi, feedbackEl, phraseId, tipText, "이 브라우저에서는 마이크 음성 인식을 쓸 수 없어요. 키보드 🎤 마이크로 대신해 보세요!");
     return;
   }
-  const chunks = [];
-  let left = 6;
-  btn.dataset.recording = "1";
-  btn.textContent = `● 녹음 중… ${left}초`;
-  msg.textContent = "문장을 끝까지 읽어 보세요.";
-  mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
-  mr.onstop = () => {
-    stream.getTracks().forEach(t => t.stop());
-    btn.dataset.recording = "0";
-    btn.textContent = "🔁 다시 녹음하기";
-    if (!chunks.length) { msg.textContent = "녹음이 비었어요. 다시 시도해 주세요."; return; }
-    const url = URL.createObjectURL(new Blob(chunks, { type: chunks[0].type || "audio/webm" }));
-    const el = new Audio(url);
-    el.play().catch(() => { msg.textContent = "녹음은 됐지만 재생이 막혔어요. 버튼을 한 번 더 눌러 주세요."; });
-    msg.textContent = "내 녹음 재생 중 — 원어민 발음과 비교해 보세요.";
-  };
-  mr.start();
-  const timer = setInterval(() => {
-    left -= 1;
-    if (left > 0) { btn.textContent = `● 녹음 중… ${left}초`; }
-    else { clearInterval(timer); try { mr.stop(); } catch (e) {} }
+  /* 같은 카드에서 다시 눌렀을 때 이전 인식이 남아 있으면 정리 */
+  prListenStop();
+  prStopTimer();
+  prEnsureScaffold(feedbackEl);
+  __prV.fb = feedbackEl;
+  __prV.target = targetVi;
+  __prV.phraseId = phraseId || null;
+  __prV.tipText = tipText || "";
+  __prV.sec = 0;
+  __prV.final = ""; __prV.interim = ""; __prV.finalMap = {}; __prV.base = 0;
+  __prV.paused = false; __prV.blocked = false; __prV.on = true;
+  const extra = feedbackEl.querySelector(".pr-extra");
+  if (extra) extra.innerHTML = "";
+  const res = feedbackEl.querySelector(".pron-result");
+  if (res) res.innerHTML = "";
+  prBuildWave(feedbackEl.querySelector(".pr-wave"));
+  prSetTime(0);
+  const p = feedbackEl.querySelector(".pr-pause");
+  if (p) p.setAttribute("aria-label", "일시정지");
+  feedbackEl.classList.remove("paused");
+  feedbackEl.classList.add("recording");
+  prHeard(feedbackEl, "듣고 있어요 · 베트남어로 말해보세요", "hint");
+  prListenStart();
+  prStopTimer();
+  __prV.timer = setInterval(() => {
+    if (!__prV.on || __prV.paused) return;
+    __prV.sec += 1;
+    prSetTime(__prV.sec);
   }, 1000);
 }
-
-function checkPronunciation(targetVi, feedbackEl, phraseId, tipText) {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) {
-    showFallbackPronTester(targetVi, feedbackEl, phraseId, tipText,
-      IS_STATIC_BUILD
-        ? "이 브라우저는 음성 자동 인식을 지원하지 않아요. 크롬 앱으로 열면 마이크 자동 채점이 돼요."
-        : "피클 앱 샌드박스에서는 직접 마이크 권한이 제한돼요.");
-    return;
-  }
-  let attempt = 0;
-  const startListen = () => {
-    try {
-      const rec = new SR();
-      rec.lang = "vi-VN";
-      rec.interimResults = false;
-      rec.maxAlternatives = 1;
-      feedbackEl.classList.add("show");
-      feedbackEl.innerHTML = `
-        <div>🎙️ <b>듣는 중...</b> 지금 바로 베트남어로 읽어 봐!</div>
-        <div class="pron-result"></div>
-      `;
-      rec.onresult = (ev) => {
-        attempt += 1;
-        const heard = ev.results[0][0].transcript;
-        gradePronunciation(targetVi, heard, attempt, feedbackEl, phraseId, tipText);
-        const btnWrap = document.createElement("div");
-        btnWrap.style.marginTop = "8px";
-        btnWrap.innerHTML = `<button class="btn jade" type="button">🔄 다시 말하기 (${attempt + 1}차 도전)</button>`;
-        btnWrap.querySelector("button").onclick = startListen;
-        feedbackEl.querySelector(".pron-result").appendChild(btnWrap);
-      };
-      rec.onerror = (ev) => {
-        const code = (ev && ev.error) || "";
-        let msg = "앱 샌드박스에서 마이크 권한이 차단되었어요.";
-        if (IS_STATIC_BUILD) {
-          if (code === "not-allowed" || code === "service-not-allowed") {
-            msg = "마이크 권한이 꺼져 있어요. 주소창 옆 자물쇠 → 마이크 → 허용으로 바꾸고 다시 눌러 주세요.";
-          } else if (code === "no-speech") {
-            msg = "소리가 잘 안 들렸어요. 조금 크게, 또박또박 다시 말해 볼까요?";
-          } else if (code === "network") {
-            msg = "음성 인식 서버에 연결하지 못했어요. 전화·와이파이 상태를 확인해 주세요.";
-          } else {
-            msg = "마이크를 열지 못했어요. 잠시 뒤 다시 시도해 주세요.";
-          }
-        }
-        showFallbackPronTester(targetVi, feedbackEl, phraseId, tipText, msg);
-      };
-      rec.start();
-    } catch (e) {
-      showFallbackPronTester(targetVi, feedbackEl, phraseId, tipText, "앱 샌드박스에서 마이크 권한이 차단되었어요.");
-    }
-  };
-  startListen();
-}
-
 
 const CONV_POOLS = {"🙋 자기소개·인사||🌱 입문": [{"who": "나", "vi": "Xin chào mọi người!", "ko": "여러분 안녕하세요!", "idioms": [["xin chào", "안녕하세요"], ["mọi người", "여러분"]]}, {"who": "나", "vi": "Tôi là người Hàn Quốc.", "ko": "저는 한국 사람이에요.", "idioms": [["người Hàn Quốc", "한국 사람"]]}, {"who": "나", "vi": "Rất vui được gặp bạn.", "ko": "만나서 반가워요.", "idioms": [["rất vui", "매우 기쁘다"], ["gặp bạn", "너를 만나다"]]}, {"who": "시청자", "vi": "Chào bạn nhé!", "ko": "안녕하세요!", "idioms": []}, {"who": "나", "vi": "Tôi thích Việt Nam.", "ko": "저는 베트남을 좋아해요.", "idioms": [["thích", "좋아하다"]]}, {"who": "나", "vi": "Tôi đang học tiếng Việt.", "ko": "저는 베트남어를 배우고 있어요.", "idioms": [["học", "배우다"], ["tiếng Việt", "베트남어"]]}], "🙋 자기소개·인사||📘 초급": [{"who": "나", "vi": "Hôm nay tôi rất vui được gặp các bạn.", "ko": "오늘 여러분을 만나서 정말 기뻐요.", "idioms": [["hôm nay", "오늘"], ["các bạn", "여러분"]]}, {"who": "시청자", "vi": "Bạn thích nhạc Việt Nam không?", "ko": "베트남 노래 좋아해요?", "idioms": [["nhạc Việt Nam", "베트남 음악"]]}, {"who": "나", "vi": "Có, tôi rất thích nghe nhạc Việt.", "ko": "네, 베트남 음악 듣는 걸 정말 좋아해요.", "idioms": [["nghe nhạc", "음악을 듣다"]]}, {"who": "나", "vi": "Tôi thích hát mỗi ngày.", "ko": "저는 매일 노래하는 걸 좋아해요.", "idioms": [["hát", "노래하다"], ["mỗi ngày", "매일"]]}, {"who": "나", "vi": "Tên tôi rất dễ nhớ.", "ko": "제 이름은 기억하기 쉬워요.", "idioms": [["dễ nhớ", "기억하기 쉽다"]]}, {"who": "시청자", "vi": "Bạn nói tiếng Việt dễ thương quá.", "ko": "베트남어 말하는 게 너무 귀여워요.", "idioms": [["dễ thương", "귀엽다"]]}], "🙋 자기소개·인사||📙 중급": [{"who": "나", "vi": "Tôi tự học tiếng Việt qua các bài hát mỗi ngày.", "ko": "저는 매일 노래를 통해 혼자 베트남어를 공부해요.", "idioms": [["tự học", "독학하다"], ["bài hát", "노래"]]}, {"who": "시청자", "vi": "Bạn học tiếng Việt được bao lâu rồi?", "ko": "베트남어 공부한 지 얼마나 됐어요?", "idioms": [["bao lâu rồi", "얼마나 됐나요"]]}, {"who": "나", "vi": "Mới học thôi nhưng vì thích nên thấy rất vui.", "ko": "아직 얼마 안 됐지만 좋아해서 정말 재밌어요.", "idioms": [["mới học", "막 배우다"]]}, {"who": "나", "vi": "Tôi muốn kết bạn với nhiều người yêu âm nhạc.", "ko": "음악을 좋아하는 많은 분들과 친구가 되고 싶어요.", "idioms": [["kết bạn", "친구를 사귀다"], ["âm nhạc", "음악"]]}, {"who": "나", "vi": "Ở nhà tôi hay tập hát ballad và rock.", "ko": "집에서 발라드랑 록 노래를 자주 연습해요.", "idioms": [["tập hát", "노래 연습하다"]]}, {"who": "시청자", "vi": "Giọng bạn nghe ấm áp lắm!", "ko": "목소리가 정말 따뜻하게 들리네요!", "idioms": [["ấm áp", "따뜻한"]]}], "🙋 자기소개·인사||📕 고급": [{"who": "나", "vi": "Âm nhạc không có biên giới, dù ngôn ngữ có khác nhau.", "ko": "언어가 달라도 음악에는 국경이 없다고 생각해요.", "idioms": [["biên giới", "국경"], ["ngôn ngữ", "언어"]]}, {"who": "나", "vi": "Tôi muốn mang những giai điệu chân thành đến với các bạn.", "ko": "진심이 담긴 멜로디를 여러분께 전하고 싶어요.", "idioms": [["giai điệu", "멜로디"], ["chân thành", "진심 어린"]]}, {"who": "시청자", "vi": "Nghe bạn hát mà mình cảm nhận được cảm xúc thật.", "ko": "노래를 들으니 진심이 그대로 느껴져요.", "idioms": [["cảm nhận", "느끼다"]]}, {"who": "나", "vi": "Được giao lưu cùng mọi người buổi tối là niềm vui lớn của tôi.", "ko": "저녁에 여러분과 소통하는 게 제 큰 즐거움이에요.", "idioms": [["giao lưu", "교류하다"], ["niềm vui", "기쁨"]]}, {"who": "나", "vi": "Tôi vẫn đang rèn luyện phát âm để hát chuẩn hơn nữa.", "ko": "더 정확하게 부르려고 발음 연습을 계속하고 있어요.", "idioms": [["rèn luyện", "단련/연습하다"]]}, {"who": "시청자", "vi": "Cố lên nhé, tụi mình luôn ủng hộ bạn!", "ko": "화이팅이에요, 우리가 항상 응원할게요!", "idioms": [["ủng hộ", "응원하다"]]}], "🙋 자기소개·인사||👑 통달": [{"who": "나", "vi": "Tôi hy vọng âm nhạc sẽ trở thành cầu nối giữa chúng ta.", "ko": "음악이 우리 사이를 잇는 다리가 되기를 바랍니다.", "idioms": [["cầu nối", "다리/가교"]]}, {"who": "나", "vi": "Tôi luôn sẵn sàng hợp tác cho các dự án âm nhạc nghiêm túc.", "ko": "진정성 있는 음악 프로젝트라면 언제든 협업할 준비가 되어 있어요.", "idioms": [["hợp tác", "협업하다"], ["nghiêm túc", "진지한"]]}, {"who": "나", "vi": "Mỗi buổi live là một kỷ niệm quý giá mà tôi luôn trân trọng.", "ko": "매번의 라이브는 제가 늘 소중히 여기는 값진 추억이에요.", "idioms": [["quý giá", "값진"], ["trân trọng", "소중히 여기다"]]}, {"who": "시청자", "vi": "Chúng tôi rất mong chờ những ca khúc mới của bạn.", "ko": "앞으로 들려줄 새로운 곡들이 정말 기대돼요.", "idioms": [["mong chờ", "기대하다"]]}, {"who": "나", "vi": "Tôi muốn viết nên một chương mới trong hành trình âm nhạc của mình.", "ko": "제 음악 여정에 새로운 한 페이지를 써 내려가고 싶어요.", "idioms": [["hành trình", "여정"]]}, {"who": "나", "vi": "Cảm ơn vì đã lắng nghe câu chuyện qua từng nốt nhạc.", "ko": "음표 하나하나에 담긴 이야기를 들어주셔서 감사합니다.", "idioms": [["nốt nhạc", "음표"]]}], "👋 입장·분위기||🌱 입문": [{"who": "나", "vi": "Chào bạn mới!", "ko": "새 친구 안녕하세요!", "idioms": [["bạn mới", "새 친구"]]}, {"who": "나", "vi": "Vào đây chơi nhé!", "ko": "여기 들어와서 놀아요!", "idioms": [["vào đây", "여기 들어오다"]]}, {"who": "나", "vi": "Mọi người khỏe không?", "ko": "여러분 잘 지내시나요?", "idioms": [["khỏe không", "잘 지내나요"]]}, {"who": "시청자", "vi": "Em khỏe ạ!", "ko": "저 잘 지내요!", "idioms": []}, {"who": "나", "vi": "Ăn cơm chưa?", "ko": "밥 먹었어요?", "idioms": [["ăn cơm", "밥 먹다"]]}, {"who": "나", "vi": "Tối nay vui nhé!", "ko": "오늘 밤 즐겁게 보내요!", "idioms": [["tối nay", "오늘 밤"]]}], "👋 입장·분위기||📘 초급": [{"who": "나", "vi": "Chào mừng bạn đã vào xem live nhé.", "ko": "라이브 보러 들어오신 걸 환영해요.", "idioms": [["chào mừng", "환영하다"]]}, {"who": "나", "vi": "Bạn đang ở thành phố nào thế?", "ko": "지금 어느 도시에 계세요?", "idioms": [["thành phố", "도시"]]}, {"who": "시청자", "vi": "Mình đang ở Hà Nội.", "ko": "저는 하노이에 있어요.", "idioms": []}, {"who": "나", "vi": "Thời tiết bên đó hôm nay thế nào?", "ko": "그쪽 오늘 날씨는 어때요?", "idioms": [["thời tiết", "날씨"]]}, {"who": "나", "vi": "Bên này trời hơi lạnh một chút.", "ko": "여기는 날씨가 조금 추워요.", "idioms": [["hơi lạnh", "조금 춥다"]]}, {"who": "나", "vi": "Ngồi nghỉ và nghe nhạc cùng mình nhé.", "ko": "편히 쉬면서 같이 음악 들어요.", "idioms": [["ngồi nghỉ", "앉아 쉬다"]]}], "👋 입장·분위기||📙 중급": [{"who": "나", "vi": "Tối nay mọi người đi làm về hết chưa nào?", "ko": "오늘 밤 다들 퇴근하셨나요?", "idioms": [["đi làm về", "퇴근하다"]]}, {"who": "시청자", "vi": "Mình mới tan làm, mệt quá luôn.", "ko": "저 방금 퇴근해서 너무 피곤해요.", "idioms": [["tan làm", "퇴근하다"]]}, {"who": "나", "vi": "Vất vả rồi! Để mình hát một bài cho bạn đỡ mệt nhé.", "ko": "고생 많았어요! 피로 풀리게 노래 한 곡 불러줄게요.", "idioms": [["vất vả rồi", "고생했어요"], ["đỡ mệt", "피로가 풀리다"]]}, {"who": "나", "vi": "Ồ, lâu rồi mới thấy bạn quay lại phòng live nha!", "ko": "오, 정말 오랜만에 라이브 방에 다시 오셨네요!", "idioms": [["lâu rồi mới thấy", "오랜만이다"]]}, {"who": "나", "vi": "Mọi người đang làm gì đấy? Bình luận cho vui đi!", "ko": "다들 뭐 하고 계세요? 댓글로 같이 얘기해요!", "idioms": [["bình luận", "댓글 달다"]]}, {"who": "나", "vi": "Không khí tối nay ấm áp quá đi mất.", "ko": "오늘 밤 분위기가 정말 따뜻하네요.", "idioms": [["không khí", "분위기"]]}], "👋 입장·분위기||📕 고급": [{"who": "나", "vi": "Đêm muộn thế này, có ai đang có tâm sự gì không?", "ko": "이렇게 늦은 밤, 혹시 마음에 담아둔 이야기 있나요?", "idioms": [["tâm sự", "속마음 이야기"]]}, {"who": "나", "vi": "Hôm nay tự nhiên phòng live đông vui quá chừng!", "ko": "오늘 갑자기 라이브 방이 엄청 북적이고 즐겁네요!", "idioms": [["đông vui", "북적이고 즐겁다"]]}, {"who": "시청자", "vi": "Tại video hôm qua của bạn lên xu hướng đó!", "ko": "어제 올린 영상이 인기 급상승 탔거든요!", "idioms": [["lên xu hướng", "알고리즘 타다"]]}, {"who": "나", "vi": "Nhờ mọi người chia sẻ mà mình mới gặp được nhiều bạn thế này.", "ko": "다들 공유해 준 덕분에 이렇게 많은 분들을 만났네요.", "idioms": [["chia sẻ", "공유하다"]]}, {"who": "나", "vi": "Hãy cứ thoải mái như đang ngồi ở một quán cà phê nhỏ nhé.", "ko": "작은 카페에 앉아 있는 것처럼 편하게 즐겨주세요.", "idioms": [["thoải mái", "편안한"]]}, {"who": "나", "vi": "Âm nhạc tối nay sẽ ôm lấy trái tim đang mệt mỏi của bạn.", "ko": "오늘 밤 음악이 지친 여러분의 마음을 안아줄 거예요.", "idioms": [["ôm lấy", "감싸 안다"]]}], "👋 입장·분위기||👑 통달": [{"who": "나", "vi": "Các bạn đã sẵn sàng đắm chìm vào không gian âm nhạc chưa?", "ko": "다들 음악의 공간에 푹 빠질 준비 되셨나요?", "idioms": [["đắm chìm", "푹 빠지다"]]}, {"who": "나", "vi": "Hãy gác lại mọi âu lo hôm nay và để giai điệu dẫn lối nhé.", "ko": "오늘의 모든 걱정은 내려놓고 멜로디가 이끄는 대로 가봐요.", "idioms": [["gác lại", "내려놓다"], ["dẫn lối", "길을 이끌다"]]}, {"who": "나", "vi": "Nếu bạn tình cờ lướt qua, hãy dừng lại 30 giây lắng nghe nhé.", "ko": "혹시 우연히 지나가다 보셨다면 30초만 멈춰서 들어보세요.", "idioms": [["tình cờ", "우연히"]]}, {"who": "나", "vi": "Chào mừng bạn gia nhập đại gia đình âm nhạc của chúng ta!", "ko": "우리 음악 대가족에 합류하신 걸 진심으로 환영합니다!", "idioms": [["gia nhập", "합류하다"]]}, {"who": "나", "vi": "Cảm giác như một buổi hòa nhạc thu nhỏ giữa đêm khuya vậy.", "ko": "마치 한밤중에 열린 작은 콘서트 같은 기분이에요.", "idioms": [["hòa nhạc", "콘서트"]]}, {"who": "나", "vi": "Dù ở đâu, âm nhạc vẫn luôn kết nối tất cả chúng ta.", "ko": "어디에 있든 음악은 늘 우리 모두를 하나로 이어줍니다.", "idioms": [["kết nối", "연결하다"]]}], "🎸 노래·음향·신청곡||🌱 입문": [{"who": "나", "vi": "Alo, nghe rõ không?", "ko": "아아, 잘 들리나요?", "idioms": [["nghe rõ", "잘 들리다"]]}, {"who": "시청자", "vi": "Nghe rõ lắm!", "ko": "엄청 잘 들려요!", "idioms": []}, {"who": "나", "vi": "Tôi bắt đầu hát nhé.", "ko": "노래 시작할게요.", "idioms": [["bắt đầu", "시작하다"]]}, {"who": "나", "vi": "Bài này rất hay.", "ko": "이 노래 정말 좋아요.", "idioms": [["rất hay", "매우 좋다"]]}, {"who": "나", "vi": "Nhạc to quá không?", "ko": "반주가 너무 큰가요?", "idioms": [["to quá", "너무 크다"]]}, {"who": "나", "vi": "Chờ một chút nhé.", "ko": "잠시만 기다려 주세요.", "idioms": [["một chút", "잠깐/조금"]]}], "🎸 노래·음향·신청곡||📘 초급": [{"who": "나", "vi": "Mọi người nghe rõ giọng của tôi không?", "ko": "여러분 제 목소리가 잘 들리나요?", "idioms": [["giọng", "목소리"]]}, {"who": "시청자", "vi": "Nhạc nền hơi to một chút ạ.", "ko": "반주가 조금 큰 것 같아요.", "idioms": [["nhạc nền", "반주/배경음"]]}, {"who": "나", "vi": "Để tôi giảm âm lượng xuống nhé.", "ko": "제가 음량을 좀 줄일게요.", "idioms": [["âm lượng", "음량/볼륨"]]}, {"who": "나", "vi": "Bạn muốn nghe bài hát nào tiếp theo?", "ko": "다음엔 어떤 노래를 듣고 싶어요?", "idioms": [["tiếp theo", "다음"]]}, {"who": "시청자", "vi": "Bạn hát một bài ballad đi!", "ko": "발라드 한 곡 불러주세요!", "idioms": []}, {"who": "나", "vi": "Được rồi, để tôi mở nhạc ngay đây.", "ko": "좋아요, 바로 반주 틀어볼게요.", "idioms": [["mở nhạc", "음악을 틀다"]]}], "🎸 노래·음향·신청곡||📙 중급": [{"who": "나", "vi": "Giờ âm thanh cân bằng hơn chưa mọi người?", "ko": "이제 소리 균형이 좀 맞나요 여러분?", "idioms": [["cân bằng", "균형"]]}, {"who": "나", "vi": "Đoạn vừa rồi tôi hát hơi lộn thanh điệu một tí!", "ko": "방금 부분 성조가 살짝 꼬였네요!", "idioms": [["thanh điệu", "성조"]]}, {"who": "나", "vi": "Để tôi hát lại câu đó cho chuẩn hơn nhé.", "ko": "더 정확하게 그 소절 다시 한번 불러볼게요.", "idioms": [["cho chuẩn", "정확하게"]]}, {"who": "시청자", "vi": "Không sao đâu, nghe vẫn hay lắm!", "ko": "괜찮아요, 그래도 듣기 좋아요!", "idioms": [["không sao đâu", "괜찮아요"]]}, {"who": "나", "vi": "Bài này tôi chưa thuộc lời, để tôi ghi lại nha.", "ko": "이 곡은 아직 가사를 못 외워서 적어둘게요.", "idioms": [["thuộc lời", "가사를 외우다"]]}, {"who": "나", "vi": "Tuần sau tôi tập xong sẽ hát tặng các bạn nhé.", "ko": "다음 주에 연습해서 꼭 들려드릴게요.", "idioms": [["tuần sau", "다음 주"]]}], "🎸 노래·음향·신청곡||📕 고급": [{"who": "나", "vi": "Bài này tôi sẽ hát theo phong cách acoustic của riêng mình.", "ko": "이 곡은 저만의 어쿠스틱 스타일로 불러볼게요.", "idioms": [["phong cách", "스타일"]]}, {"who": "나", "vi": "Chuẩn bị đến đoạn điệp khúc cao trào rồi, cổ vũ cho mình nhé!", "ko": "이제 클라이맥스 후렴구가 나와요, 응원해 주세요!", "idioms": [["điệp khúc", "후렴구"], ["cao trào", "클라이맥스"]]}, {"who": "나", "vi": "Phù, qua được nốt cao rồi! Tim đập thình thịch luôn.", "ko": "휴, 고음 넘겼다! 심장이 쿵쾅거리네요.", "idioms": [["nốt cao", "고음"]]}, {"who": "시청자", "vi": "Bản phối này nghe mới mẻ mà vẫn giữ được chất buồn.", "ko": "이 편곡 새로운데도 애절한 느낌이 살아있네요.", "idioms": [["bản phối", "편곡"]]}, {"who": "나", "vi": "Nếu mọi người thích, hôm nào mình sẽ thu âm bản đầy đủ.", "ko": "마음에 드시면 언젠가 풀버전으로 녹음도 해볼게요.", "idioms": [["thu âm", "녹음하다"]]}, {"who": "나", "vi": "Mỗi câu hát tiếng Việt đều cần đặt rất nhiều cảm xúc vào.", "ko": "베트남어 가사 한 줄마다 정말 많은 감정을 담아야 해요.", "idioms": [["cảm xúc", "감정"]]}], "🎸 노래·음향·신청곡||👑 통달": [{"who": "나", "vi": "Mạng hơi chập chờn, trong lúc đợi mình hát mộc không nhạc nhé.", "ko": "인터넷이 살짝 불안정해서 기다리는 동안 무반주로 불러드릴게요.", "idioms": [["chập chờn", "불안정하다"], ["hát mộc", "무반주로 부르다"]]}, {"who": "시청자", "vi": "Hát mộc mà giọng nội lực quá!", "ko": "무반주인데 목소리 내공이 대단해요!", "idioms": [["nội lực", "내공/성량"]]}, {"who": "나", "vi": "Tôi muốn dịch lời bài hát này để hát một phiên bản trọn vẹn.", "ko": "온전한 버전으로 들려드리려고 가사도 번역해 보고 있어요.", "idioms": [["trọn vẹn", "온전한/완전한"]]}, {"who": "나", "vi": "Chính sự tinh tế của sáu thanh điệu làm giai điệu đẹp như bức tranh.", "ko": "6성조의 섬세함 덕분에 멜로디가 한 폭의 그림처럼 들려요.", "idioms": [["tinh tế", "섬세한"]]}, {"who": "나", "vi": "Cảm ơn bạn đã lắng nghe từng hơi thở trong câu hát vừa rồi.", "ko": "방금 노래의 작은 호흡까지 들어주셔서 감사합니다.", "idioms": [["hơi thở", "호흡/숨결"]]}, {"who": "나", "vi": "Âm nhạc thực sự chỉ sống dậy khi có người đồng cảm lắng nghe.", "ko": "음악은 공감하며 들어주는 분이 있을 때 비로소 살아 숨 쉽니다.", "idioms": [["đồng cảm", "공감하다"]]}], "💬 댓글·Q&A 티키타카||🌱 입문": [{"who": "시청자", "vi": "Bạn tên gì?", "ko": "이름이 뭐예요?", "idioms": [["tên gì", "무슨 이름"]]}, {"who": "나", "vi": "Tôi ăn phở rồi.", "ko": "저 쌀국수 먹었어요.", "idioms": [["phở", "쌀국수"]]}, {"who": "나", "vi": "Tôi thích bánh mì.", "ko": "저는 반미를 좋아해요.", "idioms": [["bánh mì", "반미"]]}, {"who": "나", "vi": "Đúng rồi!", "ko": "맞아요!", "idioms": [["đúng rồi", "맞아요"]]}, {"who": "나", "vi": "Không có gì đâu.", "ko": "별말씀을요.", "idioms": [["không có gì", "천만에요"]]}, {"who": "시청자", "vi": "Hôm nay vui quá!", "ko": "오늘 너무 재밌어요!", "idioms": [["vui quá", "너무 재밌다"]]}], "💬 댓글·Q&A 티키타카||📘 초급": [{"who": "시청자", "vi": "Bạn thích món ăn Việt Nam nào nhất?", "ko": "베트남 음식 중에 뭐가 제일 좋아요?", "idioms": [["món ăn", "음식"]]}, {"who": "나", "vi": "Tôi thích phở bò và bún chả nhất.", "ko": "저는 소고기 쌀국수랑 분짜가 제일 좋아요.", "idioms": [["bún chả", "분짜"]]}, {"who": "나", "vi": "Nhất định lần sau tôi sẽ thử nhé.", "ko": "다음에 꼭 한번 먹어볼게요.", "idioms": [["nhất định", "반드시/꼭"]]}, {"who": "시청자", "vi": "Bạn có đọc bình luận không?", "ko": "댓글 읽고 계신가요?", "idioms": []}, {"who": "나", "vi": "Có chứ, tôi đang đọc từng dòng đây.", "ko": "네, 한 줄씩 다 읽고 있어요.", "idioms": [["từng dòng", "한 줄씩"]]}, {"who": "나", "vi": "Cảm ơn bạn đã hỏi thăm nhé.", "ko": "안부 물어봐 줘서 고마워요.", "idioms": [["hỏi thăm", "안부를 묻다"]]}], "💬 댓글·Q&A 티키타카||📙 중급": [{"who": "시청자", "vi": "Phát âm tiếng Việt của bạn chuẩn thật sự!", "ko": "베트남어 발음이 진짜 정확하시네요!", "idioms": [["chuẩn", "정확한"]]}, {"who": "나", "vi": "Cảm ơn bạn quá khen! Tôi nghe người bản xứ rồi bắt chước theo.", "ko": "과찬이에요! 원어민 말투 듣고 따라 연습해요.", "idioms": [["quá khen", "과찬이에요"], ["người bản xứ", "원어민"]]}, {"who": "나", "vi": "Mọi người làm thầy giáo tiếng Việt giúp tôi nhé!", "ko": "여러분이 제 베트남어 선생님이 되어주세요!", "idioms": [["thầy giáo", "선생님"]]}, {"who": "시청자", "vi": "Có từ nào khó bạn cứ hỏi tụi mình nha.", "ko": "어려운 단어 있으면 언제든 물어보세요.", "idioms": []}, {"who": "나", "vi": "Ồ, nghe tên món đó thôi đã thấy đói bụng rồi.", "ko": "오, 그 음식 이름만 들어도 벌써 배고프네요.", "idioms": [["đói bụng", "배고프다"]]}, {"who": "나", "vi": "Nếu có cơ hội, tôi rất muốn đến thăm thành phố của bạn.", "ko": "기회가 된다면 여러분의 도시에도 꼭 가보고 싶어요.", "idioms": [["cơ hội", "기회"]]}], "💬 댓글·Q&A 티키타카||📕 고급": [{"who": "시청자", "vi": "Phát âm hơi lơ lớ kìa, học thêm đi.", "ko": "발음이 좀 어눌하네, 더 공부하세요.", "idioms": [["lơ lớ", "어눌한"]]}, {"who": "나", "vi": "Đúng rồi, mình mới học nên chắc chắn còn nhiều thiếu sót.", "ko": "맞아요, 이제 배우는 중이라 당연히 부족한 점이 많죠.", "idioms": [["thiếu sót", "부족한 점"]]}, {"who": "나", "vi": "Mỗi lời góp ý đều giúp mình nói chuẩn hơn vào ngày mai.", "ko": "모든 조언이 내일 더 정확하게 말하는 데 도움이 돼요.", "idioms": [["góp ý", "조언/피드백"]]}, {"who": "시청자", "vi": "Bạn trả lời lịch sự quá, nể thật sự!", "ko": "정말 매너 있게 답하시네요, 대단해요!", "idioms": [["lịch sự", "예의 바른"]]}, {"who": "나", "vi": "Nếu bạn sắp đi Hàn Quốc thì mình gợi ý vài chỗ đẹp cho nhé.", "ko": "한국 여행 오실 거면 예쁜 곳 몇 군데 추천해 드릴게요.", "idioms": [["gợi ý", "추천하다"]]}, {"who": "나", "vi": "Chúc bạn có một chuyến đi thật nhiều kỷ niệm đẹp.", "ko": "예쁜 추억 많이 만드는 여행 되길 바랄게요.", "idioms": [["kỷ niệm", "추억"]]}], "💬 댓글·Q&A 티키타카||👑 통달": [{"who": "나", "vi": "Sai một dấu thôi là nghĩa tiếng Việt thay đổi hoàn toàn luôn.", "ko": "성조 하나만 틀려도 베트남어는 뜻이 완전히 달라지더라고요.", "idioms": [["hoàn toàn", "완전히"]]}, {"who": "나", "vi": "Trong phòng live hôm nay có bạn ở nhiều quốc gia cùng trò chuyện.", "ko": "오늘 라이브엔 여러 나라에서 오신 분들이 함께 얘기하고 있네요.", "idioms": [["quốc gia", "국가"]]}, {"who": "나", "vi": "Hãy gửi lời chào đến nhau bằng ngôn ngữ của bạn đi nào.", "ko": "서로의 언어로 반갑게 인사를 나눠보세요.", "idioms": []}, {"who": "나", "vi": "Khoảnh khắc mọi người cùng cười nói thế này thật sự vô giá.", "ko": "다 함께 웃고 이야기하는 이 순간이 정말 값지네요.", "idioms": [["vô giá", "값을 매길 수 없는"]]}, {"who": "나", "vi": "Mình luôn trân trọng những cuộc trò chuyện chân thành như hôm nay.", "ko": "오늘처럼 진심이 오가는 대화를 늘 소중히 간직합니다.", "idioms": [["cuộc trò chuyện", "대화"]]}, {"who": "나", "vi": "Chính sự nhiệt tình của các bạn giúp mình tự tin hơn mỗi ngày.", "ko": "여러분의 따뜻한 열정 덕분에 매일 더 자신감이 생겨요.", "idioms": [["tự tin", "자신감"]]}], "🎁 후원·선물 리액션||🌱 입문": [{"who": "나", "vi": "Cảm ơn bạn nhiều!", "ko": "정말 고마워요!", "idioms": [["cảm ơn", "감사합니다"]]}, {"who": "나", "vi": "Cảm ơn hoa hồng nhé!", "ko": "장미꽃 선물 고마워요!", "idioms": [["hoa hồng", "장미꽃"]]}, {"who": "나", "vi": "Tôi vui lắm!", "ko": "저 너무 기뻐요!", "idioms": [["vui lắm", "매우 기쁘다"]]}, {"who": "나", "vi": "Thả tim giúp tôi nhé!", "ko": "하트 눌러주세요!", "idioms": [["thả tim", "하트 보내다"]]}, {"who": "나", "vi": "Tuyệt vời quá!", "ko": "최고예요!", "idioms": [["tuyệt vời", "최고다"]]}, {"who": "시청자", "vi": "Tặng bạn nè!", "ko": "선물 드려요!", "idioms": [["tặng", "선물하다"]]}], "🎁 후원·선물 리액션||📘 초급": [{"who": "나", "vi": "Cảm ơn món quà xinh xắn của bạn nhé.", "ko": "예쁜 선물 보내주셔서 감사해요.", "idioms": [["món quà", "선물"]]}, {"who": "나", "vi": "Mọi người chạm màn hình thả tim giúp mình nha.", "ko": "여러분 화면 두드려서 하트 좀 눌러주세요.", "idioms": [["chạm màn hình", "화면 누르다"]]}, {"who": "시청자", "vi": "Mình đang thả tim liên tục đây!", "ko": "저 계속 하트 누르고 있어요!", "idioms": [["liên tục", "연속으로"]]}, {"who": "나", "vi": "Thấy tim bay lên nhiều quá, cảm ơn mọi người!", "ko": "하트가 엄청 올라오네요, 다들 고마워요!", "idioms": []}, {"who": "나", "vi": "Bạn ở lại nghe mình hát là món quà lớn nhất rồi.", "ko": "남아서 노래 들어주는 게 가장 큰 선물이에요.", "idioms": [["ở lại", "남아 있다"]]}, {"who": "나", "vi": "Bài tiếp theo xin gửi tặng riêng bạn nhé.", "ko": "다음 곡은 특별히 당신께 바칠게요.", "idioms": [["gửi tặng riêng", "특별히 바치다"]]}], "🎁 후원·선물 리액션||📙 중급": [{"who": "나", "vi": "Trời đất ơi! Cảm ơn món quà siêu to này nha!", "ko": "세상에! 이렇게 큰 선물 정말 감사해요!", "idioms": [["trời đất ơi", "세상에나"]]}, {"who": "나", "vi": "Mình sẽ cố gắng hơn nữa để không phụ lòng mọi người.", "ko": "여러분 기대에 어긋나지 않게 더 열심히 할게요.", "idioms": [["không phụ lòng", "기대를 저버리지 않다"]]}, {"who": "나", "vi": "Nếu hôm nay đủ tim, mình hát thêm một bài nữa nhé!", "ko": "오늘 하트 목표 채우면 한 곡 더 불러드릴게요!", "idioms": []}, {"who": "시청자", "vi": "Mọi người ơi đẩy tim lên nào!", "ko": "여러분 하트 올립시다!", "idioms": [["đẩy tim", "하트를 올리다"]]}, {"who": "나", "vi": "Nhận được sự cổ vũ này mình thấy ấm lòng lắm.", "ko": "이런 응원을 받으니 마음이 참 따뜻해지네요.", "idioms": [["cổ vũ", "응원하다"]]}, {"who": "나", "vi": "Thật sự cảm động trước tình cảm của các bạn.", "ko": "여러분의 마음에 진심으로 감동받았어요.", "idioms": [["cảm động", "감동하다"]]}], "🎁 후원·선물 리액션||📕 고급": [{"who": "나", "vi": "Quà tặng rất quý, nhưng việc bạn ngồi nghe hết bài còn quý hơn.", "ko": "선물도 소중하지만 끝까지 들어주시는 게 훨씬 더 귀해요.", "idioms": [["quý", "소중한"]]}, {"who": "나", "vi": "Hôm nay mình chỉ muốn tập trung giao lưu nhẹ nhàng thôi nhé.", "ko": "오늘은 편하게 소통하고 노래하는 데 집중하고 싶어요.", "idioms": [["tập trung", "집중하다"]]}, {"who": "나", "vi": "Cảm ơn mọi người đã luôn hiểu và trân trọng phong cách của mình.", "ko": "언제나 제 스타일을 이해하고 아껴주셔서 감사해요.", "idioms": []}, {"who": "나", "vi": "Không có khán giả thì người hát cũng chỉ đứng một mình thôi mà.", "ko": "관객이 없으면 노래하는 사람도 그저 혼자일 뿐이니까요.", "idioms": [["khán giả", "관객"]]}, {"who": "나", "vi": "Mỗi trái tim các bạn gửi đều tiếp thêm cho mình rất nhiều năng lượng.", "ko": "보내주시는 하트 하나하나가 제게 큰 에너지가 돼요.", "idioms": [["năng lượng", "에너지"]]}, {"who": "나", "vi": "Mong rằng những giai điệu này mang lại bình yên cho bạn tối nay.", "ko": "이 멜로디들이 오늘 밤 여러분께 작은 평온이 되길 바라요.", "idioms": [["bình yên", "평온"]]}], "🎁 후원·선물 리액션||👑 통달": [{"who": "나", "vi": "Sự ủng hộ nhiệt tình tối nay là nguồn động lực vô giá đối với mình.", "ko": "오늘 밤 뜨거운 응원은 저에게 값을 매길 수 없는 원동력이에요.", "idioms": [["nguồn động lực", "원동력"]]}, {"who": "나", "vi": "Mình trân trọng từng khoảnh khắc này và sẽ đền đáp bằng âm nhạc chất lượng.", "ko": "이 순간을 소중히 여기며 좋은 음악으로 보답하겠습니다.", "idioms": [["đền đáp", "보답하다"]]}, {"who": "시청자", "vi": "Tụi mình sẽ luôn đồng hành cùng bạn trên chặng đường tới!", "ko": "앞으로의 길도 저희가 계속 함께 걸어갈게요!", "idioms": [["đồng hành", "동행하다"]]}, {"who": "나", "vi": "Cơ hội và niềm vui luôn dành cho những người ở lại đến phút cuối.", "ko": "기회와 기쁨은 늘 마지막까지 함께해 주는 분들과 나누고 싶어요.", "idioms": []}, {"who": "나", "vi": "Nhờ có các bạn mà những buổi tối xa nhà trở nên thật rực rỡ.", "ko": "여러분 덕분에 밤 시간이 정말 눈부시고 따뜻해졌습니다.", "idioms": [["rực rỡ", "찬란한/눈부신"]]}, {"who": "나", "vi": "Xin gửi lời tri ân sâu sắc nhất đến tất cả mọi người.", "ko": "함께해 주신 모든 분들께 가장 깊은 감사의 말씀을 전합니다.", "idioms": [["tri ân", "깊은 감사"]]}], "🌙 방종·다음 예고||🌱 입문": [{"who": "나", "vi": "Chúc ngủ ngon!", "ko": "잘 자요!", "idioms": [["ngủ ngon", "잘 자요"]]}, {"who": "나", "vi": "Hẹn gặp lại nhé!", "ko": "또 만나요!", "idioms": [["hẹn gặp lại", "또 만나요"]]}, {"who": "나", "vi": "Bài cuối cùng nhé.", "ko": "마지막 곡이에요.", "idioms": [["cuối cùng", "마지막"]]}, {"who": "나", "vi": "Mai gặp lại nha.", "ko": "내일 또 봐요.", "idioms": [["mai", "내일"]]}, {"who": "나", "vi": "Tạm biệt mọi người!", "ko": "여러분 안녕히 계세요!", "idioms": [["tạm biệt", "안녕히 가세요"]]}, {"who": "시청자", "vi": "Ngủ ngon nha!", "ko": "잘 자요!", "idioms": []}], "🌙 방종·다음 예고||📘 초급": [{"who": "나", "vi": "Đây là bài hát cuối cùng của hôm nay nhé.", "ko": "오늘의 마지막 노래예요.", "idioms": []}, {"who": "나", "vi": "Nhớ bấm theo dõi kênh của mình nhé!", "ko": "채널 팔로우 누르는 거 잊지 마세요!", "idioms": [["theo dõi", "팔로우하다"]]}, {"who": "나", "vi": "Mai mình sẽ quay lại lúc 9 giờ tối.", "ko": "내일 밤 9시에 다시 올게요.", "idioms": [["quay lại", "돌아오다"]]}, {"who": "나", "vi": "Hôm nay cổ họng mình hơi mệt rồi.", "ko": "오늘 목이 조금 피곤해졌네요.", "idioms": [["cổ họng", "목"]]}, {"who": "나", "vi": "Mình uống nước ấm rồi đi ngủ sớm đây.", "ko": "따뜻한 물 마시고 일찍 자러 갈게요.", "idioms": [["nước ấm", "따뜻한 물"]]}, {"who": "나", "vi": "Chúc mọi người ngủ ngon và mơ đẹp nhé.", "ko": "여러분 다들 잘 자고 좋은 꿈 꿔요.", "idioms": [["mơ đẹp", "좋은 꿈"]]}], "🌙 방종·다음 예고||📙 중급": [{"who": "나", "vi": "Tiếc quá nhưng hôm nay mình phải nghỉ một chút rồi.", "ko": "아쉽지만 오늘은 이만 쉬어야 할 시간이에요.", "idioms": [["tiếc quá", "아쉽다"]]}, {"who": "나", "vi": "Cuối tuần này mình sẽ hát nhiều bài sôi động hơn nhé.", "ko": "이번 주말엔 좀 더 신나는 곡들을 많이 불러볼게요.", "idioms": [["cuối tuần", "주말"]]}, {"who": "나", "vi": "Nhớ đặt lịch hẹn để không bỏ lỡ buổi live tới nha.", "ko": "다음 라이브 놓치지 않게 알림 설정해 두세요.", "idioms": [["đặt lịch hẹn", "알림 설정하다"]]}, {"who": "나", "vi": "Mình sẽ cắt đoạn hay nhất hôm nay đăng lên nhé.", "ko": "오늘 제일 좋았던 부분 잘라서 영상 올릴게요.", "idioms": [["đăng lên", "업로드하다"]]}, {"who": "나", "vi": "Sáng mai mọi người nhớ vào xem và thả tim nha.", "ko": "내일 아침에 다들 꼭 보고 하트 눌러줘요.", "idioms": []}, {"who": "나", "vi": "Thứ tư và thứ bảy hàng tuần mình đều lên sóng nhé.", "ko": "매주 수요일이랑 토요일에 방송 켤게요.", "idioms": [["hàng tuần", "매주"]]}], "🌙 방종·다음 예고||📕 고급": [{"who": "나", "vi": "Cảm ơn mọi người đã dành buổi tối quý giá bên mình hôm nay.", "ko": "오늘 소중한 저녁 시간을 함께해 주셔서 감사해요.", "idioms": [["buổi tối", "저녁"]]}, {"who": "시청자", "vi": "Nhờ nghe bạn hát mà hôm nay mình hết mệt luôn!", "ko": "노래 들으니 오늘 피로가 싹 풀렸어요!", "idioms": []}, {"who": "나", "vi": "Nghe câu đó là mình thấy mọi nỗ lực đều xứng đáng.", "ko": "그 말 들으니 모든 노력이 다 보람차네요.", "idioms": [["xứng đáng", "보람 있는"]]}, {"who": "나", "vi": "Sắp tới mình dự định chuẩn bị thêm nhiều bài hát mới nữa.", "ko": "조만간 새로운 노래도 더 많이 준비해 올 계획이에요.", "idioms": [["sắp tới", "조만간"]]}, {"who": "나", "vi": "Lần tới gặp lại nhất định phải hát hay hơn hôm nay nhé.", "ko": "다음에 다시 만날 땐 오늘보다 꼭 더 잘 부를게요.", "idioms": []}, {"who": "나", "vi": "Chúc bạn ngày mai bắt đầu một ngày mới thật nhiều niềm vui.", "ko": "내일도 기분 좋은 하루 시작하시길 바라요.", "idioms": [["ngày mới", "새로운 날"]]}], "🌙 방종·다음 예고||👑 통달": [{"who": "나", "vi": "Hành trình này mới chỉ bắt đầu, mình muốn đi thật đường dài cùng bạn.", "ko": "이 여정은 이제 시작일 뿐, 여러분과 오래 함께 가고 싶어요.", "idioms": [["đường dài", "오랜 길"]]}, {"who": "나", "vi": "Nếu giữ ngọn lửa này, ngày gặp mặt trực tiếp sẽ không còn xa.", "ko": "이 열정을 함께 지켜가면 직접 만날 날도 멀지 않을 거예요.", "idioms": [["ngọn lửa", "열정/불꽃"]]}, {"who": "나", "vi": "Cảm ơn vì đã lắng nghe và ở lại đến giây phút cuối cùng này.", "ko": "들어주시고 이 마지막 순간까지 남아주셔서 감사합니다.", "idioms": [["giây phút cuối cùng", "마지막 순간"]]}, {"who": "나", "vi": "Chúc các bạn một đêm thật bình yên và tràn đầy hy vọng.", "ko": "평온하고 희망 가득한 밤 보내시길 바랍니다.", "idioms": [["hy vọng", "희망"]]}, {"who": "나", "vi": "Hẹn gặp lại các bạn trong những giai điệu tiếp theo nhé!", "ko": "다음 멜로디 속에서 다시 만나요!", "idioms": []}, {"who": "시청자", "vi": "Tạm biệt! Mong sớm được gặp lại bạn!", "ko": "안녕히 가세요! 얼른 다시 봬요!", "idioms": []}]};
 const CONV_CATS = [
@@ -3578,7 +3739,7 @@ function renderTalkCats() {
   });
   html += `</div>`;
   if (favCount > 0) {
-    html += `<button class="btn jade fav-open-btn" id="btn-open-favs" type="button">⭐ 내가 찜한 즐겨찾기 문장 모아보기 (${favCount}개)</button>`;
+    html += `<button class="csc-btn soft fav-open-btn" id="btn-open-favs" type="button">⭐ 내가 찜한 즐겨찾기 문장 모아보기 (${favCount}개)</button>`;
   }
   wrap.innerHTML = html;
   wrap.querySelectorAll("button[data-cidx]").forEach(btn => {
@@ -3609,8 +3770,8 @@ function renderConvLevels() {
 
   const wrap = document.getElementById("conv-view-levels");
   if (!wrap) return;
-  let html = `<div style="margin-bottom:8px;"><button class="btn" id="btn-back-cats" type="button">◀ 상황 다시 고르기</button></div>`;
-  html += `<div style="display:flex;flex-direction:column;gap:8px;">`;
+  let html = `<div class="csc-toolbar"><button class="csc-btn" id="btn-back-cats" type="button">◀ 상황 다시 고르기</button></div>`;
+  html += `<div class="lv-list">`;
   CONV_LEVELS.forEach((lv, idx) => {
     html += `<button class="lv-card" type="button" data-lidx="${idx}">
       <span>
@@ -3647,17 +3808,17 @@ function renderConvSentences(scrollTop = false) {
   showConvStep(3);
   document.getElementById("conv-step-badge").textContent = `${selConvCat} · ${selConvLevel}`;
   document.getElementById("conv-step-title").textContent = "문장을 누르면 바로 베트남어 발음이 나와!";
-  document.getElementById("conv-step-sub").textContent = "위에서 ⚡ 속도(1x / 0.7x / 0.5x)도 조절할 수 있어.";
+  document.getElementById("conv-step-sub").textContent = "🎤 따라말하기를 누르면 린 선생님처럼 듣고 채점해 줘요.";
 
   const wrap = document.getElementById("conv-view-sentences");
   if (!wrap) return;
   const favSet = getFavSet();
 
-  let html = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
-    <button class="btn" id="btn-s-cats" type="button">◀ 상황</button>
-    <button class="btn" id="btn-s-levels" type="button">◀ 단계</button>
-    <button class="btn primary" id="btn-s-shuffle" type="button" style="flex:1 1 140px;font-size:12px;">🔀 랜덤 문장 다시 뽑기</button>
-    <button class="btn jade" id="btn-s-playall" type="button" style="flex:1 1 120px;font-size:12px;">🔊 전체 연속 듣기</button>
+  let html = `<div class="csc-toolbar">
+    <button class="csc-btn" id="btn-s-cats" type="button">◀ 상황</button>
+    <button class="csc-btn" id="btn-s-levels" type="button">◀ 단계</button>
+    <button class="csc-btn primary" id="btn-s-shuffle" type="button">🔀 랜덤 문장 다시 뽑기</button>
+    <button class="csc-btn soft" id="btn-s-playall" type="button">🔊 전체 연속 듣기</button>
   </div>`;
 
   currentSentences.forEach((item, idx) => {
@@ -3666,22 +3827,22 @@ function renderConvSentences(scrollTop = false) {
     const idiomsHtml = (item.idioms || []).map(([w, m]) => {
       const safeW = w.replace(/'/g, "\\'");
       const safeM = m.replace(/'/g, "\\'");
-      return `<button class="btn" type="button" style="font-size:11px;padding:4px 8px;" onclick="playIdiomWithMeaning('${safeW}','${safeM}')">🔊 ${w} · ${m}</button>`;
+      return `<button class="csc-idiom" type="button" onclick="playIdiomWithMeaning('${safeW}','${safeM}')">🔊 ${w} <span>· ${m}</span></button>`;
     }).join("");
 
-    html += `<div class="card conv-sent-card" style="padding:12px 13px;margin-bottom:8px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <span class="tag ${isViewer ? "" : "jade"}">${isViewer ? "💬 시청자 예상 말" : "🎙️ 내가 할 말"}</span>
-        <div style="display:flex;gap:5px;">
-          <button class="btn act-mic-one" data-idx="${idx}" type="button" style="padding:4px 8px;font-size:11px;">🎙️ 따라말하기</button>
-          <button class="btn act-fav-one" data-idx="${idx}" type="button" style="padding:4px 8px;font-size:11px;">${isFav ? "⭐ 찜됨" : "☆ 찜"}</button>
+    html += `<div class="card conv-sent-card" data-idx="${idx}">
+      <div class="csc-top">
+        <span class="csc-who ${isViewer ? "viewer" : "me"}">${isViewer ? "💬 시청자 예상 말" : "🎙️ 내가 할 말"}</span>
+        <div class="csc-acts">
+          <button class="csc-act act-mic-one" data-idx="${idx}" type="button">🎙️ 따라말하기</button>
+          <button class="csc-act act-fav-one${isFav ? " on" : ""}" data-idx="${idx}" type="button">${isFav ? "⭐ 찜됨" : "☆ 찜"}</button>
         </div>
       </div>
-      <div class="conv-tap-play" data-idx="${idx}" style="cursor:pointer;padding:8px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);">
-        <div style="font-size:15px;font-weight:800;color:var(--text);line-height:1.4;">🔊 ${item.vi}</div>
-        <div style="font-size:12.5px;color:var(--muted);margin-top:3px;">${item.ko}</div>
+      <div class="conv-tap-play" data-idx="${idx}">
+        <div class="csc-vi">🔊 ${item.vi}</div>
+        <div class="csc-ko">${item.ko}</div>
       </div>
-      ${idiomsHtml ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;">${idiomsHtml}</div>` : ""}
+      ${idiomsHtml ? `<div class="csc-idioms">${idiomsHtml}</div>` : ""}
       <div class="speech-feedback"></div>
     </div>`;
   });
@@ -3702,9 +3863,9 @@ function renderConvSentences(scrollTop = false) {
   wrap.querySelectorAll(".conv-tap-play").forEach(box => {
     box.addEventListener("click", () => {
       const i = parseInt(box.dataset.idx, 10);
-      wrap.querySelectorAll(".conv-tap-play").forEach(b => b.style.borderColor = "var(--border)");
-      box.style.borderColor = "var(--accent)";
-      playTrainTTS(currentSentences[i].vi, "vi", () => { box.style.borderColor = "var(--border)"; }, getVliveSpeed());
+      wrap.querySelectorAll(".conv-tap-play").forEach(b => b.classList.remove("playing"));
+      box.classList.add("playing");
+      playTrainTTS(currentSentences[i].vi, "vi", () => { box.classList.remove("playing"); }, getVliveSpeed());
     });
   });
   wrap.querySelectorAll(".act-fav-one").forEach(btn => {
@@ -10166,6 +10327,686 @@ function startAivMic() { if (window.avStart) avStart(); }
 })();
 </script>
 <!-- vn-daily:end -->
+
+<!-- vn-conv-linh-style:start · 회화·연습 탭 = 린 선생님 AI 스타일 -->
+<style>
+  /* ══════════════════════════════════════════════════════════════════
+     회화·연습 (talk-sub-conv) — 린 선생님 AI 탭 스타일로 통일
+     · 파스텔 블루·퍼플 그라데이션 무대 + 유리 카드
+     · 인디고 포인트(칩·버튼·파형 녹음 바)
+     ══════════════════════════════════════════════════════════════════ */
+  #talk-sub-conv {
+    --ai-indigo: #3a34d4;
+    --ai-indigo-2: #6a5cf6;
+    --ai-ink: #1c1a3c;
+    --ai-line: rgba(104, 94, 210, 0.16);
+    --ai-chip: rgba(90, 80, 220, 0.07);
+    --ai-tool-tx: #5548d0;
+    --ai-muted: #655f8c;
+    position: relative;
+    border-radius: 22px;
+    padding: 12px 11px 14px;
+    margin-bottom: 14px;
+    background:
+      radial-gradient(120% 85% at 100% 0%, rgba(106, 92, 246, 0.22) 0%, rgba(106, 92, 246, 0) 52%),
+      radial-gradient(110% 80% at 0% 6%, rgba(96, 165, 250, 0.24) 0%, rgba(96, 165, 250, 0) 54%),
+      linear-gradient(180deg, #f4f3ff 0%, #eef4ff 52%, #f6f3ff 100%);
+    border: 1px solid rgba(104, 94, 210, 0.16);
+    box-shadow: 0 10px 26px rgba(40, 30, 120, 0.09);
+    overflow: hidden;
+    color: var(--ai-ink);
+  }
+  #talk-sub-conv::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(60% 40% at 80% 102%, rgba(147, 197, 253, 0.22), rgba(147, 197, 253, 0));
+    pointer-events: none;
+  }
+  #talk-sub-conv > div { position: relative; z-index: 1; }
+
+  /* ── 머리글 (유리 카드) ─────────────────────────────────────── */
+  #talk-sub-conv .conv-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 0 0 10px;
+    padding: 12px 13px 11px;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.86);
+    border: 1px solid rgba(104, 94, 210, 0.14);
+    box-shadow: 0 5px 16px rgba(40, 30, 120, 0.07);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+  #talk-sub-conv .conv-head-top { margin-bottom: 6px; }
+  #talk-sub-conv .conv-head .tag,
+  #talk-sub-conv .conv-head .tag.jade {
+    background: rgba(90, 80, 220, 0.1);
+    color: #4a3fd0;
+    font-weight: 800;
+    padding: 4px 10px;
+    font-size: 10.5px;
+    letter-spacing: -0.1px;
+  }
+  #talk-sub-conv .conv-head .sec-title {
+    font-size: 16.5px;
+    font-weight: 900;
+    letter-spacing: -0.4px;
+    color: var(--ai-ink);
+    line-height: 1.32;
+  }
+  #talk-sub-conv .conv-head .sec-sub {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ai-muted);
+    margin-top: 4px;
+    line-height: 1.42;
+  }
+  #talk-sub-conv .conv-head .sec-more {
+    background: var(--ai-chip);
+    color: var(--ai-tool-tx);
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 4px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  #talk-sub-conv .speed-btn {
+    border: 1px solid rgba(104, 94, 210, 0.2);
+    background: rgba(255, 255, 255, 0.92);
+    color: var(--ai-tool-tx);
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 6px 11px;
+    box-shadow: 0 2px 8px rgba(40, 30, 120, 0.07);
+  }
+  #talk-sub-conv .conv-head-side { gap: 6px; }
+
+  /* ── STEP 1 · 상황 카드 ─────────────────────────────────────── */
+  #talk-sub-conv .scn-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  #talk-sub-conv .scn-card {
+    background: rgba(255, 255, 255, 0.86);
+    border: 1px solid rgba(104, 94, 210, 0.16);
+    border-radius: 18px;
+    padding: 13px 12px 12px;
+    box-shadow: 0 6px 16px rgba(40, 30, 120, 0.08);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    color: var(--ai-ink);
+    gap: 3px;
+    transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  #talk-sub-conv .scn-card:active {
+    transform: scale(0.98);
+    border-color: rgba(91, 79, 245, 0.55);
+    box-shadow: 0 0 0 2px rgba(91, 79, 245, 0.14), 0 6px 16px rgba(40, 30, 120, 0.1);
+  }
+  #talk-sub-conv .scn-top { margin-bottom: 9px; }
+  #talk-sub-conv .scn-ico {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #4f63f0 0%, #7c6cf8 100%);
+    color: #fff;
+    font-size: 17px;
+    box-shadow: 0 4px 10px rgba(58, 52, 212, 0.24);
+  }
+  #talk-sub-conv .scn-badge {
+    background: rgba(90, 80, 220, 0.09);
+    color: #4a3fd0;
+    font-size: 9.5px;
+    font-weight: 800;
+    padding: 3px 8px;
+  }
+  #talk-sub-conv .scn-name {
+    font-size: 14px;
+    font-weight: 900;
+    letter-spacing: -0.3px;
+    color: var(--ai-ink);
+  }
+  #talk-sub-conv .scn-desc {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ai-muted);
+    line-height: 1.42;
+  }
+
+  /* ── STEP 2 · 단계 카드 ─────────────────────────────────────── */
+  #talk-sub-conv .lv-list { display: flex; flex-direction: column; gap: 8px; }
+  #talk-sub-conv .lv-card {
+    background: rgba(255, 255, 255, 0.86);
+    border: 1px solid rgba(104, 94, 210, 0.16);
+    border-radius: 16px;
+    padding: 13px 13px 13px 15px;
+    box-shadow: 0 5px 14px rgba(40, 30, 120, 0.07);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    transition: transform 0.12s ease, border-color 0.15s ease;
+  }
+  #talk-sub-conv .lv-card:active {
+    transform: scale(0.985);
+    border-color: rgba(91, 79, 245, 0.55);
+  }
+  #talk-sub-conv .lv-card .lv-name {
+    font-size: 14.5px;
+    font-weight: 900;
+    color: var(--ai-ink);
+    letter-spacing: -0.3px;
+  }
+  #talk-sub-conv .lv-card .lv-desc {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ai-muted);
+    margin-top: 2px;
+  }
+  #talk-sub-conv .lv-card .lv-arrow {
+    flex: 0 0 auto;
+    color: #fff;
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, var(--ai-indigo) 0%, var(--ai-indigo-2) 100%);
+    box-shadow: 0 4px 10px rgba(58, 52, 212, 0.26);
+    white-space: nowrap;
+  }
+
+  /* ── 공용 버튼(도구줄) ──────────────────────────────────────── */
+  #talk-sub-conv .csc-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  #talk-sub-conv .csc-btn {
+    border: 1px solid rgba(104, 94, 210, 0.2);
+    background: rgba(255, 255, 255, 0.9);
+    color: var(--ai-tool-tx);
+    border-radius: 999px;
+    padding: 8px 12px;
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: -0.2px;
+    font-family: inherit;
+    line-height: 1.2;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(40, 30, 120, 0.06);
+    -webkit-tap-highlight-color: transparent;
+  }
+  #talk-sub-conv .csc-btn:active { transform: scale(0.96); }
+  #talk-sub-conv .csc-btn.primary {
+    flex: 1 1 auto;
+    color: #fff;
+    border-color: transparent;
+    background: linear-gradient(135deg, var(--ai-indigo) 0%, var(--ai-indigo-2) 100%);
+    box-shadow: 0 5px 14px rgba(58, 52, 212, 0.3);
+  }
+  #talk-sub-conv .csc-btn.soft {
+    background: var(--ai-chip);
+    border-color: rgba(104, 94, 210, 0.16);
+  }
+  #talk-sub-conv .fav-open-btn {
+    width: 100%;
+    justify-content: center;
+    padding: 11px 12px;
+    font-size: 12px;
+    margin: 0 0 4px;
+    border-style: dashed;
+  }
+
+  /* ── STEP 3 · 문장 카드 ─────────────────────────────────────── */
+  #talk-sub-conv .conv-sent-card {
+    background: rgba(255, 255, 255, 0.9);
+    border: 1px solid rgba(104, 94, 210, 0.14);
+    border-radius: 20px;
+    padding: 12px 12px 11px;
+    margin-bottom: 10px;
+    box-shadow: 0 6px 18px rgba(40, 30, 120, 0.08);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    color: var(--ai-ink);
+  }
+  #talk-sub-conv .csc-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  #talk-sub-conv .csc-who {
+    display: inline-flex;
+    align-items: center;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: -0.1px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(90, 80, 220, 0.09);
+    color: #4a3fd0;
+    white-space: nowrap;
+  }
+  #talk-sub-conv .csc-who.viewer {
+    background: rgba(96, 165, 250, 0.14);
+    color: #2b62b6;
+  }
+  #talk-sub-conv .csc-acts { display: flex; gap: 5px; flex-wrap: wrap; margin-left: auto; }
+  #talk-sub-conv .csc-act {
+    border: 1px solid rgba(104, 94, 210, 0.22);
+    background: rgba(255, 255, 255, 0.94);
+    color: var(--ai-tool-tx);
+    border-radius: 999px;
+    padding: 6px 10px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: -0.2px;
+    line-height: 1.2;
+    font-family: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: 0 1px 4px rgba(40, 30, 120, 0.06);
+    -webkit-tap-highlight-color: transparent;
+  }
+  #talk-sub-conv .csc-act:active { transform: scale(0.95); }
+  #talk-sub-conv .csc-act.on {
+    color: #fff;
+    border-color: transparent;
+    background: linear-gradient(135deg, var(--ai-indigo) 0%, var(--ai-indigo-2) 100%);
+    box-shadow: 0 3px 10px rgba(58, 52, 212, 0.26);
+  }
+  #talk-sub-conv .conv-tap-play {
+    cursor: pointer;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(238, 243, 255, 0.96) 0%, rgba(243, 240, 255, 0.96) 100%);
+    border: 1px solid rgba(104, 94, 210, 0.14);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  #talk-sub-conv .conv-tap-play.playing {
+    border-color: rgba(91, 79, 245, 0.6);
+    box-shadow: 0 0 0 2px rgba(91, 79, 245, 0.14);
+  }
+  #talk-sub-conv .csc-vi {
+    font-size: 15.5px;
+    font-weight: 800;
+    color: var(--ai-ink);
+    line-height: 1.42;
+    letter-spacing: -0.2px;
+    word-break: break-word;
+  }
+  #talk-sub-conv .csc-ko {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #5f5b82;
+    margin-top: 3px;
+    line-height: 1.42;
+  }
+  #talk-sub-conv .csc-idioms {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 8px;
+  }
+  #talk-sub-conv .csc-idiom {
+    border: 1px solid rgba(90, 80, 220, 0.22);
+    background: var(--ai-chip);
+    color: var(--ai-tool-tx);
+    border-radius: 12px;
+    padding: 6px 10px;
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: -0.2px;
+    line-height: 1.25;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #talk-sub-conv .csc-idiom span { color: var(--ai-muted); font-weight: 700; font-size: 11px; }
+  #talk-sub-conv .csc-idiom:active { transform: scale(0.97); }
+
+  /* ── 발음 테스트(따라말하기) 패널 — 린 선생님 녹음 바와 같은 모양 ── */
+  #talk-sub-conv .speech-feedback {
+    display: none;
+    margin-top: 10px;
+    padding: 0;
+    background: transparent;
+    border-radius: 0;
+    font-size: 12px;
+  }
+  #talk-sub-conv .speech-feedback.show { display: block; }
+
+  #talk-sub-conv .pr-heard {
+    display: none;
+    margin: 0 0 8px;
+    padding: 9px 12px;
+    border-radius: 13px;
+    background: rgba(90, 80, 220, 0.07);
+    border: 1px solid rgba(104, 94, 210, 0.18);
+    color: var(--ai-ink);
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1.42;
+    letter-spacing: -0.2px;
+    max-height: 78px;
+    overflow: hidden;
+  }
+  #talk-sub-conv .pr-heard.on { display: block; }
+  #talk-sub-conv .pr-heard.hint { color: #5548d0; }
+  #talk-sub-conv .pr-heard.warn {
+    color: #b42318;
+    background: rgba(230, 57, 70, 0.07);
+    border-color: rgba(230, 57, 70, 0.22);
+  }
+
+  #talk-sub-conv .pr-voice { display: none; align-items: center; gap: 6px; }
+  #talk-sub-conv .speech-feedback.recording .pr-voice { display: flex; }
+  #talk-sub-conv .speech-feedback.recording .pr-extra { display: none; }
+
+  #talk-sub-conv .pr-del {
+    flex: 0 0 auto;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: #9a94b8;
+    font-size: 15px;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #talk-sub-conv .pr-del:active { transform: scale(0.92); color: #e11d48; }
+  #talk-sub-conv .pr-pill {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 12px 0 4px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #3a34d4 0%, #5b4ff5 100%);
+    box-shadow: 0 6px 16px rgba(58, 52, 212, 0.3);
+    overflow: hidden;
+  }
+  #talk-sub-conv .pr-pause {
+    flex: 0 0 auto;
+    width: 30px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #talk-sub-conv .pr-pause .ic {
+    display: block;
+    width: 11px;
+    height: 13px;
+    border-left: 3.5px solid #ffffff;
+    border-right: 3.5px solid #ffffff;
+  }
+  #talk-sub-conv .speech-feedback.paused .pr-pause .ic {
+    width: 0;
+    height: 0;
+    border-left: 11px solid #ffffff;
+    border-top: 6.5px solid transparent;
+    border-bottom: 6.5px solid transparent;
+    border-right: 0;
+    margin-left: 3px;
+  }
+  #talk-sub-conv .pr-wave {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    overflow: hidden;
+  }
+  #talk-sub-conv .pr-wave i {
+    display: block;
+    flex: 0 0 auto;
+    width: 2.5px;
+    height: 10px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.94);
+    transform-origin: 50% 50%;
+    animation: prWave 0.9s ease-in-out infinite;
+  }
+  #talk-sub-conv .pr-wave i:nth-child(3n) { height: 17px; animation-duration: 0.68s; }
+  #talk-sub-conv .pr-wave i:nth-child(3n+1) { height: 7px; animation-duration: 1.06s; }
+  #talk-sub-conv .pr-wave i:nth-child(4n) { height: 21px; animation-duration: 0.58s; }
+  #talk-sub-conv .pr-wave i:nth-child(5n) { height: 4px; animation-duration: 1.24s; }
+  @keyframes prWave {
+    0%, 100% { transform: scaleY(0.42); opacity: 0.8; }
+    50% { transform: scaleY(1); opacity: 1; }
+  }
+  #talk-sub-conv .speech-feedback.paused .pr-wave i {
+    animation-play-state: paused;
+    transform: scaleY(0.42);
+    opacity: 0.6;
+  }
+  #talk-sub-conv .pr-time {
+    flex: 0 0 auto;
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+    color: rgba(255, 255, 255, 0.94);
+    font-variant-numeric: tabular-nums;
+  }
+  #talk-sub-conv .pr-send {
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #3a34d4 0%, #6a5cf6 100%);
+    color: #ffffff;
+    font-size: 16px;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(58, 52, 212, 0.34);
+    -webkit-tap-highlight-color: transparent;
+  }
+  #talk-sub-conv .pr-send:active { transform: scale(0.92); }
+  @media (prefers-reduced-motion: reduce) {
+    #talk-sub-conv .pr-wave i { animation: none; transform: scaleY(0.72); }
+  }
+
+  /* 결과 · 다시 말하기 */
+  #talk-sub-conv .pr-extra {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  #talk-sub-conv .pr-again {
+    border: 0;
+    border-radius: 999px;
+    padding: 9px 13px;
+    font-size: 11.5px;
+    font-weight: 900;
+    letter-spacing: -0.2px;
+    color: #fff;
+    font-family: inherit;
+    background: linear-gradient(135deg, var(--ai-indigo) 0%, var(--ai-indigo-2) 100%);
+    box-shadow: 0 4px 12px rgba(58, 52, 212, 0.28);
+    cursor: pointer;
+  }
+  #talk-sub-conv .pr-again:active { transform: scale(0.96); }
+  #talk-sub-conv .pr-kb-link {
+    border: 1px solid rgba(104, 94, 210, 0.18);
+    border-radius: 999px;
+    padding: 9px 12px;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--ai-muted);
+    background: rgba(255, 255, 255, 0.7);
+    font-family: inherit;
+    cursor: pointer;
+  }
+  #talk-sub-conv .pr-res {
+    margin-top: 8px;
+    padding: 11px 12px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.88);
+    border: 1px solid rgba(104, 94, 210, 0.16);
+    box-shadow: 0 3px 10px rgba(40, 30, 120, 0.05);
+  }
+  #talk-sub-conv .pr-res.pass {
+    border-color: rgba(16, 185, 129, 0.42);
+    background: linear-gradient(135deg, rgba(236, 253, 245, 0.96), rgba(255, 255, 255, 0.9));
+  }
+  #talk-sub-conv .pr-res.retry {
+    border-color: rgba(245, 158, 11, 0.42);
+    background: linear-gradient(135deg, rgba(255, 251, 235, 0.96), rgba(255, 255, 255, 0.9));
+  }
+  #talk-sub-conv .pr-res-hd {
+    font-weight: 900;
+    font-size: 13px;
+    letter-spacing: -0.25px;
+    line-height: 1.35;
+  }
+  #talk-sub-conv .pr-res.pass .pr-res-hd { color: #047857; }
+  #talk-sub-conv .pr-res.retry .pr-res-hd { color: #b45309; }
+  #talk-sub-conv .pr-res-body {
+    margin-top: 6px;
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--ai-ink);
+    word-break: break-word;
+  }
+  #talk-sub-conv .pr-res-body b { color: #4a3fd0; }
+  #talk-sub-conv .pr-res-words { margin-top: 4px; }
+  #talk-sub-conv .pr-w.ok { color: #047857; font-weight: 800; }
+  #talk-sub-conv .pr-w.bad { color: #b91c1c; text-decoration: underline; font-weight: 800; }
+  #talk-sub-conv .pr-res-tip {
+    margin-top: 6px;
+    font-size: 11.5px;
+    line-height: 1.45;
+    font-weight: 600;
+    color: #b45309;
+  }
+  #talk-sub-conv .pr-res-tip.ok { color: #047857; }
+
+  /* 키보드 입력 보조 카드 (마이크를 못 쓸 때만) */
+  #talk-sub-conv .pr-fb {
+    padding: 11px 12px;
+    border-radius: 15px;
+    background: rgba(255, 255, 255, 0.84);
+    border: 1px solid rgba(104, 94, 210, 0.16);
+    box-shadow: 0 3px 10px rgba(40, 30, 120, 0.05);
+  }
+  #talk-sub-conv .pr-fb-title {
+    font-size: 12.5px;
+    font-weight: 900;
+    letter-spacing: -0.2px;
+    color: var(--ai-ink);
+  }
+  #talk-sub-conv .pr-fb-why {
+    margin-top: 4px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #4a3fd0;
+    line-height: 1.45;
+  }
+  #talk-sub-conv .pr-fb-desc {
+    margin-top: 5px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ai-muted);
+    line-height: 1.5;
+  }
+  #talk-sub-conv .pr-fb-desc b { color: var(--ai-ink); }
+  #talk-sub-conv .pr-fb-row { display: flex; gap: 6px; margin-top: 9px; }
+  #talk-sub-conv .pr-fb-row .pron-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 10px 13px;
+    border-radius: 999px;
+    border: 1px solid rgba(90, 80, 220, 0.24);
+    background: #ffffff;
+    color: var(--ai-ink);
+    font-size: 13px;
+    font-family: inherit;
+  }
+  #talk-sub-conv .pr-fb-row .pron-input:focus {
+    outline: none;
+    border-color: var(--ai-indigo);
+    box-shadow: 0 0 0 3px rgba(58, 52, 212, 0.13);
+  }
+  #talk-sub-conv .pr-fb-row .pron-grade-btn {
+    flex: 0 0 auto;
+    border: 0;
+    border-radius: 999px;
+    padding: 0 14px;
+    min-height: 40px;
+    font-size: 12.5px;
+    font-weight: 900;
+    letter-spacing: -0.2px;
+    color: #ffffff;
+    font-family: inherit;
+    background: linear-gradient(135deg, var(--ai-indigo) 0%, var(--ai-indigo-2) 100%);
+    box-shadow: 0 5px 14px rgba(58, 52, 212, 0.3);
+    cursor: pointer;
+  }
+  #talk-sub-conv .pr-fb-row .pron-grade-btn:active { transform: scale(0.96); }
+  #talk-sub-conv .pr-fb-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin-top: 8px;
+  }
+  #talk-sub-conv .pr-fb-links .pron-retry-mic {
+    border: 1px solid rgba(104, 94, 210, 0.2);
+    background: var(--ai-chip);
+    color: var(--ai-tool-tx);
+    border-radius: 999px;
+    padding: 7px 11px;
+    font-size: 11.5px;
+    font-weight: 800;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  #talk-sub-conv .pr-fb-link {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ai-muted);
+    text-decoration: none;
+    padding: 6px 2px;
+  }
+
+  /* 홈 '단계별 회화' 바로가기 타일 활성 표시도 인디고로 */
+  .quick-tiles .quick-tile[data-sub="conv"].active {
+    border-color: #6a5cf6;
+    box-shadow: 0 0 0 2px rgba(106, 92, 246, 0.16), 0 8px 18px rgba(23, 49, 74, 0.07);
+  }
+  @media (max-width: 350px) {
+    #talk-sub-conv .csc-vi { font-size: 14.5px; }
+    #talk-sub-conv .scn-card { padding: 12px 10px 11px; }
+  }
+</style>
+<!-- vn-conv-linh-style:end -->
 
 <!-- vn-aiv:start · 린 선생님 말풍선 터치 재생 + 음성 녹음 바 -->
 <style>
