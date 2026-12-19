@@ -2202,6 +2202,40 @@ def get_title_ko():
     return jsonify(ok=True, ko=ko)
 
 
+def _edge_down_until(conn):
+    """신경망 음성 서버가 잠시 막혔을 때 그 사실을 기억해 두고, 곧바로 구글 음성으로 간다."""
+    try:
+        row = conn.execute("SELECT mp3 FROM tts_cache WHERE k = ?", ("_edge_down",)).fetchone()
+        if row and row[0]:
+            return float(row[0].decode() or 0)
+    except Exception:
+        pass
+    return 0.0
+
+
+def _edge_mark_down(conn, seconds=120):
+    """신경망 음성이 연달아 실패하면 잠시(2분) 건너뛰고 구글 음성으로 빠르게 응답한다."""
+    try:
+        row = conn.execute("SELECT mp3 FROM tts_cache WHERE k = ?", ("_edge_fail",)).fetchone()
+        n = int(row[0].decode() or 0) + 1 if row and row[0] else 1
+        conn.execute("INSERT OR REPLACE INTO tts_cache (k, mp3) VALUES (?, ?)",
+                     ("_edge_fail", str(n).encode()))
+        if n >= 3:
+            conn.execute("INSERT OR REPLACE INTO tts_cache (k, mp3) VALUES (?, ?)",
+                         ("_edge_down", str(time.time() + seconds).encode()))
+        conn.commit()
+    except Exception:
+        pass
+
+
+def _edge_clear_down(conn):
+    try:
+        conn.execute("DELETE FROM tts_cache WHERE k IN ('_edge_down', '_edge_fail')")
+        conn.commit()
+    except Exception:
+        pass
+
+
 @app.get("/api/tts")
 def tts():
     """🎀 린 선생님 목소리 — 앱의 모든 음성이 이 한 곳을 거친다.
@@ -2228,17 +2262,27 @@ def tts():
         pass
     # 1) 린 선생님 신경망 음성 (요청 한도 10초 안에 끝나도록 전체 시간을 묶어 둔다)
     t_start = time.time()
-    try:
-        mp3 = edge_tts_mp3(q, lang, voice=voice, timeout=3.5)
-    except Exception:
-        mp3 = None
-    if not mp3 and (time.time() - t_start) < 4.6:
-        # 아주 잠깐 끊기는 경우가 있어 한 번 더 시도한다
+    down_until = _edge_down_until(conn)
+    if time.time() >= down_until:
         try:
-            time.sleep(0.2)
-            mp3 = edge_tts_mp3(q, lang, voice=voice, timeout=2.4)
+            mp3 = edge_tts_mp3(q, lang, voice=voice, timeout=4.0)
         except Exception:
             mp3 = None
+        if not mp3:
+            # 빨리 끊긴 경우(연결 오류)만 곧바로 한 번 더 시도한다.
+            # 오래 기다려 시간 초과된 경우에는 구글 음성으로 바로 넘어간다(긴 침묵 방지).
+            if (time.time() - t_start) < 1.2:
+                try:
+                    time.sleep(0.2)
+                    mp3 = edge_tts_mp3(q, lang, voice=voice, timeout=2.0)
+                except Exception:
+                    mp3 = None
+            if not mp3:
+                _edge_mark_down(conn)
+        else:
+            _edge_clear_down(conn)
+    else:
+        mp3 = None
     if mp3:
         try:
             conn.execute("INSERT OR REPLACE INTO tts_cache (k, mp3) VALUES (?, ?)", (key, mp3))
@@ -2276,6 +2320,21 @@ def tts():
         pass
     conn.close()
     return Response(b"", status=502)
+
+
+@app.get("/api/tts_diag")
+def tts_diag():
+    """음성 진단: 신경망 음성 서버까지 닿는지, 막히면 무슨 이유인지."""
+    t0 = time.time()
+    q = (request.args.get("q") or "Xin chào")[:160]
+    lang = (request.args.get("lang") or "vi")
+    try:
+        mp3 = edge_tts_mp3(q, lang, timeout=6.0)
+        return jsonify(ok=True, ms=int((time.time() - t0) * 1000), bytes=len(mp3),
+                       voice=(LINH_VOICES.get(lang) or LINH_VOICES["vi"])["voice"], q=q)
+    except Exception as e:
+        return jsonify(ok=False, ms=int((time.time() - t0) * 1000),
+                       error=type(e).__name__, detail=str(e)[:300])
 
 
 @app.get("/api/tts_voice")
