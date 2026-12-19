@@ -2213,14 +2213,14 @@ def _edge_down_until(conn):
     return 0.0
 
 
-def _edge_mark_down(conn, seconds=180):
-    """연속 두 번 실패하면 잠시(3분) 신경망 음성을 건너뛰고 구글 음성으로 빠르게 응답한다."""
+def _edge_mark_down(conn, seconds=120):
+    """신경망 음성이 연달아 실패하면 잠시(2분) 건너뛰고 구글 음성으로 빠르게 응답한다."""
     try:
         row = conn.execute("SELECT mp3 FROM tts_cache WHERE k = ?", ("_edge_fail",)).fetchone()
         n = int(row[0].decode() or 0) + 1 if row and row[0] else 1
         conn.execute("INSERT OR REPLACE INTO tts_cache (k, mp3) VALUES (?, ?)",
                      ("_edge_fail", str(n).encode()))
-        if n >= 2:
+        if n >= 3:
             conn.execute("INSERT OR REPLACE INTO tts_cache (k, mp3) VALUES (?, ?)",
                          ("_edge_down", str(time.time() + seconds).encode()))
         conn.commit()
@@ -2265,16 +2265,16 @@ def tts():
     down_until = _edge_down_until(conn)
     if time.time() >= down_until:
         try:
-            mp3 = edge_tts_mp3(q, lang, voice=voice, timeout=5.0)
+            mp3 = edge_tts_mp3(q, lang, voice=voice, timeout=4.0)
         except Exception:
             mp3 = None
         if not mp3:
             # 빨리 끊긴 경우(연결 오류)만 곧바로 한 번 더 시도한다.
             # 오래 기다려 시간 초과된 경우에는 구글 음성으로 바로 넘어간다(긴 침묵 방지).
-            if (time.time() - t_start) < 1.5:
+            if (time.time() - t_start) < 1.2:
                 try:
                     time.sleep(0.2)
-                    mp3 = edge_tts_mp3(q, lang, voice=voice, timeout=2.5)
+                    mp3 = edge_tts_mp3(q, lang, voice=voice, timeout=2.0)
                 except Exception:
                     mp3 = None
             if not mp3:

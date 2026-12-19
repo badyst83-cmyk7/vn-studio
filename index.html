@@ -3502,9 +3502,21 @@ window.VN_LINH_VOICE = { pitch: 1.32, rateBoost: 1.05, audioPitch: 1.11, tag: "l
       "좋아요, 조금씩 들려요! 제가 다시 들려줄게요. 천천히 따라해 보세요.",
       "괜찮아요, 처음엔 다 그래요. 제가 정답을 천천히 들려줄게요. 한 번 더 따라해 봐요."
     ];
-    for (var i = 0; i < lines.length; i++) {
-      (function (t, delay) { setTimeout(function () { prefetch(t, "ko"); }, delay); })(lines[i], i * 1200);
+    /* 하나씩 차례로 받는다 — 여러 요청이 한꺼번에 몰려 채점 음성을 밀어내지 않게 */
+    var i = 0, stopped = false;
+    window.vnLinhWarmCancel = function () { stopped = true; };
+    function next() {
+      if (stopped || i >= lines.length) return;
+      var t = lines[i++];
+      var after = function () { setTimeout(next, 200); };
+      try {
+        var urls = ttsUrls(t, "ko");
+        if (!urls.length) { after(); return; }
+        var pr = fetch(urls[0], { mode: "no-cors", cache: "force-cache" });
+        if (pr && typeof pr.then === "function") pr.then(after, after); else after();
+      } catch (e) { after(); }
     }
+    next();
   };
 })();
 
@@ -3600,6 +3612,7 @@ function prSpeakPart(text, lang, rate, done) {
 }
 function prVoiceSay(parts) {
   prVoiceStop();
+  try { if (window.vnLinhWarmCancel) window.vnLinhWarmCancel(); } catch (e) {}
   const list = (parts || []).filter(p => p && String(p.text || "").trim());
   if (!list.length) return;
   const gen = __prVoice.gen;
