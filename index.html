@@ -2349,6 +2349,11 @@
     <p>원어민 음성 · 실시간 발음 채점 · V-POP 가라오케</p>
     <button class="hero-cta" type="button" onclick="startTodayLive()">▶ 오늘의 라이브 연습 시작</button>
   </section>
+    <!-- vn-linh-guide: 홈 — 린 선생님이 앱 전체를 안내하는 컨셉 -->
+    <div class="linh-guide linh-guide-home" data-linh-guide="home">
+      <span class="linh-guide-av" aria-hidden="true"></span>
+      <div class="linh-guide-b"><b>Linh(린) 선생님</b>안녕하세요, 저는 린이에요 ❄️ 오늘도 제가 옆에서 같이 연습해 줄게요! 아래에서 오늘의 연습을 골라 볼까요?</div>
+    </div>
     <div class="sec-head">
       <h2 class="sec-title">❄️ 겨울 특훈 바로 가기</h2>
       <span class="sec-more">학습 모드</span>
@@ -2413,6 +2418,11 @@
 
     <div id="talk-sub-game" style="display:none;">
       
+    <!-- vn-linh-guide: 미니게임 -->
+    <div class="linh-guide" data-linh-guide="game">
+      <span class="linh-guide-av" aria-hidden="true"></span>
+      <div class="linh-guide-b"><b>Linh(린) 선생님</b>단어·성조 퀴즈로 오늘 배운 표현을 확인해 볼까요? 틀려도 괜찮아요, 제가 옆에서 알려줄게요!</div>
+    </div>
     <div class="card" style="padding:10px 12px;margin-bottom:10px;">
       <div style="font-size:13.5px;font-weight:800;margin-bottom:7px;">🎮 베트남어 미니게임 게시판</div>
       <div class="pill-row" id="game-subtabs" style="margin-bottom:0;">
@@ -2554,8 +2564,13 @@
 
   <!-- TAB 3: VIETNAM CHARTS -->
   <section class="panel" id="panel-chart">
+    <!-- vn-linh-guide: 인기차트 -->
+    <div class="linh-guide" data-linh-guide="chart">
+      <span class="linh-guide-av" aria-hidden="true"></span>
+      <div class="linh-guide-b"><b>Linh(린) 선생님</b>인기 차트에서 마음에 드는 곡을 골라볼까요? 🔊 를 누르면 제 목소리로 제목과 가수를 읽어 줄게요!</div>
+    </div>
     <div class="sec-head">
-      <h2 class="sec-title">V-POP 인기차트</h2>
+      <h2 class="sec-title">🎄 V-POP 인기차트</h2>
       <span class="sec-more">14곡</span>
     </div>
     <div class="notice-bar">
@@ -2796,8 +2811,13 @@
 
   <!-- TAB 4: V-POP TRAINING -->
   <section class="panel" id="panel-training">
+    <!-- vn-linh-guide: 곡트레이닝 -->
+    <div class="linh-guide" data-linh-guide="training">
+      <span class="linh-guide-av" aria-hidden="true"></span>
+      <div class="linh-guide-b"><b>Linh(린) 선생님</b>오늘은 어떤 노래로 연습해 볼까요? 유튜브 링크나 곡 이름을 넣어 주시면 가사와 단어를 정리해 드릴게요!</div>
+    </div>
     <div class="sec-head">
-      <h2 class="sec-title">곡 트레이닝</h2>
+      <h2 class="sec-title">🎁 곡 트레이닝</h2>
       <span class="sec-more">유튜브 링크로 분석</span>
     </div>
     <div class="card" style="margin-bottom:10px;">
@@ -3154,6 +3174,100 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
   });
 });
 
+/* ══════════════════════════════════════════════════════════════════
+   vn-linh-voice · 🎀 린 선생님 목소리(10대 여성 톡톡 튀는 톤) 통일 엔진
+   회화·연습, 오늘의 단어, 곡 트레이닝, 미니게임, 인기차트, AI 프리토킹까지
+   앱의 모든 음성은 이 한 곳을 거쳐 같은 '린 선생님 목소리'로 재생된다.
+   · vnLinhSynth(): 기기 음성(speechSynthesis) — pitch 1.26 · rate ×1.05
+     베트남어 여성 음성(HoaiMy 등) 우선, 남성 음성 'An'은 제외
+   · vnLinhTone():  MP3(구글 TTS·백엔드 TTS·내장 MP3) — playbackRate ×1.07 +
+     preservesPitch=false → 음 높이와 속도를 함께 올려 밝고 앙증맞은 톤
+   ══════════════════════════════════════════════════════════════════ */
+window.VN_LINH_VOICE = { pitch: 1.26, rateBoost: 1.05, audioPitch: 1.07 };
+
+(function () {
+  var LV = window.VN_LINH_VOICE;
+  var cachedVoices = null;
+
+  function normLang(v) { return String((v && v.lang) || "").toLowerCase().replace("_", "-"); }
+
+  /* 10대 후반~20대 초반 여성 선생님 음성을 고른다 (HoaiMy·Linh 등 우선, 남성 'An' 제외) */
+  function voiceScore(v, code) {
+    var lang = normLang(v);
+    if (code === "vi") { if (lang.indexOf("vi") !== 0) return -1; }
+    else if (code === "ko") { if (lang.indexOf("ko") !== 0) return -1; }
+    else if (lang.indexOf("en") !== 0) return -1;
+    var name = String(v.name || "").toLowerCase();
+    if (/(^|[^a-z])(an|minh|tuan|nam|huy|male|man|boy)([^a-z]|$)/.test(name) || /\bmale\b/.test(name)) return -1;
+    if (/-x-[a-z0-9]*m(-|$)/.test(name)) return -1;
+    var score = 10;
+    if (/hoai\s*my|hoaimy|hoai|linh|thu|female|woman|girl|여성|nữ/.test(name)) score += 40;
+    if (/natural|neural|online|google|wavenet/.test(name)) score += 12;
+    if (/-x-[a-z0-9]*f[a-z0-9]*(-|$)/.test(name) || /\bvif\b/.test(name)) score += 30;
+    if (code === "ko" && /(heami|sunhi|yuna|jiyu|kyuri|google)/.test(name)) score += 25;
+    if (code === "en" && /(samantha|jenny|aria|ava|allison|karen|zira|female|google us|google uk)/.test(name)) score += 25;
+    return score;
+  }
+  function linhPickVoice(code) {
+    var voices = [];
+    try { voices = (window.speechSynthesis && window.speechSynthesis.getVoices && window.speechSynthesis.getVoices()) || []; } catch (e) { voices = []; }
+    if (!voices.length && cachedVoices) voices = cachedVoices;
+    var best = null, bestScore = -1;
+    for (var i = 0; i < voices.length; i++) {
+      var s = voiceScore(voices[i], code);
+      if (s > bestScore) { bestScore = s; best = voices[i]; }
+    }
+    return bestScore > 0 ? best : null;
+  }
+  function warmVoices() {
+    try {
+      var vs = (window.speechSynthesis && window.speechSynthesis.getVoices && window.speechSynthesis.getVoices()) || [];
+      if (vs.length) cachedVoices = vs;
+    } catch (e) {}
+  }
+  try {
+    if (window.speechSynthesis) {
+      warmVoices();
+      if (typeof window.speechSynthesis.addEventListener === "function") window.speechSynthesis.addEventListener("voiceschanged", warmVoices);
+      else window.speechSynthesis.onvoiceschanged = warmVoices;
+    }
+  } catch (e) {}
+
+  /* 기기 음성 — pitch·rate·음성 선택을 한 곳에서 */
+  window.vnLinhSynth = function (text, lang, rate, onDone) {
+    var t = String(text == null ? "" : text).trim();
+    var fired = false;
+    function done() { if (fired) return; fired = true; if (onDone) { try { onDone(); } catch (e) {} } }
+    if (!t || !window.speechSynthesis || typeof SpeechSynthesisUtterance !== "function") { setTimeout(done, 120); return; }
+    try {
+      var code = lang === "ko" ? "ko" : (lang === "en" ? "en" : "vi");
+      var synth = window.speechSynthesis;
+      try { synth.cancel(); } catch (e) {}
+      var u = new SpeechSynthesisUtterance(t);
+      u.lang = code === "ko" ? "ko-KR" : (code === "en" ? "en-US" : "vi-VN");
+      u.pitch = LV.pitch;
+      u.rate = Math.max(0.5, Math.min(1.8, Math.round((Number(rate) || 1) * LV.rateBoost * 100) / 100));
+      var v = linhPickVoice(code);
+      try { if (v) u.voice = v; } catch (e) {}
+      u.onend = done;
+      u.onerror = done;
+      synth.speak(u);
+      setTimeout(done, Math.max(2400, Math.round((600 + t.length * 110) / Math.max(0.5, u.rate))));
+    } catch (e) { setTimeout(done, 120); }
+  };
+
+  /* MP3·스트림 — 같은 린 선생님 톤: 재생 속도와 함께 음 높이를 올린다 */
+  window.vnLinhTone = function (el, rate) {
+    if (!el) return;
+    var r = Math.max(0.5, Math.min(1.8, (Number(rate) || 1) * LV.audioPitch));
+    try { el.preservesPitch = false; } catch (e) {}
+    try { el.webkitPreservesPitch = false; } catch (e) {}
+    try { el.mozPreservesPitch = false; } catch (e) {}
+    try { el.playbackRate = r; } catch (e) {}
+  };
+  window.vnLinhPickVoice = linhPickVoice;
+})();
+
 // Audio playback (bundled native MP3 first, SpeechSynthesis fallback)
 const viAudioEl = new Audio();
 viAudioEl.preload = "auto";
@@ -3184,6 +3298,8 @@ function speakText(text, lang = "vi", rate = 1.0, onDone = null) {
     if (onDone) { try { onDone(); } catch (e) {} }
   };
   if (!t || !("speechSynthesis" in window)) { setTimeout(done, 120); return; }
+  // 린 선생님 목소리 통일 엔진(pitch 1.26 · rate ×1.05 · 여성 음성 우선)이 있으면 그대로 맡긴다
+  if (typeof vnLinhSynth === "function") { vnLinhSynth(t, lang, rate, onDone); return; }
   try {
     const synth = window.speechSynthesis;
     try { synth.cancel(); } catch (e) {}
@@ -3228,7 +3344,8 @@ function playStaticTTS(text, lang, rate, onDone) {
     viAudioEl.onerror = null;
     viAudioEl.pause();
     viAudioEl.src = googleTtsUrl(t, lang);
-    viAudioEl.playbackRate = spd;
+    // MP3(구글 TTS)도 린 선생님 톤: playbackRate ×1.07 + preservesPitch=false
+    if (typeof vnLinhTone === "function") vnLinhTone(viAudioEl, spd); else viAudioEl.playbackRate = spd;
     viAudioEl.onended = finish;
     viAudioEl.onerror = toSynth;
     const p = viAudioEl.play();
@@ -3256,7 +3373,7 @@ function playAudioFile(audioKey, rate = 1.0, fallbackText = "", feedbackEl = nul
     try {
       viAudioEl.pause();
       viAudioEl.src = "audio/" + audioKey + ".mp3";
-      viAudioEl.playbackRate = rate;
+      vnLinhTone(viAudioEl, rate);
       const p = viAudioEl.play();
       if (p && typeof p.then === "function") {
         p.then(() => {
@@ -3277,18 +3394,12 @@ function playAudioFile(audioKey, rate = 1.0, fallbackText = "", feedbackEl = nul
   speakBest(fallbackText, rate, feedbackEl);
 }
 
-// Speech synthesis fallback
+// Speech synthesis fallback — 린 선생님 목소리(vnLinhSynth)로 통일
 function speakVi(text, rate = 1.0, feedbackEl = null) {
   if ("speechSynthesis" in window) {
     try {
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = "vi-VN";
-      u.rate = rate;
-      const voices = window.speechSynthesis.getVoices();
-      const viVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith("vi"));
-      if (viVoice) u.voice = viVoice;
-      window.speechSynthesis.speak(u);
+      const viVoice = (typeof vnLinhPickVoice === "function") ? vnLinhPickVoice("vi") : null;
+      vnLinhSynth(text, "vi", rate, null);
       if (feedbackEl) {
         feedbackEl.classList.add("show");
         feedbackEl.innerHTML = viVoice
@@ -4247,7 +4358,7 @@ function playTrainTTS(text, lang = "vi", onDone = null, customRate = null) {
         playStaticTTS(text, lang, spd, onDone);
       };
     }
-    viAudioEl.playbackRate = spd;
+    if (typeof vnLinhTone === "function") vnLinhTone(viAudioEl, spd); else viAudioEl.playbackRate = spd;
     if (onDone) {
       viAudioEl.onended = () => {
         viAudioEl.onended = null;
@@ -4289,7 +4400,7 @@ function playChartTitleWithMeaning(idx) {
     viAudioEl.pause();
     viAudioEl.onended = null;
     viAudioEl.src = url;
-    viAudioEl.playbackRate = 1.0;
+    vnLinhTone(viAudioEl, 1.0);
     viAudioEl.onended = () => {
       viAudioEl.onended = null;
       if (ko) setTimeout(() => playTrainTTS(ko, "ko", null, 1.0), 150);
@@ -7358,7 +7469,7 @@ function startAivMic() { if (window.avStart) avStart(); }
     /* 3) 중복 단어 · 숙어 */
     var idioms = (song.idioms || []).filter(function (x) { return x && x[0]; }).slice(0, 10);
     if (idioms.length) {
-      line("🔁  중복 단어 · 숙어", PAD, y, fs(27), F.sec, "#e11d48");
+      line("🔁  중복 단어 · 숙어", PAD, y, fs(27), F.sec, "#4a3fd0");
       y += lh.sec;
       var cx = PAD, cy = y, chipH = lh.chip;
       var innerPad = Math.round(20 * s);
@@ -7374,13 +7485,13 @@ function startAivMic() { if (window.avStart) avStart(); }
         var chipW = Math.min(CW, innerPad * 2 + w1 + (m ? Math.round(12 * s) + w2 : 0));
         if (cx + chipW > PAD + CW && cx > PAD) { cx = PAD; cy += chipH + lh.chipGap; }
         if (c) {
-          c.fillStyle = "#fff1f4";
+          c.fillStyle = "#f1efff";
           rrect(c, cx, cy, chipW, chipH, Math.round(13 * s)); c.fill();
-          c.strokeStyle = "#f6c7d2"; c.lineWidth = Math.max(1, 2 * s);
+          c.strokeStyle = "#d6cffc"; c.lineWidth = Math.max(1, 2 * s);
           rrect(c, cx, cy, chipW, chipH, Math.round(13 * s)); c.stroke();
           c.textAlign = "left";
           var baseY = cy + Math.round(chipH * 0.68);
-          c.font = F.chip; c.fillStyle = "#a3173b";
+          c.font = F.chip; c.fillStyle = "#3a34d4";
           c.fillText(label, cx + innerPad, baseY, chipW - innerPad * 2);
           if (m) {
             c.font = F.chipKo; c.fillStyle = "#8a6d79";
@@ -7394,7 +7505,7 @@ function startAivMic() { if (window.avStart) avStart(); }
     }
 
     /* 4) 가사 (베트남어 · 한국어) — 긴 곡은 좌·우 2단으로 배치해 가독성을 높인다 */
-    line("📖  가사 (베트남어 · 한국어)", PAD, y, fs(27), F.sec, "#e11d48");
+    line("📖  가사 (베트남어 · 한국어)", PAD, y, fs(27), F.sec, "#4a3fd0");
     y += lh.sec;
     var lyr = song.lyrics || [];
     function measurePairH(pair, colW) {
@@ -7409,7 +7520,7 @@ function startAivMic() { if (window.avStart) avStart(); }
       if (pair[0] === "SEC") {
         var secH = lh.secChip;
         if (c) {
-          c.fillStyle = "#fbe4ea";
+          c.fillStyle = "#ece9ff";
           rrect(c, x, topY, Math.min(colW, Math.round(300 * s)), secH, Math.round(10 * s)); c.fill();
         }
         line(pair[1], x + Math.round(14 * s), topY + Math.round(secH * 0.12), fs(26), F.sub, "#a3173b");
@@ -7442,7 +7553,7 @@ function startAivMic() { if (window.avStart) avStart(); }
       for (i = splitIdx; i < lyr.length; i++) yR = drawPair(lyr[i], rightX, yR, colW);
       var maxY = Math.max(yL, yR);
       if (c && maxY > y + 20) {
-        c.fillStyle = "#f2e2e9";
+        c.fillStyle = "#e9e6ff";
         c.fillRect(PAD + colW + Math.floor(colGap / 2), y, Math.max(1, Math.round(1.5 * s)), maxY - y - Math.round(8 * s));
       }
       y = maxY;
@@ -7452,7 +7563,7 @@ function startAivMic() { if (window.avStart) avStart(); }
 
     /* 5) 영상 QR 2개 */
     y += Math.round(8 * s);
-    line("🎬  영상 QR 코드", PAD, y, fs(27), F.sec, "#e11d48");
+    line("🎬  영상 QR 코드", PAD, y, fs(27), F.sec, "#4a3fd0");
     y += lh.sec;
     var gap = Math.round(24 * s);
     var boxW = (CW - gap) / 2;
@@ -7465,9 +7576,9 @@ function startAivMic() { if (window.avStart) avStart(); }
     for (i = 0; i < items.length; i++) {
       var bx = PAD + i * (boxW + gap);
       if (c) {
-        c.fillStyle = "#fbf7f9";
+        c.fillStyle = "#fbfaff";
         rrect(c, bx, y, boxW, boxH, Math.round(18 * s)); c.fill();
-        c.strokeStyle = "#eedee5"; c.lineWidth = Math.max(1, 2 * s);
+        c.strokeStyle = "#e3defc"; c.lineWidth = Math.max(1, 2 * s);
         rrect(c, bx, y, boxW, boxH, Math.round(18 * s)); c.stroke();
       }
       if (items[i].qr) {
@@ -7521,13 +7632,13 @@ function startAivMic() { if (window.avStart) avStart(); }
   function drawSummaryHeader(ctx) {
     var W = A4.W, HEAD = 104, PAD = 64, F = a4Fonts(1);
     var g = ctx.createLinearGradient(0, 0, W, HEAD);
-    g.addColorStop(0, "#1d151f");
-    g.addColorStop(1, "#3a1522");
+    g.addColorStop(0, "#221b6b");
+    g.addColorStop(1, "#4a3fd0");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, HEAD);
-    ctx.textAlign = "left"; ctx.font = F.brand; ctx.fillStyle = "#fb7185";
+    ctx.textAlign = "left"; ctx.font = F.brand; ctx.fillStyle = "#ffffff";
     ctx.fillText("베트남 가수 만들기", PAD, 62);
-    ctx.textAlign = "right"; ctx.font = F.brandR; ctx.fillStyle = "#f9a8b6";
+    ctx.textAlign = "right"; ctx.font = F.brandR; ctx.fillStyle = "#d9d4ff";
     ctx.fillText("V-POP 트레이닝 카드 · A4", W - PAD, 62);
     ctx.textAlign = "left";
     ctx.fillStyle = "rgba(255,255,255,0.14)";
@@ -8290,7 +8401,11 @@ function startAivMic() { if (window.avStart) avStart(); }
     sec.className = "panel";
     sec.id = "panel-chat";
     sec.innerHTML =
-      '<div class="sec-head"><h2 class="sec-title">V 채팅</h2><span class="sec-more">함께 연습하는 사람들</span></div>' +
+      '<div class="sec-head"><h2 class="sec-title">🎅 V 채팅</h2><span class="sec-more">함께 연습하는 사람들</span></div>' +
+      '<div class="linh-guide" data-linh-guide="chat">' +
+        '<span class="linh-guide-av" aria-hidden="true"></span>' +
+        '<div class="linh-guide-b"><b>Linh(린) 선생님</b>함께 연습하는 친구들과 이야기를 나눠 봐요. 마음에 드는 곡도 보내고, 제가 옆에서 도와줄게요!</div>' +
+      '</div>' +
       '<div class="notice-bar" id="chat-notice">로그인한 사람끼리 곡과 이야기를 나눠요. 새 메시지는 4초마다 자동으로 받아오고, 마음에 드는 곡 카드는 <b>내 트레이닝에 저장</b>할 수 있어요.</div>' +
       '<button class="btn jade" type="button" id="chat-pick-song" style="margin-bottom:10px;display:none;">🎵 인기차트 곡 보내기</button>' +
       '<div class="card chat-lock" id="chat-lock">' +
@@ -9974,6 +10089,11 @@ function startAivMic() { if (window.avStart) avStart(); }
       <button class="dw-x" id="dw-x" type="button" aria-label="닫기">✕</button>
       <span class="dw-kicker" id="dw-kicker">❄️ 12월 17일 목요일</span>
       <h2 class="dw-title" id="dw-title"><i aria-hidden="true">❄️</i> 오늘의 단어 하나!</h2>
+      <!-- vn-linh-guide: 오늘의 단어 -->
+      <div class="dw-linh">
+        <span class="linh-guide-av dw-linh-av" aria-hidden="true"></span>
+        <span class="dw-linh-t"><b>Linh(린) 선생님</b> 오늘은 제가 고른 단어예요! 🔊 를 눌러 제 발음으로 들어보세요</span>
+      </div>
       <button class="dw-tag" id="dw-tag" type="button" aria-label="단어를 눌러 베트남어 발음과 한국어 뜻 듣기">
         <span class="dw-bow" aria-hidden="true">🎀</span>
         <span class="dw-vi" id="dw-vi">Xin chào</span>
@@ -10146,6 +10266,7 @@ function startAivMic() { if (window.avStart) avStart(); }
       if (onDone) { try { onDone(); } catch (e) {} }
     }
     if (!text || !speakable()) { setTimeout(done, 700); return; }
+    if (window.vnLinhSynth) { window.vnLinhSynth(text, code, 0.92, done); return; }
     try {
       var u = new SpeechSynthesisUtterance(text);
       u.lang = code === "ko" ? "ko-KR" : "vi-VN";
@@ -10214,7 +10335,7 @@ function startAivMic() { if (window.avStart) avStart(); }
       a.onerror = null;
       a.pause();
       a.src = src;
-      a.playbackRate = 0.95;
+      if (window.vnLinhTone) window.vnLinhTone(a, 0.95); else a.playbackRate = 0.95;
       a.onended = finish;
       a.onerror = toSynth;
       /* 재생이 시작됐는데 onended 가 오지 않는 경우(일부 웹뷰)를 대비한 감시 타이머 */
@@ -11560,7 +11681,522 @@ body.vn-aiv-kb-open .aiv-inputbar { flex: 0 0 auto; }
 </script>
 <!-- vn-aiv:end -->
 
+<!-- vn-linh-xmas:start · 린 선생님 페이지 컨셉 + 화이트 윈터 크리스마스 전면 통일 -->
+<style id="vn-linh-xmas-theme">
+  /* ══════════════════════════════════════════════════════════════════
+     vn-linh-xmas · 🎀 인디고 린 선생님 테마 × ❄️ 화이트 윈터 크리스마스
+     · 린 선생님 페이지의 파스텔 블루·인디고·라벤더(#3a34d4 → #6a5cf6)
+       + 유리 카드 + 부드러운 보라빛 그림자를 앱 전체(홈·회화·연습·
+       인기차트·곡트레이닝·V채팅·미니게임·오늘의 단어·로그인 모달)에 통일
+     · 겨울 눈송이·빛망울, 루돌프·트리·선물·산타 포인트로 크리스마스 무드 유지
+     ══════════════════════════════════════════════════════════════════ */
+  :root {
+    color-scheme: light;
+    --bg: #f1f3ff;
+    --surface: #ffffff;
+    --surface-2: #f4f4ff;
+    --text: #1c1a3c;
+    --muted: #655f8c;
+    --border: rgba(104, 94, 210, 0.18);
+    --accent: #4a3fd0;
+    --accent-soft: rgba(90, 80, 220, 0.10);
+    --gold: #4a3fd0;
+    --gold-soft: rgba(106, 92, 246, 0.12);
+    --jade: #3f5bd9;
+    --jade-soft: rgba(96, 165, 250, 0.14);
+    --shadow: 0 8px 22px rgba(40, 30, 120, 0.09);
+    --rose: #4a3fd0;
+    --rose-soft: rgba(90, 80, 220, 0.10);
+    --rose-deep: #3a34d4;
+    --pink-soft: rgba(139, 124, 246, 0.14);
+    --topbar-bg: rgba(247, 247, 255, 0.88);
+    --card-shadow: 0 8px 20px rgba(40, 30, 120, 0.08);
+    --ok: #0f766e;
+    --bad: #c1121f;
+    --warn: #b45309;
+    --linh-indigo: #3a34d4;
+    --linh-violet: #6a5cf6;
+    --linh-grad: linear-gradient(135deg, #3a34d4 0%, #6a5cf6 100%);
+    --linh-grad-soft: linear-gradient(135deg, #4f63f0 0%, #7c6cf8 100%);
+    --linh-ink: #1c1a3c;
+    --linh-chip: rgba(90, 80, 220, 0.08);
+    --linh-line: rgba(104, 94, 210, 0.16);
+    --xmas-gold: #f3d27a;
+  }
 
+  /* ── 겨울 화이트 배경 + 은은한 눈송이·빛망울 ─────────────────────── */
+  html, body { background: #f1f3ff; color: var(--text); }
+  body {
+    background:
+      radial-gradient(130% 55% at 100% 0%, rgba(139, 124, 246, 0.24) 0%, rgba(139, 124, 246, 0) 55%),
+      radial-gradient(100% 50% at 0% 4%, rgba(125, 190, 255, 0.28) 0%, rgba(125, 190, 255, 0) 55%),
+      linear-gradient(180deg, #eef1ff 0%, #f3f5ff 38%, #f6f3ff 100%) no-repeat fixed;
+    background-color: #f1f3ff;
+  }
+  body::before {
+    content: "";
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-image:
+      radial-gradient(1.6px 1.6px at 22px 34px, rgba(255,255,255,0.95) 50%, transparent 52%),
+      radial-gradient(2.2px 2.2px at 96px 88px, rgba(255,255,255,0.85) 50%, transparent 52%),
+      radial-gradient(1.4px 1.4px at 148px 46px, rgba(255,255,255,0.9) 50%, transparent 52%),
+      radial-gradient(2px 2px at 60px 140px, rgba(255,255,255,0.8) 50%, transparent 52%),
+      radial-gradient(26px 26px at 170px 120px, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0) 70%),
+      radial-gradient(18px 18px at 40px 110px, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0) 70%);
+    background-size: 200px 178px;
+    opacity: 0.85;
+  }
+  .app { position: relative; z-index: 1; }
+
+  /* ── 상단 바 · 제목 색부터 인디고 ─────────────────────────────────── */
+  .topbar {
+    background: rgba(247, 247, 255, 0.88);
+    border-bottom: 1px solid rgba(104, 94, 210, 0.16);
+    box-shadow: 0 2px 14px rgba(40, 30, 120, 0.07);
+  }
+  .topbar::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px;
+    background: linear-gradient(90deg, rgba(106,92,246,0) 0%, rgba(106,92,246,0.5) 30%, rgba(96,165,250,0.55) 62%, rgba(106,92,246,0) 100%);
+    pointer-events: none;
+  }
+  .brand { color: #1c1a3c; }
+  .brand::before { content: "🦌"; }
+  .brand::after { content: "🎄"; font-size: 0.8em; margin-left: 2px; }
+  @media (min-width: 371px) {
+    /* 로고 옆 🎄까지 한 줄에 들어가도록 제목을 살짝 줄인다 */
+    .brand { font-size: clamp(16px, 4.55vw, 20px); }
+  }
+  .brand b {
+    font-weight: 900;
+    background: linear-gradient(135deg, #3a34d4 0%, #6a5cf6 55%, #8b7cf6 100%);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent; color: #4a3fd0;
+  }
+  .topbar .auth-btn {
+    border: 1.5px solid rgba(104, 94, 210, 0.24);
+    background: rgba(255, 255, 255, 0.92);
+    color: #2d2a62;
+    box-shadow: 0 2px 8px rgba(40, 30, 120, 0.08);
+  }
+  .topbar .auth-btn.primary {
+    background: var(--linh-grad);
+    border-color: transparent; color: #fff;
+    box-shadow: 0 6px 14px rgba(58, 52, 212, 0.28);
+  }
+  .topbar .pwa-install-btn {
+    background: var(--linh-grad);
+    color: #fff;
+    box-shadow: 0 6px 14px rgba(58, 52, 212, 0.30);
+  }
+  .topbar .pwa-install.is-running .pwa-install-btn {
+    background: linear-gradient(135deg, #0f8b7c 0%, #14b8a6 100%);
+    box-shadow: 0 6px 14px rgba(15, 118, 110, 0.24);
+  }
+  .auth-who, .auth-tap { color: #1c1a3c; }
+
+  /* ── 히어로: 루돌프·눈사람 일러스트는 그대로, 포인트만 인디고로 ────── */
+  .hero {
+    background: #e6ecff;
+    box-shadow: 0 14px 30px rgba(40, 30, 120, 0.14);
+  }
+  .hero::before {
+    background: linear-gradient(180deg,
+      rgba(238, 241, 255, 0) 0%,
+      rgba(238, 241, 255, 0.05) 34%,
+      rgba(238, 241, 255, 0.5) 52%,
+      rgba(238, 241, 255, 0.92) 67%,
+      #eef1ff 82%);
+  }
+  .hero::after {
+    content: ""; display: block; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    background:
+      radial-gradient(58% 40% at 86% 12%, rgba(106, 92, 246, 0.24) 0%, rgba(106, 92, 246, 0) 72%),
+      radial-gradient(42% 30% at 10% 6%, rgba(96, 165, 250, 0.22) 0%, rgba(96, 165, 250, 0) 72%);
+  }
+  .hero .hero-badge {
+    background: var(--linh-grad);
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(58, 52, 212, 0.32);
+  }
+  .hero h1 { color: #17143a; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75); }
+  .hero p { color: #44407a; }
+  .hero .hero-cta {
+    background: var(--linh-grad);
+    color: #ffffff;
+    box-shadow: 0 10px 22px rgba(58, 52, 212, 0.34);
+    text-shadow: none;
+  }
+
+  /* ── 섹션 제목 · 칩 ─────────────────────────────────────────────── */
+  .sec-title { color: #1c1a3c; }
+  .sec-more {
+    background: var(--linh-chip); color: #4a3fd0;
+    padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800;
+  }
+
+  /* ── 겨울 특훈 바로 가기 타일 ─────────────────────────────────── */
+  .quick-tile {
+    background: linear-gradient(180deg, rgba(255,255,255,0.97) 0%, rgba(246,245,255,0.97) 100%);
+    border: 1.5px solid rgba(104, 94, 210, 0.16);
+    box-shadow: 0 8px 18px rgba(40, 30, 120, 0.07);
+    color: #1c1a3c;
+  }
+  .quick-tile .qt-label { color: #1c1a3c; }
+  .quick-tile .qt-sub { color: #655f8c; }
+  .quick-tile.active {
+    border-color: #6a5cf6;
+    background: linear-gradient(180deg, #ffffff 0%, #f3f1ff 100%);
+    box-shadow: 0 0 0 2px rgba(106, 92, 246, 0.16), 0 8px 18px rgba(40, 30, 120, 0.08);
+  }
+  .quick-tiles .quick-tile[data-sub="aiv"] {
+    background: linear-gradient(135deg, #ffffff 0%, #f1efff 55%, #eef5ff 100%);
+    border: 2px solid rgba(106, 92, 246, 0.72);
+    box-shadow: 0 8px 18px rgba(58, 52, 212, 0.16);
+  }
+  .quick-tiles .quick-tile[data-sub="aiv"].active {
+    border-color: #5b4ff5;
+    box-shadow: 0 0 0 3px rgba(106, 92, 246, 0.16), 0 8px 18px rgba(58, 52, 212, 0.16);
+  }
+  .quick-tile .qt-ico.qt-ico-linh {
+    display: block; width: 34px; height: 34px; border-radius: 50%;
+    background-color: #e8e6ff; background-size: cover; background-position: 50% 12%; background-repeat: no-repeat;
+    box-shadow: 0 4px 10px rgba(58, 52, 212, 0.26), 0 0 0 2px rgba(106, 92, 246, 0.42);
+  }
+
+  /* ── 추천 인기곡 TOP 1 ─────────────────────────────────────────── */
+  .xmas-top-song {
+    background: linear-gradient(180deg, #ffffff 0%, #f6f5ff 100%);
+    border: 1.5px solid rgba(104, 94, 210, 0.16);
+    box-shadow: 0 8px 18px rgba(40, 30, 120, 0.07);
+  }
+  .xmas-top-song-k { color: #1c1a3c; }
+  .xmas-top-song-t { color: #655f8c; }
+  .xmas-top-song-go {
+    background: var(--linh-grad);
+    box-shadow: 0 6px 14px rgba(58, 52, 212, 0.28);
+  }
+
+  /* ── 공통 카드·버튼·칩·입력칸 ─────────────────────────────────── */
+  .card {
+    background: var(--surface);
+    border: 1px solid rgba(104, 94, 210, 0.16);
+    box-shadow: 0 8px 20px rgba(40, 30, 120, 0.08);
+  }
+  .notice-bar {
+    background: rgba(255, 255, 255, 0.80);
+    border: 1px solid rgba(104, 94, 210, 0.16);
+    color: #5a5688;
+    border-radius: 14px;
+  }
+  .notice-bar b { color: #1c1a3c; }
+  .tag, .tag.jade, .tag.gold {
+    background: rgba(90, 80, 220, 0.09);
+    color: #4a3fd0;
+  }
+  .filter-pill {
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid rgba(104, 94, 210, 0.22);
+    color: #3b3775;
+  }
+  .filter-pill.active {
+    background: var(--linh-grad) !important;
+    border-color: transparent !important;
+    color: #ffffff !important;
+    box-shadow: 0 5px 14px rgba(58, 52, 212, 0.26);
+  }
+  .btn { border-color: rgba(104, 94, 210, 0.20); background: rgba(255,255,255,0.92); color: #2d2a62; }
+  .btn.primary, .auth-btn.primary, .auth-submit, .auth-tabs button.active {
+    background: var(--linh-grad) !important;
+    border-color: transparent !important;
+    color: #ffffff !important;
+    box-shadow: 0 6px 16px rgba(58, 52, 212, 0.28);
+  }
+  .btn.jade {
+    background: rgba(90, 80, 220, 0.08);
+    border-color: rgba(104, 94, 210, 0.24);
+    color: #4a3fd0;
+  }
+  .btn.gold {
+    background: var(--linh-chip);
+    border-color: rgba(104, 94, 210, 0.22);
+    color: #4a3fd0;
+  }
+  .btn-inline-speak {
+    border: 1px solid rgba(104, 94, 210, 0.22) !important;
+    background: #ffffff !important;
+    color: #4a3fd0 !important;
+  }
+  input:focus, textarea:focus {
+    border-color: #5b4ff5 !important;
+    box-shadow: 0 0 0 3px rgba(91, 79, 245, 0.16) !important;
+  }
+  .chart-rank, .stat-num, .stat-val, .vocab-item b { color: #4a3fd0; }
+  .tone-tip { background: rgba(90, 80, 220, 0.08); color: #1c1a3c; }
+  .lyrics-box { background: var(--surface-2); }
+  .lyrics-ko { color: #3f5bd9; }
+
+  /* ── 인기차트 · 곡 트레이닝 카드 도구 ──────────────────────────── */
+  .act-idioms, .act-lyrics, .act-train-idioms, .act-train-lyrics {
+    background: #ffffff;
+    border: 1.5px solid rgba(104, 94, 210, 0.42);
+    color: #4a3fd0;
+    box-shadow: 0 1px 3px rgba(40, 30, 120, 0.06);
+  }
+  .act-idioms:hover, .act-lyrics:hover, .act-train-idioms:hover, .act-train-lyrics:hover {
+    background: #f4f3ff;
+    border-color: rgba(104, 94, 210, 0.62);
+    color: #3a34d4;
+  }
+  .act-idioms.is-open, .act-lyrics.is-open, .act-train-idioms.is-open, .act-train-lyrics.is-open {
+    background: #e9e6ff;
+    border-color: #5b4ff5;
+    color: #332da8;
+  }
+  .vn-ico {
+    border: 1px solid rgba(104, 94, 210, 0.22);
+    background: #ffffff;
+    color: #4a3fd0;
+  }
+  .vn-ico:hover { background: #f4f3ff; }
+  .vn-ico.vn-ico-train { border-color: rgba(104, 94, 210, 0.42); color: #4a3fd0; }
+  .vn-ico.vn-ico-train.done { background: rgba(90, 80, 220, 0.12); border-color: rgba(104, 94, 210, 0.58); }
+  .vn-ico.vn-ico-train.done::after { color: #4a3fd0; }
+  .vn-actions .vn-btn.vn-url-btn.ov-set { border-color: rgba(16, 185, 129, 0.5); color: #059669; }
+  .vn-paste-btn.ov-set { border-color: rgba(16, 185, 129, 0.5); color: #059669; }
+  .chart-card .act-mv-play { box-shadow: 0 6px 14px rgba(58, 52, 212, 0.26); }
+  .yt-player-bar.floating { border: 1px solid rgba(104, 94, 210, 0.45); }
+  .vn-toast { background: rgba(28, 26, 60, 0.95); border: 1px solid rgba(124, 108, 246, 0.42); }
+
+  /* ── 미니게임 ─────────────────────────────────────────────────── */
+  .stat-box {
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid rgba(104, 94, 210, 0.16);
+    box-shadow: 0 6px 16px rgba(40, 30, 120, 0.07);
+  }
+  .word-tile {
+    border: 1.5px solid rgba(104, 94, 210, 0.18);
+    background: #ffffff;
+    color: #1c1a3c;
+  }
+  .word-tile small { color: #655f8c; }
+  .word-tile.selected {
+    border-color: #5b4ff5;
+    background: rgba(90, 80, 220, 0.08);
+  }
+  .word-tile.matched {
+    border-color: #2f9e8f;
+    background: rgba(45, 212, 191, 0.12);
+    color: #0f766e;
+  }
+  .word-tile.wrong { border-color: #dc2626; background: #fee2e2; color: #991b1b; }
+
+  /* ── V 채팅 ───────────────────────────────────────────────────── */
+  .chat-msg.mine .chat-bubble { background: rgba(91, 79, 245, 0.10); border-color: rgba(91, 79, 245, 0.28); }
+  .chat-song {
+    background: linear-gradient(160deg, rgba(91, 79, 245, 0.10), rgba(91, 79, 245, 0.03));
+    border: 1px solid rgba(91, 79, 245, 0.28);
+  }
+  .card.chat-lock {
+    border: 1px solid rgba(104, 94, 210, 0.22);
+    background: linear-gradient(168deg, #fbfbff 0%, #eef0ff 55%, #f6f2ff 100%);
+    box-shadow: 0 10px 26px rgba(58, 52, 212, 0.12);
+  }
+  .chat-lock-snow { color: #4a3fd0; }
+  .chat-lock-icon {
+    background: #ffffff;
+    border: 1px solid rgba(104, 94, 210, 0.30);
+    box-shadow: 0 8px 18px rgba(58, 52, 212, 0.15);
+  }
+  .chat-lock-title { color: #1c1a3c; }
+  .chat-lock-text { color: #514c82; }
+  .chat-lock-hint { color: #6a6596; }
+  .chat-bubble { background: var(--surface-2); border-color: rgba(104, 94, 210, 0.16); }
+  .chat-compose input { border: 1px solid rgba(104, 94, 210, 0.20); background: #f8f7ff; }
+  .chat-empty { color: #655f8c; }
+
+  /* ── 로그인 · 회원가입 모달 ────────────────────────────────────── */
+  .auth-modal-backdrop { background: rgba(22, 18, 60, 0.55); }
+  .auth-modal { background: #ffffff; border: 1px solid rgba(104, 94, 210, 0.20); }
+  .auth-tabs button { border: 1px solid rgba(104, 94, 210, 0.20); background: #f6f5ff; color: #655f8c; }
+  .auth-field input { background: #f8f7ff; border: 1px solid rgba(104, 94, 210, 0.22); color: #1c1a3c; }
+  .auth-tip { background: #f6f5ff; border-color: rgba(104, 94, 210, 0.18); }
+  .auth-mini-btn { border: 1px solid rgba(104, 94, 210, 0.22); background: #f6f5ff; color: #1c1a3c; }
+  .auth-code { border: 1px dashed rgba(104, 94, 210, 0.34); background: #f6f5ff; color: #1c1a3c; }
+  .check-row input { accent-color: #5b4ff5; }
+
+  /* ── 하단 4탭 독 ──────────────────────────────────────────────── */
+  .dock {
+    background: rgba(252, 251, 255, 0.96);
+    border-top: 1px solid rgba(104, 94, 210, 0.16);
+    box-shadow: 0 -8px 22px rgba(40, 30, 120, 0.10);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  }
+  .dock .tab-btn { color: #5b5787; }
+  .dock .tab-btn.active {
+    color: #3a34d4;
+    background: radial-gradient(130% 92% at 50% 0%, rgba(91, 79, 245, 0.13) 0%, rgba(91, 79, 245, 0.04) 55%, rgba(91, 79, 245, 0) 80%);
+    box-shadow: inset 0 3px 0 #5b4ff5;
+  }
+  @media (min-width: 720px) {
+    .dock { background: transparent; border-top: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .dock-inner {
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid rgba(104, 94, 210, 0.16);
+      border-radius: 20px;
+      box-shadow: 0 14px 34px rgba(40, 30, 120, 0.16);
+      overflow: hidden;
+    }
+  }
+
+  /* ── 📲 홈 화면 바로가기 안내 시트 ─────────────────────────────── */
+  .pwa-sheet-back { background: rgba(20, 16, 55, 0.55); }
+  .pwa-sheet-card { background: #ffffff; border: 1px solid rgba(104, 94, 210, 0.20); }
+  .pwa-sheet-title { color: #1c1a3c; }
+  .pwa-url-row { border-color: rgba(104, 94, 210, 0.45); }
+  .pwa-url { color: #3a34d4; }
+  .pwa-copy { background: #4a3fd0; }
+  .pwa-step b { color: #3a34d4; }
+  .pwa-open { border-color: #5b4ff5; color: #4a3fd0; }
+  .pwa-sheet-note { color: #655f8c; }
+
+  /* ── ❄️ 오늘의 단어 팝업 ─────────────────────────────────────── */
+  .dw-backdrop { background: rgba(22, 20, 60, 0.54); }
+  .dw-shell {
+    background: linear-gradient(180deg, #fbfbff 0%, #eef0ff 54%, #e6e6ff 100%);
+    border: 1.5px solid rgba(104, 94, 210, 0.26);
+    box-shadow: 0 24px 60px rgba(24, 20, 70, 0.40), inset 0 1px 0 #ffffff;
+  }
+  .dw-x { border: 1.5px solid rgba(104, 94, 210, 0.24); background: #ffffff; color: #4a3fd0; }
+  .dw-kicker {
+    background: var(--linh-grad);
+    box-shadow: 0 4px 10px rgba(58, 52, 212, 0.28);
+  }
+  .dw-title { color: #1c1a3c; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75); }
+  .dw-tag {
+    border: 1.5px solid rgba(104, 94, 210, 0.22);
+    background: linear-gradient(180deg, #ffffff 0%, #f6f5ff 100%);
+    color: #1c1a3c;
+    box-shadow: 0 10px 22px rgba(40, 30, 120, 0.10);
+  }
+  .dw-tag:focus-visible { outline: 3px solid rgba(91, 79, 245, 0.45); }
+  .dw-tag.speaking {
+    border-color: #5b4ff5;
+    box-shadow: 0 0 0 3px rgba(91, 79, 245, 0.16), 0 12px 24px rgba(91, 79, 245, 0.22);
+  }
+  .dw-vi { color: #1c1a3c; }
+  .dw-pron { color: #655f8c; }
+  .dw-ko {
+    background: #eef0ff;
+    border: 1px solid rgba(104, 94, 210, 0.20);
+    color: #3a34d4;
+  }
+  .dw-hint {
+    background: #eceaff;
+    border: 1px solid rgba(104, 94, 210, 0.22);
+    color: #4a3fd0;
+  }
+  .dw-hint.on {
+    background: var(--linh-grad);
+    border-color: transparent;
+    box-shadow: 0 6px 14px rgba(58, 52, 212, 0.30);
+  }
+  .dw-more { border: 1.5px solid rgba(104, 94, 210, 0.24); background: #ffffff; color: #4a3fd0; }
+  .dw-more:focus-visible { outline: 3px solid rgba(91, 79, 245, 0.45); }
+  .dw-close {
+    background: var(--linh-grad);
+    box-shadow: 0 8px 18px rgba(58, 52, 212, 0.30);
+  }
+  .dw-foot { color: #77729f; }
+
+  /* ── 🎀 린 선생님 안내 말풍선 — 앱 전체 공통 ──────────────────── */
+  .linh-guide {
+    display: flex; align-items: flex-start; gap: 10px;
+    margin: 0 0 14px; padding: 11px 12px 11px 11px;
+    border-radius: 20px;
+    background: linear-gradient(135deg, rgba(255,255,255,0.95) 0%, rgba(244,243,255,0.95) 100%);
+    border: 1px solid rgba(104, 94, 210, 0.18);
+    box-shadow: 0 8px 20px rgba(40, 30, 120, 0.08);
+    position: relative; overflow: hidden;
+  }
+  .linh-guide::after {
+    content: ""; position: absolute; right: -28px; top: -34px; width: 120px; height: 120px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(167, 139, 250, 0.22), rgba(167, 139, 250, 0) 70%);
+    pointer-events: none;
+  }
+  .linh-guide-av {
+    flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%;
+    background-color: #e8e6ff; background-size: cover; background-repeat: no-repeat; background-position: 50% 12%;
+    box-shadow: 0 4px 10px rgba(58, 52, 212, 0.24), 0 0 0 2px rgba(106, 92, 246, 0.40);
+    position: relative; z-index: 1;
+  }
+  .linh-guide-av::after {
+    content: "🎄"; position: absolute; right: -6px; bottom: -5px;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: #ffffff; border: 1px solid rgba(104, 94, 210, 0.22);
+    display: grid; place-items: center; font-size: 10px; line-height: 1;
+    box-shadow: 0 2px 5px rgba(40, 30, 120, 0.16);
+  }
+  .linh-guide-b {
+    position: relative; z-index: 1; flex: 1 1 auto; min-width: 0;
+    padding: 8px 11px 9px;
+    border-radius: 4px 16px 16px 16px;
+    background: linear-gradient(180deg, #ffffff 0%, #f5f3ff 100%);
+    border: 1px solid rgba(104, 94, 210, 0.14);
+    font-size: 12.5px; font-weight: 600; line-height: 1.5; letter-spacing: -0.1px;
+    color: #1c1a3c; word-break: keep-all;
+  }
+  .linh-guide-b b {
+    display: block; font-size: 11px; font-weight: 800; color: #4a3fd0; letter-spacing: -0.1px; margin-bottom: 1px;
+  }
+  .dw-linh {
+    display: flex; align-items: center; gap: 8px; text-align: left;
+    margin: 8px 0 2px; padding: 8px 10px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(104, 94, 210, 0.16);
+  }
+  .dw-linh-av { width: 34px; height: 34px; }
+  .dw-linh-av::after { width: 15px; height: 15px; font-size: 8px; right: -4px; bottom: -4px; }
+  .dw-linh-t { flex: 1 1 auto; min-width: 0; font-size: 11.5px; font-weight: 600; line-height: 1.42; color: #3a3668; word-break: keep-all; }
+  .dw-linh-t b { display: block; font-size: 10.5px; font-weight: 800; color: #4a3fd0; }
+</style>
+<script>
+/* ===== vn-linh-xmas · 린 선생님 아바타 채우기 + 크리스마스 포인트 ===== */
+(function () {
+  var painted = false;
+  function paintLinh() {
+    var img = "";
+    try { img = (typeof AIV_IMG !== "undefined" && AIV_IMG && AIV_IMG.teacher) || ""; } catch (e) { img = ""; }
+    if (!img) return;
+    document.querySelectorAll(".linh-guide-av, .dw-linh-av").forEach(function (el) {
+      if (el.style.backgroundImage) return;
+      el.style.backgroundImage = "url(" + img + ")";
+    });
+    /* 홈 'AI 프리토킹 · 린 선생님' 타일 아이콘도 린 선생님 프로필로 */
+    var ico = document.querySelector('.quick-tile[data-sub="aiv"] .qt-ico');
+    if (ico && !ico.classList.contains("qt-ico-linh")) {
+      ico.classList.add("qt-ico-linh");
+      ico.textContent = "";
+      ico.style.backgroundImage = "url(" + img + ")";
+    }
+    painted = true;
+  }
+  function bootLinh() {
+    paintLinh();
+    setTimeout(paintLinh, 400);
+    setTimeout(paintLinh, 1500);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bootLinh);
+  else bootLinh();
+  try {
+    new MutationObserver(function () {
+      if (window.__linhPaintT) return;
+      window.__linhPaintT = setTimeout(function () { window.__linhPaintT = 0; paintLinh(); }, 140);
+    }).observe(document.body, { childList: true, subtree: true });
+  } catch (e) {}
+})();
+</script>
+<!-- vn-linh-xmas:end -->
 
 </script>
 <script>
