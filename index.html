@@ -3194,46 +3194,157 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
    vn-linh-voice · 🎀 린 선생님 목소리(10대 여성 톡톡 튀는 톤) 통일 엔진
    회화·연습, 오늘의 단어, 곡 트레이닝, 미니게임, 인기차트, AI 프리토킹까지
    앱의 모든 음성은 이 한 곳을 거쳐 같은 '린 선생님 목소리'로 재생된다.
-   · vnLinhSynth(): 기기 음성(speechSynthesis) — pitch 1.26 · rate ×1.05
-     베트남어 여성 음성(HoaiMy 등) 우선, 남성 음성 'An'은 제외
-   · vnLinhTone():  MP3(구글 TTS·백엔드 TTS·내장 MP3) — playbackRate ×1.07 +
-     preservesPitch=false → 음 높이와 속도를 함께 올려 밝고 앙증맞은 톤
+   · 1순위 서버 신경망 음성(api/tts = 20세 베트남 여성 HoaiMy, pitch +18Hz)
+   · 2순위 구글 음성(여성) — 살짝 올려 같은 톤으로
+   · 3순위 기기 음성 — 여성 음성임이 확인될 때만 (남자 목소리로는 읽지 않는다)
    ══════════════════════════════════════════════════════════════════ */
-window.VN_LINH_VOICE = { pitch: 1.26, rateBoost: 1.05, audioPitch: 1.07 };
+window.VN_LINH_VOICE = { pitch: 1.32, rateBoost: 1.05, audioPitch: 1.11, tag: "linh-v2" };
 
+/* ══════════════════════════════════════════════════════════════════
+   린 선생님 목소리 엔진 v2 — 남자 목소리가 나올 길을 아예 없앤다
+   ──────────────────────────────────────────────────────────────────
+   ① 앱의 모든 음성은 이 파일 안의 Audio 엘리먼트 '한 개'로만 재생한다.
+      모바일 크롬은 사용자가 화면을 만진 그 순간에 한 번 재생에 성공한
+      엘리먼트만 이후 자동 재생을 허용한다. 그래서 첫 터치(pointerdown)에서
+      무음 파일로 그 엘리먼트를 미리 열어 둔다(제스처 언락).
+      → 피드백 재생이 '자동재생 차단'으로 실패해 기기 남자 음성으로
+        떨어지던 경로가 사라진다.
+   ② 소스 순서: 서버 신경망 음성(api/tts = 20세 베트남 여성 '린')
+                → 구글 음성(여성) → 기기 음성(여성 음성임이 확인될 때만)
+   ③ 기기 음성은 이름에 여성 표시가 있는 음성만 쓴다. 남자 음성밖에 없으면
+      소리를 내지 않고 안내만 남긴다(남자 목소리로 읽지 않는다).
+   ══════════════════════════════════════════════════════════════════ */
 (function () {
   var LV = window.VN_LINH_VOICE;
+  var SILENT = "data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAAAAAAAAAAAAAAD/84TAAAAAAAAAAAAASW5mbwAAAA8AAAAHAAACuABhYWFhYWFhYWFhYWFhYXt7e3t7e3t7e3t7e3t7lpaWlpaWlpaWlpaWlpawsLCwsLCwsLCwsLCwsLDLy8vLy8vLy8vLy8vLy+Xl5eXl5eXl5eXl5eXl//////////////////8AAAAATGF2YzYzLjEuAAAAAAAAAAAAAAAAJAJAAAAAAAAAArjnH73BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/8zTEAAAAA0gAAAAATEFNRTQuMSAoYWxwaGEgMClVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUU0LjEgKGFscGhhIDApVVX/8zTEOwAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUU0LjEgKGFscGhhIDApVVX/8zTEdgAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUU0LjEgKGFscGhhIDApVVX/8zTEsQAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/8zTExAAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/8zTExAAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/8zTExAAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=";
   var cachedVoices = null;
+  var el = null;          // 린 선생님 전용 재생기 (앱 전체가 함께 쓴다)
+  var unlocked = false;
+  var gen = 0;            // 재생 세대 — 새 재생이 시작되면 이전 체인은 스스로 멈춘다
 
   function normLang(v) { return String((v && v.lang) || "").toLowerCase().replace("_", "-"); }
 
-  /* 10대 후반~20대 초반 여성 선생님 음성을 고른다 (HoaiMy·Linh 등 우선, 남성 'An' 제외) */
-  function voiceScore(v, code) {
+  function isStatic() {
+    try { if (typeof IS_STATIC_BUILD !== "undefined" && IS_STATIC_BUILD) return true; } catch (e) {}
+    try { return /\.github\.io$/i.test(location.hostname); } catch (e) { return false; }
+  }
+  function apiBase() {
+    try { if (typeof API_BASE !== "undefined" && API_BASE) return String(API_BASE).replace(/\/+$/, "/"); } catch (e) {}
+    return "";
+  }
+  function apiOk() {
+    try { if (typeof API_OK === "function") return !!API_OK(); } catch (e) {}
+    try { return !isStatic(); } catch (e) { return false; }
+  }
+
+  function player() {
+    if (el) return el;
+    try {
+      el = new Audio();
+      el.preload = "auto";
+      el.setAttribute("playsinline", "");
+    } catch (e) { el = null; }
+    return el;
+  }
+  window.__linhPlayer = player;
+
+  /* ① 제스처 언락 — 첫 터치에서 무음으로 재생기를 열어 둔다 */
+  function unlock() {
+    if (unlocked) return;
+    var a = player();
+    if (!a) return;
+    unlocked = true;
+    try {
+      a.muted = true;
+      a.src = SILENT;
+      var p = a.play();
+      var reset = function () {
+        try { a.pause(); a.currentTime = 0; a.muted = false; } catch (e) {}
+      };
+      if (p && typeof p.then === "function") p.then(reset).catch(function () { try { a.muted = false; } catch (e) {} });
+      else setTimeout(reset, 260);
+    } catch (e) { try { a.muted = false; } catch (e2) {} }
+  }
+  window.vnLinhUnlock = unlock;
+  try {
+    window.addEventListener("pointerdown", unlock, true);
+    window.addEventListener("touchstart", unlock, { capture: true, passive: true });
+    window.addEventListener("click", unlock, true);
+    window.addEventListener("keydown", unlock, true);
+  } catch (e) {}
+
+  /* ② 소스 목록: 서버 신경망 음성 → 구글 음성 */
+  function ttsUrls(text, lang) {
+    var t = String(text == null ? "" : text).trim();
+    if (!t) return [];
+    var code = lang === "ko" ? "ko" : (lang === "en" ? "en" : "vi");
+    var q = encodeURIComponent(t.slice(0, 190));
+    var out = [];
+    var push = function (u) { if (u && out.indexOf(u) < 0) out.push(u); };
+    if (!isStatic()) {
+      push("api/tts?lang=" + code + "&q=" + q);
+    } else {
+      if (apiOk()) push(apiBase() + "api/tts?lang=" + code + "&q=" + q);
+      push("https://vn-studio-api.vercel.app/api/tts?lang=" + code + "&q=" + q);
+    }
+    push("https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" + code + "&q=" + q);
+    return out;
+  }
+
+  /* ③ 톤: 신경망 음성은 원래 밝고 어린 여성 톤이라 손대지 않고,
+        구글 음성·내장 MP3만 살짝 올려 같은 톤으로 맞춘다 */
+  function applyTone(a, rate, boost) {
+    if (!a) return;
+    var r = Math.max(0.5, Math.min(1.8, Number(rate) || 1));
+    if (boost && boost !== 1) {
+      try { a.preservesPitch = false; } catch (e) {}
+      try { a.webkitPreservesPitch = false; } catch (e) {}
+      try { a.mozPreservesPitch = false; } catch (e) {}
+      r = Math.max(0.5, Math.min(1.8, r * boost));
+    } else {
+      try { a.preservesPitch = true; } catch (e) {}
+      try { a.webkitPreservesPitch = true; } catch (e) {}
+      try { a.mozPreservesPitch = true; } catch (e) {}
+    }
+    try { a.playbackRate = r; } catch (e) {}
+  }
+
+  function stop() {
+    gen += 1;
+    var a = el;
+    if (a) {
+      try { a.onended = null; a.onerror = null; a.onloadedmetadata = null; a.pause(); } catch (e) {}
+    }
+    try { if (window.speechSynthesis && window.speechSynthesis.cancel) window.speechSynthesis.cancel(); } catch (e) {}
+  }
+  window.vnLinhStop = stop;
+
+  /* ④ 기기 음성 — '여성'임이 확인되는 음성만 */
+  function femaleScore(v, code) {
     var lang = normLang(v);
     if (code === "vi") { if (lang.indexOf("vi") !== 0) return -1; }
     else if (code === "ko") { if (lang.indexOf("ko") !== 0) return -1; }
     else if (lang.indexOf("en") !== 0) return -1;
     var name = String(v.name || "").toLowerCase();
-    if (/(^|[^a-z])(an|minh|tuan|nam|huy|male|man|boy)([^a-z]|$)/.test(name) || /\bmale\b/.test(name)) return -1;
+    if (/(^|[^a-z])(an|minh|tuan|nam|huy|male|man|boy|injoon|hyunsu|ksm|gft)([^a-z]|$)/.test(name)) return -1;
+    if (/\bmale\b/.test(name)) return -1;
     if (/-x-[a-z0-9]*m(-|$)/.test(name)) return -1;
-    var score = 10;
-    if (/hoai\s*my|hoaimy|hoai|linh|thu|female|woman|girl|여성|nữ/.test(name)) score += 40;
-    if (/natural|neural|online|google|wavenet/.test(name)) score += 12;
-    if (/-x-[a-z0-9]*f[a-z0-9]*(-|$)/.test(name) || /\bvif\b/.test(name)) score += 30;
-    if (code === "ko" && /(heami|sunhi|yuna|jiyu|kyuri|google)/.test(name)) score += 25;
-    if (code === "en" && /(samantha|jenny|aria|ava|allison|karen|zira|female|google us|google uk)/.test(name)) score += 25;
-    return score;
+    var score = 0;
+    if (/hoai\s*my|hoaimy|hoai|linh|thu|female|woman|girl|여성|nữ|heami|sunhi|yuna|jiyu|kyuri|samantha|jenny|aria|ava|zira|sora|nanami|xiaoxiao|tingting|meijia|shelley/.test(name)) score += 50;
+    if (/-x-[a-z0-9]*f[a-z0-9]*(-|$)/.test(name) || /\bvif\b/.test(name)) score += 40;
+    if (/natural|neural|online|google|wavenet|enhanced|premium/.test(name)) score += 12;
+    return score > 0 ? score : -1;   // 여성 표시가 없으면 쓰지 않는다
   }
-  function linhPickVoice(code) {
+  function pickVoice(code) {
     var voices = [];
     try { voices = (window.speechSynthesis && window.speechSynthesis.getVoices && window.speechSynthesis.getVoices()) || []; } catch (e) { voices = []; }
     if (!voices.length && cachedVoices) voices = cachedVoices;
-    var best = null, bestScore = -1;
+    var best = null, bestScore = 0;
     for (var i = 0; i < voices.length; i++) {
-      var s = voiceScore(voices[i], code);
+      var s = femaleScore(voices[i], code);
       if (s > bestScore) { bestScore = s; best = voices[i]; }
     }
-    return bestScore > 0 ? best : null;
+    return best;
   }
   function warmVoices() {
     try {
@@ -3249,186 +3360,158 @@ window.VN_LINH_VOICE = { pitch: 1.26, rateBoost: 1.05, audioPitch: 1.07 };
     }
   } catch (e) {}
 
-  /* 기기 음성 — pitch·rate·음성 선택을 한 곳에서 */
-  window.vnLinhSynth = function (text, lang, rate, onDone) {
+  /* 여성 기기 음성으로만 읽는다. 쓸 수 있는 여성 음성이 없으면 false */
+  function synthFemale(text, lang, rate, onDone) {
     var t = String(text == null ? "" : text).trim();
     var fired = false;
-    function done() { if (fired) return; fired = true; if (onDone) { try { onDone(); } catch (e) {} } }
-    if (!t || !window.speechSynthesis || typeof SpeechSynthesisUtterance !== "function") { setTimeout(done, 120); return; }
+    function done() { if (fired) return; fired = true; if (onDone) { try { onDone(true); } catch (e) {} } }
+    if (!t || !window.speechSynthesis || typeof SpeechSynthesisUtterance !== "function") return false;
+    var code = lang === "ko" ? "ko" : (lang === "en" ? "en" : "vi");
+    var v = pickVoice(code);
+    if (!v) { try { console.warn("[린 목소리] 사용할 수 있는 " + code + " 여성 기기 음성이 없어 읽지 않습니다."); } catch (e) {} return false; }
     try {
-      var code = lang === "ko" ? "ko" : (lang === "en" ? "en" : "vi");
       var synth = window.speechSynthesis;
       try { synth.cancel(); } catch (e) {}
       var u = new SpeechSynthesisUtterance(t);
       u.lang = code === "ko" ? "ko-KR" : (code === "en" ? "en-US" : "vi-VN");
       u.pitch = LV.pitch;
+      u.voice = v;
       u.rate = Math.max(0.5, Math.min(1.8, Math.round((Number(rate) || 1) * LV.rateBoost * 100) / 100));
-      var v = linhPickVoice(code);
-      try { if (v) u.voice = v; } catch (e) {}
       u.onend = done;
       u.onerror = done;
       synth.speak(u);
       setTimeout(done, Math.max(2400, Math.round((600 + t.length * 110) / Math.max(0.5, u.rate))));
-    } catch (e) { setTimeout(done, 120); }
-  };
+      return true;
+    } catch (e) { return false; }
+  }
 
-  /* MP3·스트림 — 같은 린 선생님 톤: 재생 속도와 함께 음 높이를 올린다 */
-  window.vnLinhTone = function (el, rate) {
-    if (!el) return;
-    var r = Math.max(0.5, Math.min(1.8, (Number(rate) || 1) * LV.audioPitch));
-    try { el.preservesPitch = false; } catch (e) {}
-    try { el.webkitPreservesPitch = false; } catch (e) {}
-    try { el.mozPreservesPitch = false; } catch (e) {}
-    try { el.playbackRate = r; } catch (e) {}
+  /* ⑤ 재생기 하나로 문장을 읽는다: 서버/구글 MP3 → (여성) 기기 음성 */
+  function playText(text, lang, rate, onDone) {
+    var t = String(text == null ? "" : text).trim();
+    var urls = ttsUrls(t, lang);
+    if (!t) { if (onDone) setTimeout(function () { try { onDone(false); } catch (e) {} }, 60); return; }
+    var a = player();
+    if (!a || !urls.length) {
+      if (!synthFemale(t, lang, rate, onDone) && onDone) setTimeout(function () { try { onDone(false); } catch (e) {} }, 120);
+      return;
+    }
+    var myGen = ++gen;
+    var i = 0, finished = false;
+    function finish(ok) {
+      if (finished) return;
+      finished = true;
+      if (myGen !== gen) return;
+      if (onDone) { try { onDone(!!ok); } catch (e) {} }
+    }
+    function toDevice() {
+      if (myGen !== gen || finished) return;
+      try { a.onended = null; a.onerror = null; a.pause(); } catch (e) {}
+      if (!synthFemale(t, lang, rate, finish)) finish(false);
+    }
+    function next() {
+      if (myGen !== gen || finished) return;
+      if (i >= urls.length) { toDevice(); return; }
+      var url = urls[i++];
+      var isGoogle = /translate\.google\.com/.test(url);
+      var settled = false;
+      try { a.onended = null; a.onerror = null; a.onloadedmetadata = null; a.pause(); } catch (e) {}
+      a.src = url;
+      applyTone(a, rate, isGoogle ? LV.audioPitch : 1);
+      a.onended = function () { settled = true; finish(true); };
+      a.onerror = function () { if (!settled) { settled = true; next(); } };
+      a.onloadedmetadata = function () {
+        var d = 0;
+        try { d = Number(a.duration) || 0; } catch (e) { d = 0; }
+        if (d > 0 && d < 60) setTimeout(function () { if (!settled && myGen === gen) { settled = true; finish(true); } }, Math.round((d * 1000) / Math.max(0.5, a.playbackRate || 1)) + 1500);
+      };
+      var p = null;
+      try { p = a.play(); } catch (e) { p = null; }
+      if (p && typeof p.catch === "function") {
+        p.catch(function (err) {
+          if (settled) return;
+          settled = true;
+          var name = (err && err.name) || "";
+          /* 자동재생 차단이면 다른 주소도 똑같이 막힌다 → 곧바로 (여성) 기기 음성 */
+          if (name === "NotAllowedError") { toDevice(); return; }
+          next();
+        });
+      }
+      /* 서버 신경망 음성은 첫 합성에 몇 초 걸릴 수 있다. 소리가 오지 않을 때만
+         다음 소스로 넘어가고(남자 목소리보다는 조금 기다리는 편이 낫다), 7초까지 기다린다. */
+      setTimeout(function () {
+        if (myGen !== gen || settled || finished) return;
+        if (a.readyState < 2) { settled = true; next(); }
+      }, 7000);
+    }
+    next();
+  }
+  window.vnLinhPlay = playText;
+
+  /* 고정 MP3(내장 원어민 음성·구글 음성) 재생 — 같은 재생기, 같은 톤 */
+  function playSrc(src, rate, onFail, boost) {
+    var a = player();
+    if (!a || !src) { if (onFail) setTimeout(function () { try { onFail(); } catch (e) {} }, 60); return false; }
+    var myGen = ++gen;
+    var settled = false;
+    try { a.onended = null; a.onerror = null; a.onloadedmetadata = null; a.pause(); } catch (e) {}
+    a.src = src;
+    /* 내장 MP3는 이제 린 선생님 신경망 음성(이미 밝은 톤)이라 그대로 두고,
+       구글 음성만 살짝 올려 같은 톤에 맞춘다 */
+    var b = (boost == null) ? (/translate\.google\.com/.test(String(src)) ? LV.audioPitch : 1) : boost;
+    applyTone(a, rate, b);
+    a.onended = function () { settled = true; };
+    a.onerror = function () { if (!settled) { settled = true; if (myGen === gen && onFail) { try { onFail(); } catch (e) {} } } };
+    var p = null;
+    try { p = a.play(); } catch (e) { p = null; }
+    if (p && typeof p.catch === "function") {
+      p.catch(function () { if (!settled) { settled = true; if (myGen === gen && onFail) { try { onFail(); } catch (e) {} } } });
+    }
+    return true;
+  }
+  window.vnLinhPlaySrc = playSrc;
+
+  /* 예전 이름 호환 */
+  window.vnLinhSynth = function (text, lang, rate, onDone) {
+    if (!synthFemale(text, lang, rate, onDone)) setTimeout(function () { if (onDone) { try { onDone(false); } catch (e) {} } }, 100);
   };
-  window.vnLinhPickVoice = linhPickVoice;
+  window.vnLinhTone = function (a, rate) { applyTone(a, rate, LV.audioPitch); };
+  window.vnLinhPickVoice = pickVoice;
 })();
 
 // Audio playback (bundled native MP3 first, SpeechSynthesis fallback)
-const viAudioEl = new Audio();
-viAudioEl.preload = "auto";
-
-/* ── 정적 빌드용 음성 엔진 ────────────────────────────────────────────────
-   1순위: 구글 번역 음성(자연스러운 베트남어·한국어 mp3 스트림)
-   2순위: 기기 내장 음성(speechSynthesis) — 오프라인이거나 구글이 막힐 때
-   두 엔진 모두 "재생이 끝나면 다음 문장" 순서를 지켜 끊기지 않게 이어 준다. */
-function clampRate(r) {
-  const v = Number(r) || 1;
-  return Math.max(0.5, Math.min(1.6, v));
-}
-function ttsLangCode(lang) {
-  return lang === "ko" ? "ko" : (lang === "en" ? "en" : "vi");
-}
-function googleTtsUrl(text, lang) {
-  const t = text.length > TTS_MAX_LEN ? text.slice(0, TTS_MAX_LEN) : text;
-  return "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl="
-    + ttsLangCode(lang) + "&q=" + encodeURIComponent(t);
-}
-
-function speakText(text, lang = "vi", rate = 1.0, onDone = null) {
-  const t = (text || "").trim();
-  let fired = false;
-  const done = () => {
-    if (fired) return;
-    fired = true;
-    if (onDone) { try { onDone(); } catch (e) {} }
-  };
-  if (!t || !("speechSynthesis" in window)) { setTimeout(done, 120); return; }
-  // 린 선생님 목소리 통일 엔진(pitch 1.26 · rate ×1.05 · 여성 음성 우선)이 있으면 그대로 맡긴다
-  if (typeof vnLinhSynth === "function") { vnLinhSynth(t, lang, rate, onDone); return; }
-  try {
-    const synth = window.speechSynthesis;
-    try { synth.cancel(); } catch (e) {}
-    const u = new SpeechSynthesisUtterance(t);
-    const code = ttsLangCode(lang);
-    u.lang = code === "ko" ? "ko-KR" : (code === "en" ? "en-US" : "vi-VN");
-    u.rate = clampRate(rate);
-    const voices = (synth.getVoices && synth.getVoices()) || [];
-    const hit = voices.find(v => String(v.lang || "").toLowerCase().replace("_", "-").startsWith(code + (code === "vi" ? "" : "-")));
-    if (hit) u.voice = hit;
-    u.onend = done;
-    u.onerror = done;
-    synth.speak(u);
-    // 음성 엔진이 onend를 안 보내는 경우에도 문장 순서가 멈추지 않게 하는 안전장치
-    setTimeout(done, Math.max(2400, Math.round((600 + t.length * 110) / u.rate)));
-  } catch (e) { setTimeout(done, 120); }
-}
-
-function playStaticTTS(text, lang, rate, onDone) {
-  const t = (text || "").trim();
-  if (!t) { if (onDone) { try { onDone(); } catch (e) {} } return; }
-  const spd = clampRate(rate);
-  let settled = false;
-  let fellBack = false;
-  const finish = () => {
-    if (settled) return;
-    settled = true;
-    if (onDone) { try { onDone(); } catch (e) {} }
-  };
-  const toSynth = () => {
-    if (fellBack || settled) return;
-    fellBack = true;
-    try {
-      viAudioEl.onended = null;
-      viAudioEl.onerror = null;
-      viAudioEl.pause();
-    } catch (e) {}
-    speakText(t, lang, spd, finish);
-  };
-  try {
-    viAudioEl.onended = null;
-    viAudioEl.onerror = null;
-    viAudioEl.pause();
-    viAudioEl.src = googleTtsUrl(t, lang);
-    // MP3(구글 TTS)도 린 선생님 톤: playbackRate ×1.07 + preservesPitch=false
-    if (typeof vnLinhTone === "function") vnLinhTone(viAudioEl, spd); else viAudioEl.playbackRate = spd;
-    viAudioEl.onended = finish;
-    viAudioEl.onerror = toSynth;
-    const p = viAudioEl.play();
-    if (p && typeof p.catch === "function") p.catch(toSynth);
-    // 스트림이 2.5초 안에 준비되지 않으면 기기 음성으로 넘어간다 (무음으로 멈추는 것 방지)
-    setTimeout(() => {
-      if (!settled && !fellBack && viAudioEl.readyState < 2) toSynth();
-    }, 2500);
-  } catch (e) { toSynth(); }
-}
-
-// 내장 MP3가 없을 때 쓰는 대체 재생 (정적 빌드에서는 구글 음성 우선)
-function speakBest(text, rate = 1.0, feedbackEl = null) {
-  if (!IS_STATIC_BUILD) { speakVi(text, rate, feedbackEl); return; }
-  if (!text) return;
-  playStaticTTS(text, "vi", rate, null);
-  if (feedbackEl) {
-    feedbackEl.classList.add("show");
-    feedbackEl.innerHTML = `🔊 <b>${clampRate(rate)}x 속도</b>로 재생 중이에요! 따라 읽어 보세요.`;
-  }
-}
+// 모든 재생은 린 선생님 엔진의 재생기 한 개를 함께 쓴다(터치로 미리 열어 둔 그 엘리먼트).
+const viAudioEl = (typeof window.__linhPlayer === "function") ? window.__linhPlayer() : new Audio();
+try { viAudioEl.preload = "auto"; } catch (e) {}
 
 function playAudioFile(audioKey, rate = 1.0, fallbackText = "", feedbackEl = null) {
+  const say = () => {
+    if (feedbackEl) {
+      feedbackEl.classList.add("show");
+      feedbackEl.innerHTML = `🔊 <b>${rate}x 속도</b>로 재생 중이에요! 따라 읽어 보세요.`;
+    }
+  };
   if (audioKey) {
-    try {
-      viAudioEl.pause();
-      viAudioEl.src = "audio/" + audioKey + ".mp3";
-      vnLinhTone(viAudioEl, rate);
-      const p = viAudioEl.play();
-      if (p && typeof p.then === "function") {
-        p.then(() => {
-          if (feedbackEl) {
-            feedbackEl.classList.add("show");
-            feedbackEl.innerHTML = `🔊 <b>원어민 음성 (${rate}x 속도)</b> 재생 중이에요! 따라 읽어 보세요.`;
-          }
-        }).catch(() => speakBest(fallbackText, rate, feedbackEl));
-        return;
-      }
-      if (feedbackEl) {
+    const ok = window.vnLinhPlaySrc("audio/" + audioKey + ".mp3", rate, () => {
+      /* 내장 MP3를 못 틀면 서버·구글 음성 → (여성) 기기 음성 순서로 같은 문장을 읽는다 */
+      if (fallbackText) window.vnLinhPlay(fallbackText, "vi", rate, null);
+      else if (feedbackEl) {
         feedbackEl.classList.add("show");
-        feedbackEl.innerHTML = `🔊 <b>원어민 음성 (${rate}x 속도)</b> 재생 중이에요!`;
+        feedbackEl.innerHTML = `🔇 이 화면에선 내장 음성을 틀 수 없어요 · <b>🔊 단어를 눌러 서버 음성</b>으로 들어보세요.`;
       }
-      return;
-    } catch (e) {}
+    });
+    if (ok) { say(); return; }
   }
-  speakBest(fallbackText, rate, feedbackEl);
+  if (fallbackText) window.vnLinhPlay(fallbackText, "vi", rate, null);
+  say();
 }
 
-// Speech synthesis fallback — 린 선생님 목소리(vnLinhSynth)로 통일
+/* 예전 호환: 베트남어 문장 읽기 — 이제 기기 음성은 '여성 음성일 때만' 쓴다 */
 function speakVi(text, rate = 1.0, feedbackEl = null) {
-  if ("speechSynthesis" in window) {
-    try {
-      const viVoice = (typeof vnLinhPickVoice === "function") ? vnLinhPickVoice("vi") : null;
-      vnLinhSynth(text, "vi", rate, null);
-      if (feedbackEl) {
-        feedbackEl.classList.add("show");
-        feedbackEl.innerHTML = viVoice
-          ? `🔊 <b>${rate}x 속도</b>로 재생 중이에요! 따라 읽어 보세요.`
-          : `🔊 재생을 요청했어요! 만약 무음이면 기기에 베트남어 TTS 음성이 없는 경우라 옆의 <b>🌐 구글 번역 듣기</b>를 눌러 주세요.`;
-      }
-      return;
-    } catch (e) {}
-  }
   if (feedbackEl) {
     feedbackEl.classList.add("show");
-    feedbackEl.innerHTML = `이 화면에서는 내장 음성이 지원되지 않아 <b>🌐 구글 번역 듣기</b>로 바로 들어보세요!`;
+    feedbackEl.innerHTML = `🔊 <b>${rate}x 속도</b>로 재생 중이에요! 따라 읽어 보세요.`;
   }
+  window.vnLinhPlay(text, "vi", rate, null);
 }
 
 /* ══════════════════════════════════════════════════════════════════
@@ -3458,10 +3541,11 @@ function prBareWord(s) {
   return t.replace(/đ/g, "d");
 }
 
-/* ── 린 선생님 음성 피드백 재생기 (전용 Audio · 통일된 VN_LINH_VOICE 톤) ──
+/* ── 린 선생님 음성 피드백 재생기 ───────────────────────────────────────
    한국어 코멘트 → 베트남어 틀린 단어/목표 문장 순서로 끊기지 않게 이어 읽는다.
-   MP3(백엔드 TTS·구글 TTS)가 안 되면 기기 음성(vnLinhSynth)으로 넘어간다. */
-const __prVoice = { gen: 0, audio: null, timers: [], playing: false };
+   재생은 전부 린 선생님 엔진(vnLinhPlay)이 맡는다 — 터치로 미리 열어 둔 재생기라
+   모바일에서도 자동재생이 막히지 않고, 기기 남자 음성으로 떨어지지도 않는다. */
+const __prVoice = { gen: 0, timers: [], playing: false };
 
 function prVoiceClearTimers() {
   for (let i = 0; i < __prVoice.timers.length; i++) { try { clearTimeout(__prVoice.timers[i]); } catch (e) {} }
@@ -3471,61 +3555,18 @@ function prVoiceStop() {
   __prVoice.gen += 1;
   __prVoice.playing = false;
   prVoiceClearTimers();
-  const a = __prVoice.audio;
-  if (a) { try { a.onended = null; a.onerror = null; a.onloadedmetadata = null; a.pause(); } catch (e) {} }
+  try { window.vnLinhStop(); } catch (e) {}
   try { viAudioEl.pause(); } catch (e) {}
-  try { if (window.speechSynthesis && window.speechSynthesis.cancel) window.speechSynthesis.cancel(); } catch (e) {}
   try {
     document.querySelectorAll("#conv-view-sentences .conv-tap-play.playing").forEach(el => el.classList.remove("playing"));
     document.querySelectorAll("#talk-sub-conv .pr-lin-btn.playing").forEach(el => el.classList.remove("playing"));
   } catch (e) {}
 }
-function prVoiceSrc(text, lang) {
-  const code = lang === "ko" ? "ko" : "vi";
-  const t = String(text == null ? "" : text).slice(0, 190);
-  if (typeof IS_STATIC_BUILD !== "undefined" && IS_STATIC_BUILD) {
-    if (typeof API_OK === "function" && API_OK() && typeof API_BASE !== "undefined") {
-      return String(API_BASE).replace(/\/?$/, "/") + "api/tts?lang=" + code + "&q=" + encodeURIComponent(t);
-    }
-    return "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" + code + "&q=" + encodeURIComponent(t);
-  }
-  return "api/tts?lang=" + code + "&q=" + encodeURIComponent(t);
-}
 function prSpeakPart(text, lang, rate, done) {
   const t = String(text == null ? "" : text).trim();
   if (!t) { try { done(); } catch (e) {} return; }
-  const gen = __prVoice.gen;
-  let ended = false, usedSynth = false;
-  const end = () => { if (ended) return; ended = true; if (gen === __prVoice.gen) { try { done(); } catch (e) {} } };
-  const toSynth = () => {
-    if (usedSynth || ended) return;
-    usedSynth = true;
-    try { if (__prVoice.audio) { __prVoice.audio.onended = null; __prVoice.audio.onerror = null; __prVoice.audio.pause(); } } catch (e) {}
-    if (gen !== __prVoice.gen) return;
-    try { vnLinhSynth(t, lang === "ko" ? "ko" : "vi", rate, end); } catch (e) { end(); }
-  };
-  try {
-    let a = __prVoice.audio;
-    if (!a) { a = __prVoice.audio = new Audio(); a.preload = "auto"; }
-    a.onended = null; a.onerror = null; a.onloadedmetadata = null;
-    try { a.pause(); } catch (e) {}
-    a.src = prVoiceSrc(t, lang);
-    try { vnLinhTone(a, rate); } catch (e) {}
-    a.onended = end;
-    a.onerror = toSynth;
-    a.onloadedmetadata = () => {
-      if (usedSynth || ended || gen !== __prVoice.gen) return;
-      try {
-        const d = Number(a.duration) || 0;
-        if (d > 0 && d < 45) __prVoice.timers.push(setTimeout(() => { if (!usedSynth) end(); }, Math.round((d * 1000) / Math.max(0.5, rate)) + 1600));
-      } catch (e) {}
-    };
-    const p = a.play();
-    if (p && typeof p.catch === "function") p.catch(toSynth);
-    /* 소리가 3초 안에 준비되지 않거나, 끝났다는 신호가 오지 않으면 다음으로 넘어간다 */
-    __prVoice.timers.push(setTimeout(() => { if (!ended && !usedSynth && gen === __prVoice.gen && a.readyState < 2) toSynth(); }, 3000));
-    __prVoice.timers.push(setTimeout(() => { if (!usedSynth) end(); }, Math.round((2400 + t.length * 150) / Math.max(0.5, rate)) + 1400));
-  } catch (e) { toSynth(); }
+  if (typeof window.vnLinhPlay !== "function") { try { done(); } catch (e) {} return; }
+  window.vnLinhPlay(t, lang === "ko" ? "ko" : "vi", rate, () => { try { done(); } catch (e) {} });
 }
 function prVoiceSay(parts) {
   prVoiceStop();
@@ -4628,39 +4669,8 @@ function cycleTrainSpeed() { cycleLineSpeed(); }
 function playTrainTTS(text, lang = "vi", onDone = null, customRate = null) {
   if (!text) return;
   const spd = customRate || getLineSpeed();
-  if (IS_STATIC_BUILD && !API_OK()) {
-    // 백엔드가 없거나 응답하지 않을 때: 구글 음성 → 기기 음성으로 이어 읽는다
-    playStaticTTS(text, lang, spd, onDone);
-    return;
-  }
-  const url = `${API_BASE}api/tts?lang=${encodeURIComponent(lang)}&q=${encodeURIComponent(text)}`;
-  try {
-    viAudioEl.pause();
-    viAudioEl.onended = null;
-    viAudioEl.onerror = null;
-    viAudioEl.src = url;
-    if (IS_STATIC_BUILD) {
-      viAudioEl.onerror = () => {
-        viAudioEl.onerror = null;
-        playStaticTTS(text, lang, spd, onDone);
-      };
-    }
-    if (typeof vnLinhTone === "function") vnLinhTone(viAudioEl, spd); else viAudioEl.playbackRate = spd;
-    if (onDone) {
-      viAudioEl.onended = () => {
-        viAudioEl.onended = null;
-        onDone();
-      };
-    }
-    const p = viAudioEl.play();
-    if (p && typeof p.catch === "function") {
-      p.catch(() => {
-        if (lang === "vi") speakVi(text, spd);
-      });
-    }
-  } catch (e) {
-    if (lang === "vi") speakVi(text, spd);
-  }
+  /* 서버 신경망 음성(20세 여성 린) → 구글 음성 → (여성) 기기 음성 — 전부 엔진 한 곳에서 */
+  window.vnLinhPlay(text, lang, spd, onDone);
 }
 
 const CHART_TITLE_KO = [
@@ -4682,25 +4692,17 @@ const CHART_TITLE_KO = [
 
 function playChartTitleWithMeaning(idx) {
   const ko = CHART_TITLE_KO[idx] || "";
-  const url = `audio/ct${idx}.mp3`;
-  try {
-    viAudioEl.pause();
-    viAudioEl.onended = null;
-    viAudioEl.src = url;
-    vnLinhTone(viAudioEl, 1.0);
-    viAudioEl.onended = () => {
-      viAudioEl.onended = null;
+  window.vnLinhPlaySrc(`audio/ct${idx}.mp3`, 1.0, () => {
+    if (ko) playTrainTTS(ko, "ko", null, 1.0);
+  });
+  /* 내장 제목 음성이 끝나면 한국어 뜻을 이어 읽는다 */
+  const a = viAudioEl;
+  if (a) {
+    const prev = a.onended;
+    a.onended = () => {
+      try { if (prev) prev(); } catch (e) {}
       if (ko) setTimeout(() => playTrainTTS(ko, "ko", null, 1.0), 150);
     };
-    const p = viAudioEl.play();
-    if (p && typeof p.catch === "function") {
-      p.catch(() => {
-        viAudioEl.onended = null;
-        if (ko) playTrainTTS(ko, "ko", null, 1.0);
-      });
-    }
-  } catch (e) {
-    if (ko) playTrainTTS(ko, "ko", null, 1.0);
   }
 }
 
@@ -10600,51 +10602,25 @@ function startAivMic() { if (window.avStart) avStart(); }
     return audioEl;
   }
 
-  /* 한 문장 재생: 파일/스트림 → 실패하면 기기 음성 → 끝나면 next() */
+  /* 한 문장 재생: 내장 MP3/서버·구글 음성 → (여성) 기기 음성 → 끝나면 next() */
   function playOne(src, text, code, next) {
     var mine = gen;
-    var settled = false;
-    var fellBack = false;
-    var a = getAudio();
-
-    function finish() {
-      if (settled) return;
-      settled = true;
+    var moved = false;
+    function step() {
+      if (moved) return;
+      moved = true;
       if (mine !== gen) return;
       if (next) { try { next(); } catch (e) {} }
     }
-    function toSynth() {
-      if (fellBack || settled) return;
-      fellBack = true;
-      try { if (a) { a.onended = null; a.onerror = null; a.pause(); } } catch (e) {}
+    if (!window.vnLinhPlaySrc) { step(); return; }
+    var ok = window.vnLinhPlaySrc(src, 0.95, function () {
       if (mine !== gen) return;
-      synth(text, code, finish);
-    }
-
-    if (!a || !src) { toSynth(); return; }
-    try {
-      a.onended = null;
-      a.onerror = null;
-      a.pause();
-      a.src = src;
-      if (window.vnLinhTone) window.vnLinhTone(a, 0.95); else a.playbackRate = 0.95;
-      a.onended = finish;
-      a.onerror = toSynth;
-      /* 재생이 시작됐는데 onended 가 오지 않는 경우(일부 웹뷰)를 대비한 감시 타이머 */
-      a.onloadedmetadata = function () {
-        var d = 0;
-        try { d = Number(a.duration) || 0; } catch (e) { d = 0; }
-        if (d > 0 && d < 30) setTimeout(finish, Math.round((d * 1000) / 0.95) + 1400);
-      };
-      var p = a.play();
-      if (p && typeof p.then === "function" && typeof p.catch === "function") p.catch(toSynth);
-      /* 소리가 2.6초 안에 준비되지 않으면 기기 음성으로 넘어간다 (무음으로 멈추는 것 방지) */
-      setTimeout(function () {
-        if (!settled && !fellBack && mine === gen && a.readyState < 2) toSynth();
-      }, 2600);
-    } catch (e) {
-      toSynth();
-    }
+      window.vnLinhPlay(text, code, 0.95, step);
+    });
+    if (!ok) { window.vnLinhPlay(text, code, 0.95, step); return; }
+    /* 재생이 끝나는 신호가 오지 않는 웹뷰 대비 감시 타이머 */
+    setTimeout(step, 9000);
+    try { viAudioEl.addEventListener("ended", step); } catch (e) {}
   }
 
   function speakWord() {
