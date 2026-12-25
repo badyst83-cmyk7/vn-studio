@@ -647,7 +647,9 @@
   }
   .yt-player-bar.floating {
     position: fixed;
-    top: calc(env(safe-area-inset-top, 0px) + 8px);
+    /* 상단바(sticky, z-index 60)가 .app 스태킹 컨텍스트보다 위에 그려지므로
+       재생바는 상단바 바로 아래에 붙인다(겹침·가림 방지). 위치는 JS가 --yt-float-top으로 실측 보정. */
+    top: var(--yt-float-top, calc(env(safe-area-inset-top, 0px) + 58px));
     left: 10px;
     right: 10px;
     max-width: 940px;
@@ -2586,7 +2588,7 @@
       <span class="sec-more">14곡</span>
     </div>
     <div class="notice-bar">
-      <b>📊 2026년 12월 13일 기준 베트남 인기차트</b> (Spotify·Apple Music·YouTube·Zing MP3·TikTok 종합 · 매주 일요일 밤 최신 차트로 자동 업데이트됩니다.)
+      <b>📊 2026년 12월 20일 기준 베트남 인기차트</b> (Spotify·TikTok·VoteTunes 주간 반영 · 이번 주 Spotify V-POP 1위 <i>để dành cho em</i>, TikTok 1위 <i>Mật Ngọt</i>, Rock 1위 <i>Phép Màu</i> · 매주 일요일 밤 자동 업데이트)
     </div>
     <div style="font-size:12px; font-weight:700; color:var(--muted); margin-bottom:4px;">장르별</div>
     <div class="pill-row" id="genre-filters"></div>
@@ -2597,7 +2599,7 @@
         <div class="card-head"><span class="chart-rank">#1 V-POP</span><div style="display:flex;gap:4px;flex-wrap:wrap;"><span class="tag gold">V-POP/차트</span><span class="tag jade">1020 Gen Z</span></div></div>
         <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(0)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Như Một Người Rưng</div></div>
         <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca0', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: OSAD &amp; Hà An Huy</div></div>
-        <div class="song-desc">2026년 12월 현재 애플뮤직 베트남 1위권 화제곡. 세련된 멜로디와 감성적인 보컬 조합으로 젊은 층 반응이 폭발적이에요.</div>
+        <div class="song-desc">2026년 12월 20일 기준 스포티파이 베트남 12위권 인기 유지! 세련된 멜로디와 감성적인 보컬 조합으로 젊은 층 반응이 꾸준해요.</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
           <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-0', 'mv')">▶ 가사·뮤비 바로보기</button>
           <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-0', 'kar')">🎤 가라오케 바로보기</button>
@@ -2613,7 +2615,7 @@
         <div class="card-head"><span class="chart-rank">#2 차트 · 1억뷰</span><div style="display:flex;gap:4px;flex-wrap:wrap;"><span class="tag gold">V-POP/차트</span><span class="tag jade">1020 Gen Z</span></div></div>
         <div class="song-title-row"><button class="btn-inline-speak" type="button" onclick="playChartTitleWithMeaning(1)" title="제목 발음 + 한국어 뜻">🔊</button><div class="song-title">제목: Tìm Em</div></div>
         <div class="song-artist-row"><button class="btn-inline-speak" type="button" onclick="playAudioFile('ca1', 1.0)" title="가수 발음">🔊</button><div class="song-artist">가수: Hngle ft. Bảo Anh</div></div>
-        <div class="song-desc">2026년 발매작 중 유일하게 유튜브 1억 뷰를 돌파한 초대형 히트곡. 이별 후 대화 형식이라 남녀 듀엣·커버로 인기가 높아요.</div>
+        <div class="song-desc">2026년 12월 20일 기준 스포티파이 베트남 5위 &amp; 유튜브 1억 뷰 돌파 히트곡. 이별 후 대화 형식이라 남녀 듀엣·커버로 인기가 높아요.</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
           <button class="btn primary act-mv-play" type="button" onclick="openCardPlayer(this, 'chart-1', 'mv')">▶ 가사·뮤비 바로보기</button>
           <button class="btn primary act-kar-play" type="button" onclick="openCardPlayer(this, 'chart-1', 'kar')">🎤 가라오케 바로보기</button>
@@ -3137,19 +3139,19 @@ const VOCAB_POOL = [
 
 const CHARTS = [
   { rank: "#1 V-POP", title: "Như Một Người Rưng", artist: "OSAD & Hà An Huy", genre: "V-POP/차트", age: "1020 Gen Z",
-    desc: "2026년 12월 현재 애플뮤직 베트남 1위권 화제곡. 세련된 멜로디와 감성적인 보컬 조합으로 젊은 층 반응이 폭발적이에요.",
+    desc: "2026년 12월 20일 기준 스포티파이 베트남 12위권 인기 유지! 세련된 멜로디와 감성적인 보컬 조합으로 젊은 층 반응이 꾸준해요.",
     yt: "https://www.youtube.com/watch?v=hGu7BVQy5G0" },
   { rank: "#2 차트 · 1억뷰", title: "Tìm Em", artist: "Hngle ft. Bảo Anh", genre: "V-POP/차트", age: "1020 Gen Z",
-    desc: "2026년 발매작 중 유일하게 유튜브 1억 뷰를 돌파한 초대형 히트곡. 이별 후 대화 형식이라 남녀 듀엣·커버로 인기가 높아요.",
+    desc: "2026년 12월 20일 기준 스포티파이 베트남 5위 & 유튜브 1억 뷰 돌파 히트곡. 이별 후 대화 형식이라 남녀 듀엣·커버로 인기가 높아요.",
     yt: "https://www.youtube.com/watch?v=gJAbDSse5WM" },
   { rank: "#3 차트", title: "Chờ Chút...", artist: "CONGB", genre: "V-POP/차트", age: "1020 Gen Z",
-    desc: "한국 연습생 출신 CONGB가 2026년 하반기 빌보드 베트남·스포티파이 1위를 석권한 팝/R&B. 어쿠스틱 기타 사운드가 매력적!",
+    desc: "2026년 12월 20일 기준 스포티파이 베트남 9위! 한국 연습생 출신 CONGB의 팝/R&B 히트곡으로 어쿠스틱 기타 사운드가 매력적!",
     yt: "https://www.youtube.com/watch?v=aiC_D5WJjGg" },
   { rank: "#4 차트", title: "SUPERCAR", artist: "Sơn Tùng M-TP", genre: "V-POP/차트", age: "1020 Gen Z",
-    desc: "2026년 12월 초 공개되자마자 최상위권에 오른 베트남 최고 스타의 신곡. 트렌드 체크용으로 꼭 들어보세요.",
+    desc: "베트남 최고 스타 Sơn Tùng M-TP의 12월 신곡. 트렌드 체크용으로 꼭 들어보세요.",
     yt: "https://www.youtube.com/watch?v=KIvToUOc2Tc" },
   { rank: "#5 바이럴 · 1억뷰", title: "Không Buông", artist: "Hngle ft. Ari", genre: "틱톡 바이럴", age: "1020 Gen Z",
-    desc: "틱톡에서 시작해 스포티파이 6,300만·유튜브 1억 뷰를 넘긴 역주행 감성곡. 잔잔하면서도 애절해서 커버하기 좋아요.",
+    desc: "2026년 12월 20일 기준 스포티파이 베트남 8위 & 유튜브 1억 뷰 역주행 감성곡. 잔잔하면서도 애절해서 커버하기 좋아요.",
     yt: "https://www.youtube.com/watch?v=9UcQ7ddVjoc" },
   { rank: "🔥 틱톡 트렌드", title: "Tôi Đã Dốt (Toidaidot)", artist: "GREY D", genre: "틱톡 바이럴", age: "1020 Gen Z",
     desc: "잔잔하고 치유되는 감성 멜로디로 2026년 틱톡 브이로그·감성 영상 배경음악으로 가장 많이 쓰이는 곡 중 하나예요.",
@@ -5519,6 +5521,7 @@ function toggleTrainIdioms(btn, idx) {
     mainBtn.textContent = willOpen ? "▲ 중복단어 접기" : "🔁 중복단어 보기";
     mainBtn.classList.toggle("is-open", willOpen);
   }
+  try { if (window._syncYtFloating) window._syncYtFloating(); } catch (e) {}
 }
 
 function toggleTrainLyrics(btn, idx) {
@@ -5532,6 +5535,7 @@ function toggleTrainLyrics(btn, idx) {
     mainBtn.textContent = willOpen ? "▲ 접어두기" : "📖 가사 보기";
     mainBtn.classList.toggle("is-open", willOpen);
   }
+  try { if (window._syncYtFloating) window._syncYtFloating(); } catch (e) {}
 }
 
 function renderTrainingCards() {
@@ -5694,6 +5698,7 @@ function toggleChartIdioms(btn, idx) {
     mainBtn.classList.toggle("is-open", willOpen);
   }
   keepToolbarLast(card);
+  try { if (window._syncYtFloating) window._syncYtFloating(); } catch (e) {}
 }
 
 function toggleLyrics(btn, idx) {
@@ -5740,6 +5745,7 @@ function toggleLyrics(btn, idx) {
     mainBtn.classList.toggle("is-open", willOpen);
   }
   keepToolbarLast(card);
+  try { if (window._syncYtFloating) window._syncYtFloating(); } catch (e) {}
 }
 
 /* 도구 줄(동그라미 3개 + 가사수정 + 뮤비주소수정)은 항상 카드 맨 아래에 둔다 */
@@ -5802,7 +5808,10 @@ async function openCardPlayer(btn, songKey, kind) {
   `;
   if (!window._ytBarScrollBound) {
     window._ytBarScrollBound = true;
-    window.addEventListener("scroll", () => {
+    window._syncYtFloating = function () {
+      const tb = document.querySelector(".topbar");
+      const tbBot = tb ? Math.max(0, Math.round(tb.getBoundingClientRect().bottom)) : 0;
+      const floatTop = Math.max(8, tbBot + 6);
       document.querySelectorAll(".yt-player-wrap.open").forEach(w => {
         const anc = w.querySelector(".yt-bar-anchor");
         const bar = w.querySelector(".yt-player-bar");
@@ -5810,10 +5819,15 @@ async function openCardPlayer(btn, songKey, kind) {
         const top = anc.getBoundingClientRect().top;
         const bot = w.getBoundingClientRect().bottom;
         const cardBot = (w.closest(".card")?.getBoundingClientRect().bottom) || bot;
-        bar.classList.toggle("floating", top < 8 && cardBot > 60);
+        bar.style.setProperty("--yt-float-top", floatTop + "px");
+        bar.classList.toggle("floating", top < floatTop && cardBot > floatTop + 40);
       });
-    }, { passive: true });
+    };
+    window.addEventListener("scroll", window._syncYtFloating, { passive: true });
+    window.addEventListener("resize", window._syncYtFloating);
+    window.addEventListener("orientationchange", window._syncYtFloating);
   }
+  if (window._syncYtFloating) window._syncYtFloating();
 
   let vid = extractYtId(url);
   if (!vid && (!IS_STATIC_BUILD || API_OK())) {
