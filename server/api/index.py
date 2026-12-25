@@ -42,16 +42,17 @@ DB_PATH = os.environ.get("VN_DB_PATH") or (
 UA = {"User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36"}
 
 # ── 린 선생님 음성: 마이크로소프트 엣지 신경망 TTS (표준 라이브러리만) ──────────
-# 20세 베트남 여성 목소리(vi-VN-HoaiMyNeural)를 조금 높고 또랑또랑하게(pitch +18Hz,
-# rate +8%) 말한다. 인터넷이 막히거나 서비스가 잠시 응답하지 않으면 호출한 쪽에서
-# 구글 음성으로 넘어간다(소리가 끊기지 않게).
+# 18세 장난기 어린 여성, 톡톡 튀는 귀여운 목소리(vi-VN-HoaiMyNeural pitch +28Hz / rate +12%,
+# ko-KR-SunHiNeural pitch +28Hz / rate +12%)로 말한다. 잠시 실패하면 다국어 여성 신경망
+# 음성(Ava/Emma)으로 한 번 더 시도하고, 그래도 안 되면 베트남어·영어만 구글 음성(여성)으로
+# 넘어간다. 한국어 구글 음성은 남성(실측 약 118Hz)이라 한국어에는 절대 쓰지 않는다.
 import base64
 import socket
 import ssl
 import struct
 import uuid
 
-_TTS_TAG = "linh-v2"
+_TTS_TAG = "linh-v3"
 TRUSTED_CLIENT_TOKEN = "6A5AA1D4EAFF4E9FB37E23D68491D6F4"
 _EDGE_VER = "143.0.3650.75"
 _SEC_MS_GEC_VERSION = "2-" + _EDGE_VER
@@ -62,10 +63,23 @@ _U32 = 0xFFFFFFFF
 
 # 린 선생님 목소리 설정: 언어별 여성 음성 + 20살 톤(높이/속도)
 LINH_VOICES = {
-    "vi": {"voice": "vi-VN-HoaiMyNeural", "pitch": "+18Hz", "rate": "+8%"},
-    "ko": {"voice": "ko-KR-SunHiNeural", "pitch": "+16Hz", "rate": "+8%"},
-    "en": {"voice": "en-US-AriaNeural", "pitch": "+12Hz", "rate": "+6%"},
+    "vi": {"voice": "vi-VN-HoaiMyNeural", "pitch": "+28Hz", "rate": "+12%"},
+    "ko": {"voice": "ko-KR-SunHiNeural", "pitch": "+28Hz", "rate": "+12%"},
+    "en": {"voice": "en-US-AriaNeural", "pitch": "+18Hz", "rate": "+8%"},
 }
+# 1순위 신경망 음성이 잠시 실패할 때 쓰는 두 번째 여성 신경망 음성(다국어 지원)
+LINH_ALT_VOICES = {
+    "vi": [{"voice": "en-US-AvaMultilingualNeural", "pitch": "+24Hz", "rate": "+10%"},
+           {"voice": "en-US-EmmaMultilingualNeural", "pitch": "+24Hz", "rate": "+10%"}],
+    "ko": [{"voice": "en-US-AvaMultilingualNeural", "pitch": "+22Hz", "rate": "+10%"},
+           {"voice": "en-US-EmmaMultilingualNeural", "pitch": "+22Hz", "rate": "+10%"}],
+    "en": [{"voice": "en-US-EmmaMultilingualNeural", "pitch": "+14Hz", "rate": "+8%"}],
+}
+# 앱이 요청에 v= 로 넣을 수 있는 음성은 이 여성 음성들뿐이다(남성 음성 이름은 무시한다).
+_FEMALE_VOICES = set(
+    [c["voice"] for c in LINH_VOICES.values()]
+    + [a["voice"] for arr in LINH_ALT_VOICES.values() for a in arr]
+)
 
 _SHA256_INITIAL = (0x6A09E667, 0xBB67AE85, 0x3C6EF372, 0xA54FF53A, 0x510E527F, 0x9B05688C, 0x1F83D9AB, 0x5BE0CD19)
 _SHA256_STATE = (0xFD9FBEA2, 0x91243CE7, 0xBE499094, 0xCD2E1E0A, 0x6C006F49, 0x04BD35AB, 0xFEB0A7E4, 0x03EFFBD2)
@@ -2238,11 +2252,12 @@ def _edge_clear_down(conn):
 
 @app.get("/api/tts")
 def tts():
-    """🎀 린 선생님 목소리 — 앱의 모든 음성이 이 한 곳을 거친다.
+    """🎀 린 선생님 목소리(18세 장난기 어린 여성 톡톡 튀는 톤) — 앱의 모든 음성이 이 한 곳을 거친다.
 
-    1순위: 마이크로소프트 엣지 신경망 음성(20세 베트남 여성 HoaiMy, pitch +18Hz / rate +8%)
-    2순위: 구글 번역 음성(여성) — 신경망 음성이 잠시 응답하지 않을 때
-    두 음성 모두 tts_cache 에 남겨 다음 요청은 곧바로 재생된다.
+    1순위: 마이크로소프트 엣지 신경망 음성 — vi HoaiMy +28Hz/+12%, ko SunHi +28Hz/+12%
+    2순위: 같은 신경망의 다국어 여성 음성(Ava / Emma Multilingual) — 첫 음성이 잠시 실패할 때
+    3순위: 구글 번역 음성 — 베트남어·영어만(여성). 한국어 구글 음성은 남성(실측 118Hz)이라 절대 쓰지 않는다.
+    성공한 음성은 tts_cache 에 남겨 다음 요청은 곧바로 재생된다.
     """
     q = (request.args.get("q") or "").strip()[:180]
     lang = (request.args.get("lang") or "vi").strip()
@@ -2251,38 +2266,59 @@ def tts():
     if not q:
         return Response(b"", status=400)
     voice = (request.args.get("v") or "").strip() or None
+    if voice not in _FEMALE_VOICES:   # 남성 음성 이름을 넣어도 여성 음성만 쓴다
+        voice = None
+    cfg = LINH_VOICES.get(lang) or LINH_VOICES["vi"]
     key = f"{_TTS_TAG}:{lang}:{voice or ''}:{q}"
     conn = get_db()
     try:
         row = conn.execute("SELECT mp3 FROM tts_cache WHERE k = ?", (key,)).fetchone()
         if row and row[0]:
             return Response(row[0], mimetype="audio/mpeg",
-                            headers={"Cache-Control": "public, max-age=2592000"})
+                            headers={"Cache-Control": "public, max-age=2592000", "X-VN-Voice": "cache"})
     except Exception:
         pass
     # 1) 린 선생님 신경망 음성 (요청 한도 10초 안에 끝나도록 전체 시간을 묶어 둔다)
     t_start = time.time()
+    mp3 = None
+    used = ""
     down_until = _edge_down_until(conn)
     if time.time() >= down_until:
         try:
             mp3 = edge_tts_mp3(q, lang, voice=voice, timeout=4.0)
+            if mp3:
+                used = voice or cfg["voice"]
         except Exception:
             mp3 = None
         if not mp3:
             # 빨리 끊긴 경우(연결 오류)만 곧바로 한 번 더 시도한다.
-            # 오래 기다려 시간 초과된 경우에는 구글 음성으로 바로 넘어간다(긴 침묵 방지).
+            # 오래 기다려 시간 초과된 경우에는 다음 음성으로 바로 넘어간다(긴 침묵 방지).
             if (time.time() - t_start) < 1.2:
                 try:
                     time.sleep(0.2)
                     mp3 = edge_tts_mp3(q, lang, voice=voice, timeout=2.0)
+                    if mp3:
+                        used = voice or cfg["voice"]
                 except Exception:
                     mp3 = None
             if not mp3:
+                # 2) 신경망 다국어 여성 음성으로 한 번 더 (같은 엣지 TTS, 다른 여성 목소리)
+                for alt in LINH_ALT_VOICES.get(lang, []):
+                    left = 8.5 - (time.time() - t_start)
+                    if left < 1.0:
+                        break
+                    try:
+                        mp3 = edge_tts_mp3(q, lang, voice=alt["voice"], pitch=alt["pitch"], rate=alt["rate"],
+                                           timeout=min(3.0, left))
+                        if mp3:
+                            used = alt["voice"]
+                            break
+                    except Exception:
+                        mp3 = None
+            if mp3:
+                _edge_clear_down(conn)
+            else:
                 _edge_mark_down(conn)
-        else:
-            _edge_clear_down(conn)
-    else:
-        mp3 = None
     if mp3:
         try:
             conn.execute("INSERT OR REPLACE INTO tts_cache (k, mp3) VALUES (?, ?)", (key, mp3))
@@ -2291,14 +2327,17 @@ def tts():
             pass
         conn.close()
         return Response(mp3, mimetype="audio/mpeg",
-                        headers={"Cache-Control": "public, max-age=2592000"})
-    # 2) 구글 음성(여성)으로 이어 읽기 — 소리가 끊기지 않게
+                        headers={"Cache-Control": "public, max-age=2592000", "X-VN-Voice": used or "neural"})
+    # 3) 구글 음성 — 베트남어·영어는 여성이라 쓴다. 한국어는 남성 음성(실측 118Hz)이라 쓰지 않는다!
+    if lang == "ko":
+        conn.close()
+        return Response(b"", status=502)
     gkey = f"g:{lang}:{q}"
     try:
         row = conn.execute("SELECT mp3 FROM tts_cache WHERE k = ?", (gkey,)).fetchone()
         if row and row[0]:
             conn.close()
-            return Response(row[0], mimetype="audio/mpeg")
+            return Response(row[0], mimetype="audio/mpeg", headers={"X-VN-Voice": "google-cache"})
     except Exception:
         pass
     try:
@@ -2315,7 +2354,7 @@ def tts():
             except Exception:
                 pass
             conn.close()
-            return Response(r.content, mimetype="audio/mpeg")
+            return Response(r.content, mimetype="audio/mpeg", headers={"X-VN-Voice": "google"})
     except Exception:
         pass
     conn.close()
@@ -2328,10 +2367,11 @@ def tts_diag():
     t0 = time.time()
     q = (request.args.get("q") or "Xin chào")[:160]
     lang = (request.args.get("lang") or "vi")
+    cfg = LINH_VOICES.get(lang) or LINH_VOICES["vi"]
     try:
         mp3 = edge_tts_mp3(q, lang, timeout=6.0)
         return jsonify(ok=True, ms=int((time.time() - t0) * 1000), bytes=len(mp3),
-                       voice=(LINH_VOICES.get(lang) or LINH_VOICES["vi"])["voice"], q=q)
+                       voice=cfg["voice"], pitch=cfg["pitch"], rate=cfg["rate"], q=q)
     except Exception as e:
         return jsonify(ok=False, ms=int((time.time() - t0) * 1000),
                        error=type(e).__name__, detail=str(e)[:300])
@@ -2340,7 +2380,8 @@ def tts_diag():
 @app.get("/api/tts_voice")
 def tts_voice():
     """앱이 '지금 어떤 린 선생님 목소리로 읽는지' 확인할 수 있는 안내용."""
-    return jsonify(ok=True, tag=_TTS_TAG, voices=LINH_VOICES)
+    return jsonify(ok=True, tag=_TTS_TAG, voices=LINH_VOICES, alt=LINH_ALT_VOICES,
+                   google_allowed={"vi": True, "en": True, "ko": False})
 
 
 @app.post("/api/analyze")

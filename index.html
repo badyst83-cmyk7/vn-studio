@@ -3019,6 +3019,19 @@ function API_OK() { return API_READY === true; }
   } catch (e) { finish(false); }
 })();
 
+window.__API_TTS_NEURAL = false;
+(function probeNeuralTts() {
+  try {
+    fetch(apiUrl("api/tts_voice"), { cache: "no-store" })
+      .then(r => r.ok ? r.json() : null)
+      .then(j => { if (j && j.ok && /^linh/.test(String(j.tag || ""))) window.__API_TTS_NEURAL = true; })
+      .catch(() => {});
+  } catch (e) {}
+})();
+/* 정적 웹용 린 선생님 음성 클립 — 회화 180문장·한국어 뜻/피드백을 미리 구워 둔 mp3 */
+window.VN_VI_CLIPS = {"Alo, nghe rõ không?": "audio/c_73a3d7b97e.mp3", "Bài cuối cùng nhé.": "audio/c_874c5ce449.mp3", "Bài này rất hay.": "audio/c_2e9badd3a6.mp3", "Bài này tôi chưa thuộc lời, để tôi ghi lại nha.": "audio/c_3d6540b9b0.mp3", "Bài này tôi sẽ hát theo phong cách acoustic của riêng mình.": "audio/c_74ea5c350b.mp3", "Bài tiếp theo xin gửi tặng riêng bạn nhé.": "audio/c_4759315c17.mp3", "Bên này trời hơi lạnh một chút.": "audio/c_5d7bf9c8c0.mp3", "Bạn có đọc bình luận không?": "audio/c_30f9495390.mp3", "Bạn hát một bài ballad đi!": "audio/c_720e8a218c.mp3", "Bạn học tiếng Việt được bao lâu rồi?": "audio/c_8835dbc75b.mp3", "Bạn muốn nghe bài hát nào tiếp theo?": "audio/c_c1d56c50e0.mp3", "Bạn nói tiếng Việt dễ thương quá.": "audio/c_36d6f30236.mp3", "Bạn thích món ăn Việt Nam nào nhất?": "audio/c_11527c09c0.mp3", "Bạn thích nhạc Việt Nam không?": "audio/c_cd5be1b86d.mp3", "Bạn trả lời lịch sự quá, nể thật sự!": "audio/c_fe3800f6a4.mp3", "Bạn tên gì?": "audio/c_9436cc6cd6.mp3", "Bạn đang ở thành phố nào thế?": "audio/c_97b63bc027.mp3", "Bạn ở lại nghe mình hát là món quà lớn nhất rồi.": "audio/c_e9167dea48.mp3", "Bản phối này nghe mới mẻ mà vẫn giữ được chất buồn.": "audio/c_69a99f3fbe.mp3", "Chuẩn bị đến đoạn điệp khúc cao trào rồi, cổ vũ cho mình nhé!": "audio/c_3fd25dc3e3.mp3", "Chào bạn mới!": "audio/c_5171873586.mp3", "Chào bạn nhé!": "audio/c_d66f712f63.mp3", "Chào mừng bạn gia nhập đại gia đình âm nhạc của chúng ta!": "audio/c_a4f57c1dcf.mp3", "Chào mừng bạn đã vào xem live nhé.": "audio/c_75772ff0df.mp3", "Chính sự nhiệt tình của các bạn giúp mình tự tin hơn mỗi ngày.": "audio/c_de2785b05e.mp3", "Chính sự tinh tế của sáu thanh điệu làm giai điệu đẹp như bức tranh.": "audio/c_ccc8c8e294.mp3", "Chúc bạn có một chuyến đi thật nhiều kỷ niệm đẹp.": "audio/c_133983f236.mp3", "Chúc bạn ngày mai bắt đầu một ngày mới thật nhiều niềm vui.": "audio/c_f6cc1016a6.mp3", "Chúc các bạn một đêm thật bình yên và tràn đầy hy vọng.": "audio/c_bb816dd97c.mp3", "Chúc mọi người ngủ ngon và mơ đẹp nhé.": "audio/c_279ad4a5e9.mp3", "Chúc ngủ ngon!": "audio/c_68c2182f4e.mp3", "Chúng tôi rất mong chờ những ca khúc mới của bạn.": "audio/c_ae3111173f.mp3", "Chờ một chút nhé.": "audio/c_0223d78f15.mp3", "Cuối tuần này mình sẽ hát nhiều bài sôi động hơn nhé.": "audio/c_96970f121e.mp3", "Các bạn đã sẵn sàng đắm chìm vào không gian âm nhạc chưa?": "audio/c_93b163d647.mp3", "Có chứ, tôi đang đọc từng dòng đây.": "audio/c_19fdfb6158.mp3", "Có từ nào khó bạn cứ hỏi tụi mình nha.": "audio/c_9a44a7bab3.mp3", "Có, tôi rất thích nghe nhạc Việt.": "audio/c_8425908ed3.mp3", "Cơ hội và niềm vui luôn dành cho những người ở lại đến phút cuối.": "audio/c_93dc7cc48e.mp3", "Cảm giác như một buổi hòa nhạc thu nhỏ giữa đêm khuya vậy.": "audio/c_9706625a49.mp3", "Cảm ơn bạn nhiều!": "audio/c_cd59a6a3c8.mp3", "Cảm ơn bạn quá khen! Tôi nghe người bản xứ rồi bắt chước theo.": "audio/c_97fabf9b07.mp3", "Cảm ơn bạn đã hỏi thăm nhé.": "audio/c_42213eac4f.mp3", "Cảm ơn bạn đã lắng nghe từng hơi thở trong câu hát vừa rồi.": "audio/c_1f0baa3b86.mp3", "Cảm ơn hoa hồng nhé!": "audio/c_e149b88b62.mp3", "Cảm ơn món quà xinh xắn của bạn nhé.": "audio/c_00c9feb2d6.mp3", "Cảm ơn mọi người đã dành buổi tối quý giá bên mình hôm nay.": "audio/c_22dbe6c044.mp3", "Cảm ơn mọi người đã luôn hiểu và trân trọng phong cách của mình.": "audio/c_574a045350.mp3", "Cảm ơn vì đã lắng nghe câu chuyện qua từng nốt nhạc.": "audio/c_17d3f18a78.mp3", "Cảm ơn vì đã lắng nghe và ở lại đến giây phút cuối cùng này.": "audio/c_8c90ba3723.mp3", "Cố lên nhé, tụi mình luôn ủng hộ bạn!": "audio/c_f80869c7de.mp3", "Dù ở đâu, âm nhạc vẫn luôn kết nối tất cả chúng ta.": "audio/c_9c54e61955.mp3", "Em khỏe ạ!": "audio/c_47663dcf09.mp3", "Giọng bạn nghe ấm áp lắm!": "audio/c_192c4c1024.mp3", "Giờ âm thanh cân bằng hơn chưa mọi người?": "audio/c_8569a29bf5.mp3", "Hành trình này mới chỉ bắt đầu, mình muốn đi thật đường dài cùng bạn.": "audio/c_09e52e1782.mp3", "Hát mộc mà giọng nội lực quá!": "audio/c_86a8729270.mp3", "Hãy cứ thoải mái như đang ngồi ở một quán cà phê nhỏ nhé.": "audio/c_0f81af1260.mp3", "Hãy gác lại mọi âu lo hôm nay và để giai điệu dẫn lối nhé.": "audio/c_fd77e95dea.mp3", "Hãy gửi lời chào đến nhau bằng ngôn ngữ của bạn đi nào.": "audio/c_0efe294776.mp3", "Hôm nay cổ họng mình hơi mệt rồi.": "audio/c_7d0a601f47.mp3", "Hôm nay mình chỉ muốn tập trung giao lưu nhẹ nhàng thôi nhé.": "audio/c_d3c467a755.mp3", "Hôm nay tôi rất vui được gặp các bạn.": "audio/c_f21fef6c58.mp3", "Hôm nay tự nhiên phòng live đông vui quá chừng!": "audio/c_0f4f4787d1.mp3", "Hôm nay vui quá!": "audio/c_92a8a1ae3c.mp3", "Hẹn gặp lại các bạn trong những giai điệu tiếp theo nhé!": "audio/c_8c96d28dc0.mp3", "Hẹn gặp lại nhé!": "audio/c_dc46ad1dc0.mp3", "Khoảnh khắc mọi người cùng cười nói thế này thật sự vô giá.": "audio/c_c5cdbac93f.mp3", "Không có gì đâu.": "audio/c_e432b320f9.mp3", "Không có khán giả thì người hát cũng chỉ đứng một mình thôi mà.": "audio/c_3be8d7beb5.mp3", "Không khí tối nay ấm áp quá đi mất.": "audio/c_7cfcc63c51.mp3", "Không sao đâu, nghe vẫn hay lắm!": "audio/c_ff264cc03f.mp3", "Lần tới gặp lại nhất định phải hát hay hơn hôm nay nhé.": "audio/c_f0ea2ecd54.mp3", "Mai gặp lại nha.": "audio/c_927bb346a6.mp3", "Mai mình sẽ quay lại lúc 9 giờ tối.": "audio/c_00f53d20b3.mp3", "Mong rằng những giai điệu này mang lại bình yên cho bạn tối nay.": "audio/c_918bb7fa90.mp3", "Mình luôn trân trọng những cuộc trò chuyện chân thành như hôm nay.": "audio/c_3fc6a0c921.mp3", "Mình mới tan làm, mệt quá luôn.": "audio/c_55366d6171.mp3", "Mình sẽ cắt đoạn hay nhất hôm nay đăng lên nhé.": "audio/c_a3c2ad3737.mp3", "Mình sẽ cố gắng hơn nữa để không phụ lòng mọi người.": "audio/c_246dff718d.mp3", "Mình trân trọng từng khoảnh khắc này và sẽ đền đáp bằng âm nhạc chất lượng.": "audio/c_43419f5507.mp3", "Mình uống nước ấm rồi đi ngủ sớm đây.": "audio/c_d5cdb0b2f6.mp3", "Mình đang thả tim liên tục đây!": "audio/c_66d3b0ba7b.mp3", "Mình đang ở Hà Nội.": "audio/c_aa91c5d2d7.mp3", "Mạng hơi chập chờn, trong lúc đợi mình hát mộc không nhạc nhé.": "audio/c_d5650ada8a.mp3", "Mọi người chạm màn hình thả tim giúp mình nha.": "audio/c_205747a377.mp3", "Mọi người khỏe không?": "audio/c_d54f830ec6.mp3", "Mọi người làm thầy giáo tiếng Việt giúp tôi nhé!": "audio/c_0efee6a381.mp3", "Mọi người nghe rõ giọng của tôi không?": "audio/c_9d79dbca66.mp3", "Mọi người đang làm gì đấy? Bình luận cho vui đi!": "audio/c_063e802d5a.mp3", "Mọi người ơi đẩy tim lên nào!": "audio/c_3e1817b8b3.mp3", "Mỗi buổi live là một kỷ niệm quý giá mà tôi luôn trân trọng.": "audio/c_cdbc161b26.mp3", "Mỗi câu hát tiếng Việt đều cần đặt rất nhiều cảm xúc vào.": "audio/c_efe2774f42.mp3", "Mỗi lời góp ý đều giúp mình nói chuẩn hơn vào ngày mai.": "audio/c_9912f450ac.mp3", "Mỗi trái tim các bạn gửi đều tiếp thêm cho mình rất nhiều năng lượng.": "audio/c_ceb2ac93b8.mp3", "Mới học thôi nhưng vì thích nên thấy rất vui.": "audio/c_ca4739331e.mp3", "Nghe bạn hát mà mình cảm nhận được cảm xúc thật.": "audio/c_c9fc3e17c5.mp3", "Nghe câu đó là mình thấy mọi nỗ lực đều xứng đáng.": "audio/c_7b4bd2bbe1.mp3", "Nghe rõ lắm!": "audio/c_9bba706ed9.mp3", "Ngồi nghỉ và nghe nhạc cùng mình nhé.": "audio/c_6c3765c084.mp3", "Ngủ ngon nha!": "audio/c_0495c02a27.mp3", "Nhạc nền hơi to một chút ạ.": "audio/c_a49ddc170f.mp3", "Nhạc to quá không?": "audio/c_249bb51ac0.mp3", "Nhất định lần sau tôi sẽ thử nhé.": "audio/c_4d37fe1fee.mp3", "Nhận được sự cổ vũ này mình thấy ấm lòng lắm.": "audio/c_f9edafab30.mp3", "Nhớ bấm theo dõi kênh của mình nhé!": "audio/c_88317fcbdc.mp3", "Nhớ đặt lịch hẹn để không bỏ lỡ buổi live tới nha.": "audio/c_042ff0e887.mp3", "Nhờ có các bạn mà những buổi tối xa nhà trở nên thật rực rỡ.": "audio/c_cb873612a6.mp3", "Nhờ mọi người chia sẻ mà mình mới gặp được nhiều bạn thế này.": "audio/c_a89ba3722e.mp3", "Nhờ nghe bạn hát mà hôm nay mình hết mệt luôn!": "audio/c_5399364702.mp3", "Nếu bạn sắp đi Hàn Quốc thì mình gợi ý vài chỗ đẹp cho nhé.": "audio/c_773be9f89d.mp3", "Nếu bạn tình cờ lướt qua, hãy dừng lại 30 giây lắng nghe nhé.": "audio/c_fd57b8eba7.mp3", "Nếu có cơ hội, tôi rất muốn đến thăm thành phố của bạn.": "audio/c_e9b3f9a732.mp3", "Nếu giữ ngọn lửa này, ngày gặp mặt trực tiếp sẽ không còn xa.": "audio/c_aea46ba313.mp3", "Nếu hôm nay đủ tim, mình hát thêm một bài nữa nhé!": "audio/c_d534f012de.mp3", "Nếu mọi người thích, hôm nào mình sẽ thu âm bản đầy đủ.": "audio/c_2a5d74fa18.mp3", "Phát âm hơi lơ lớ kìa, học thêm đi.": "audio/c_6cfb0bcdcf.mp3", "Phát âm tiếng Việt của bạn chuẩn thật sự!": "audio/c_6d8cc6a6e7.mp3", "Phù, qua được nốt cao rồi! Tim đập thình thịch luôn.": "audio/c_8633623316.mp3", "Quà tặng rất quý, nhưng việc bạn ngồi nghe hết bài còn quý hơn.": "audio/c_aa422b75c1.mp3", "Rất vui được gặp bạn.": "audio/c_a0d1bc07e8.mp3", "Sai một dấu thôi là nghĩa tiếng Việt thay đổi hoàn toàn luôn.": "audio/c_0efaeef6a1.mp3", "Sáng mai mọi người nhớ vào xem và thả tim nha.": "audio/c_da29ae2dd7.mp3", "Sắp tới mình dự định chuẩn bị thêm nhiều bài hát mới nữa.": "audio/c_d46faf59c5.mp3", "Sự ủng hộ nhiệt tình tối nay là nguồn động lực vô giá đối với mình.": "audio/c_5317f8f24d.mp3", "Thả tim giúp tôi nhé!": "audio/c_565bd765e9.mp3", "Thấy tim bay lên nhiều quá, cảm ơn mọi người!": "audio/c_8308ebd97b.mp3", "Thật sự cảm động trước tình cảm của các bạn.": "audio/c_9bba482379.mp3", "Thời tiết bên đó hôm nay thế nào?": "audio/c_379b1b5425.mp3", "Thứ tư và thứ bảy hàng tuần mình đều lên sóng nhé.": "audio/c_7353ab4c3a.mp3", "Tiếc quá nhưng hôm nay mình phải nghỉ một chút rồi.": "audio/c_965b8fa7a5.mp3", "Trong phòng live hôm nay có bạn ở nhiều quốc gia cùng trò chuyện.": "audio/c_1230e935ca.mp3", "Trời đất ơi! Cảm ơn món quà siêu to này nha!": "audio/c_4f81dfb5d4.mp3", "Tuyệt vời quá!": "audio/c_2b1f50f7f5.mp3", "Tuần sau tôi tập xong sẽ hát tặng các bạn nhé.": "audio/c_7164d0b786.mp3", "Tên tôi rất dễ nhớ.": "audio/c_4fbcab3e20.mp3", "Tôi bắt đầu hát nhé.": "audio/c_3ab4efbc7e.mp3", "Tôi hy vọng âm nhạc sẽ trở thành cầu nối giữa chúng ta.": "audio/c_1b4cae7d1c.mp3", "Tôi luôn sẵn sàng hợp tác cho các dự án âm nhạc nghiêm túc.": "audio/c_546df29efe.mp3", "Tôi là người Hàn Quốc.": "audio/c_097d757de4.mp3", "Tôi muốn dịch lời bài hát này để hát một phiên bản trọn vẹn.": "audio/c_00ec2d69eb.mp3", "Tôi muốn kết bạn với nhiều người yêu âm nhạc.": "audio/c_c5b50485c0.mp3", "Tôi muốn mang những giai điệu chân thành đến với các bạn.": "audio/c_549b94e821.mp3", "Tôi muốn viết nên một chương mới trong hành trình âm nhạc của mình.": "audio/c_3b7c5e4022.mp3", "Tôi thích Việt Nam.": "audio/c_61b1391f53.mp3", "Tôi thích bánh mì.": "audio/c_9921254150.mp3", "Tôi thích hát mỗi ngày.": "audio/c_0dd3585152.mp3", "Tôi thích phở bò và bún chả nhất.": "audio/c_ab40f2831b.mp3", "Tôi tự học tiếng Việt qua các bài hát mỗi ngày.": "audio/c_db15825f37.mp3", "Tôi vui lắm!": "audio/c_863c3d360f.mp3", "Tôi vẫn đang rèn luyện phát âm để hát chuẩn hơn nữa.": "audio/c_91de135954.mp3", "Tôi ăn phở rồi.": "audio/c_f4aacd195a.mp3", "Tôi đang học tiếng Việt.": "audio/c_c14cf1132f.mp3", "Tại video hôm qua của bạn lên xu hướng đó!": "audio/c_741d90b61a.mp3", "Tạm biệt mọi người!": "audio/c_0688b6de0f.mp3", "Tạm biệt! Mong sớm được gặp lại bạn!": "audio/c_470e3282e9.mp3", "Tặng bạn nè!": "audio/c_e2bb84df0e.mp3", "Tối nay mọi người đi làm về hết chưa nào?": "audio/c_64c506a605.mp3", "Tối nay vui nhé!": "audio/c_0e131c4d95.mp3", "Tụi mình sẽ luôn đồng hành cùng bạn trên chặng đường tới!": "audio/c_01b78efcd4.mp3", "Vào đây chơi nhé!": "audio/c_fad66b3d8f.mp3", "Vất vả rồi! Để mình hát một bài cho bạn đỡ mệt nhé.": "audio/c_7e0c3773dd.mp3", "Xin chào mọi người!": "audio/c_1ef40fc09d.mp3", "Xin gửi lời tri ân sâu sắc nhất đến tất cả mọi người.": "audio/c_f569e9daf2.mp3", "Âm nhạc không có biên giới, dù ngôn ngữ có khác nhau.": "audio/c_4a8e1beb38.mp3", "Âm nhạc thực sự chỉ sống dậy khi có người đồng cảm lắng nghe.": "audio/c_86179c1604.mp3", "Âm nhạc tối nay sẽ ôm lấy trái tim đang mệt mỏi của bạn.": "audio/c_13ba37f165.mp3", "Ăn cơm chưa?": "audio/c_243510ba84.mp3", "Đoạn vừa rồi tôi hát hơi lộn thanh điệu một tí!": "audio/c_b3c0c8de75.mp3", "Đây là bài hát cuối cùng của hôm nay nhé.": "audio/c_16cd1ca84d.mp3", "Đêm muộn thế này, có ai đang có tâm sự gì không?": "audio/c_7023a079f1.mp3", "Đúng rồi!": "audio/c_15fe9e6031.mp3", "Đúng rồi, mình mới học nên chắc chắn còn nhiều thiếu sót.": "audio/c_44b526bb4d.mp3", "Được giao lưu cùng mọi người buổi tối là niềm vui lớn của tôi.": "audio/c_f1f287b9ec.mp3", "Được rồi, để tôi mở nhạc ngay đây.": "audio/c_3c81a897c5.mp3", "Để tôi giảm âm lượng xuống nhé.": "audio/c_1b4d40dbc7.mp3", "Để tôi hát lại câu đó cho chuẩn hơn nhé.": "audio/c_f74a71ca0f.mp3", "Ồ, lâu rồi mới thấy bạn quay lại phòng live nha!": "audio/c_940d2d52bf.mp3", "Ồ, nghe tên món đó thôi đã thấy đói bụng rồi.": "audio/c_fc04edc0c6.mp3", "Ở nhà tôi hay tập hát ballad và rock.": "audio/c_04ab6cdb47.mp3"};
+window.VN_KO_CLIPS = {"가능": "audio/k_c9db14cf19.mp3", "가방": "audio/k_e7c903f65d.mp3", "가수": "audio/k_dbbc85a6de.mp3", "가족": "audio/k_09c53db4e2.mp3", "각각": "audio/k_1c9f32d5e2.mp3", "감동하다": "audio/k_430735d170.mp3", "감사합니다": "audio/k_bc3f367300.mp3", "갑자기 받아들여지다": "audio/k_cf0e39cb33.mp3", "강": "audio/k_ab7a359994.mp3", "같은": "audio/k_e8de14ceb6.mp3", "건강": "audio/k_3c43e9b03b.mp3", "겨울": "audio/k_559869ddc8.mp3", "결국": "audio/k_99cc570164.mp3", "결국 모든 것 뒤에": "audio/k_c5e1acb4b2.mp3", "공연하다": "audio/k_f97c2ccdd6.mp3", "공유하다": "audio/k_6cd1602b88.mp3", "관객, 시청자": "audio/k_ffc6d28460.mp3", "괜찮아요": "audio/k_a01958e1bf.mp3", "괜찮아요, 처음엔 다 그래요. 제가 정답을 천천히 들려줄게요. 한 번 더 따라해 봐요.": "audio/k_0f360bb43f.mp3", "구름": "audio/k_7bf78654f5.mp3", "그": "audio/k_32da7472ef.mp3", "그냥 조금": "audio/k_b59dce44fb.mp3", "그녀": "audio/k_fc627b001e.mp3", "그녀야": "audio/k_7445249a85.mp3", "그는 검색했다": "audio/k_a66b291d3f.mp3", "그는 아직도": "audio/k_9c710ed06a.mp3", "그리고": "audio/k_0d354811d7.mp3", "그리움": "audio/k_17392f9273.mp3", "기억하다": "audio/k_f635cba61f.mp3", "기타": "audio/k_23138e4166.mp3", "긴": "audio/k_c23a8b2309.mp3", "길": "audio/k_9049b72ac6.mp3", "깨닫다": "audio/k_475aea36b9.mp3", "꿈": "audio/k_b845f70e47.mp3", "꿈, 소망": "audio/k_9808d7f430.mp3", "나 취했어": "audio/k_bea84761b9.mp3", "나는 바보였어": "audio/k_773b4f194b.mp3", "나무에 글씨를 새긴 소년": "audio/k_15e2816e82.mp3", "나중에": "audio/k_9091c61b3f.mp3", "나타나다": "audio/k_ba055ffda8.mp3", "난파선": "audio/k_0ec75799b5.mp3", "날씨": "audio/k_72a74527e5.mp3", "남자": "audio/k_c136a4f381.mp3", "남처럼": "audio/k_3e9b8c30d2.mp3", "내가 있는 이곳": "audio/k_ff50773714.mp3", "내일": "audio/k_7ff8bc699e.mp3", "너를 찾아서": "audio/k_ffc2482f89.mp3", "너무": "audio/k_8cffe5eec8.mp3", "너무 오래": "audio/k_2a13e01b87.mp3", "네 (공손한 대답)": "audio/k_7e64258ec7.mp3", "노래": "audio/k_3f0d247e84.mp3", "노래 목소리": "audio/k_4d0228d42e.mp3", "놓지 않아": "audio/k_bd9cb235e9.mp3", "누군가를 사랑해": "audio/k_19e793b5a8.mp3", "눈": "audio/k_025b18ada4.mp3", "눈(雪)": "audio/k_322897b370.mp3", "눈물": "audio/k_3e870175ea.mp3", "눈빛": "audio/k_b5a883fa11.mp3", "는": "audio/k_20ac5567fb.mp3", "달콤하다": "audio/k_43d1e34baf.mp3", "달콤한": "audio/k_b4d80b27f7.mp3", "당신": "audio/k_b5efcc4001.mp3", "당신을 기다려": "audio/k_332cb985b8.mp3", "당신을 찾아": "audio/k_7e8acf67ae.mp3", "댓글을 달다": "audio/k_0c98efd61f.mp3", "도시": "audio/k_431157b140.mp3", "딸": "audio/k_88a1fc8f15.mp3", "또 만나요": "audio/k_922970c55a.mp3", "또한": "audio/k_47075e9166.mp3", "만약 당신이": "audio/k_887861abf9.mp3", "만약에": "audio/k_b03813b6d6.mp3", "맞아": "audio/k_b66629b9c0.mp3", "매일": "audio/k_b44ef68478.mp3", "머리": "audio/k_4fb7b1826d.mp3", "모두": "audio/k_de7c66608e.mp3", "무대": "audio/k_a52c75a9d6.mp3", "물": "audio/k_b192fc60b1.mp3", "뮤즈": "audio/k_025a14c88e.mp3", "뮤즈 (나의 시)": "audio/k_7977edcb74.mp3", "미소": "audio/k_9e590d0fe1.mp3", "미소, 웃음": "audio/k_d398105f28.mp3", "미안합니다": "audio/k_de68ed9996.mp3", "바람": "audio/k_e87ecc53ba.mp3", "밖으로": "audio/k_3717869510.mp3", "받다": "audio/k_0635cd26d9.mp3", "발음": "audio/k_c4ba7f5e20.mp3", "밤": "audio/k_81262e71b8.mp3", "배": "audio/k_656efe76e1.mp3", "밴드": "audio/k_407cbfe173.mp3", "보내다": "audio/k_28a5b53a2e.mp3", "보낸": "audio/k_05f0e9345a.mp3", "비, 소나기": "audio/k_22e1481d35.mp3", "빛": "audio/k_7b07119c8e.mp3", "빛, 조명": "audio/k_08dff08a36.mp3", "사랑": "audio/k_de54cb07aa.mp3", "산타클로스": "audio/k_9d6db936d9.mp3", "새해": "audio/k_2b9c70f499.mp3", "서로": "audio/k_62dc120a1c.mp3", "선물": "audio/k_a39a9493e7.mp3", "소녀": "audio/k_f5e0bcdd36.mp3", "소년": "audio/k_411d96f2d0.mp3", "손": "audio/k_83d3f2a8d4.mp3", "슈퍼카": "audio/k_cee6c891c4.mp3", "슬프다": "audio/k_d3bd6467d3.mp3", "시": "audio/k_cb0e633e7f.mp3", "시간": "audio/k_23ad98a7a7.mp3", "시즌": "audio/k_523e7af485.mp3", "심장, 마음": "audio/k_d1648943c2.mp3", "쓰다": "audio/k_e96850edec.mp3", "아니": "audio/k_d2d800dcb1.mp3", "아름답다": "audio/k_808c1009b8.mp3", "아마 누군가 돌아올 거야": "audio/k_b284c99001.mp3", "아마도": "audio/k_c15fd2c818.mp3", "아쉬워요, 거의 다 왔어요! 다시 한 번 천천히 따라해 봐요.": "audio/k_04ba17d19d.mp3", "아이": "audio/k_d65cc0b0cf.mp3", "아직도": "audio/k_7c3e0fde4e.mp3", "아직은 아니야": "audio/k_77ad7244b1.mp3", "안녕하세요": "audio/k_b3a95a6e93.mp3", "안녕히 가세요": "audio/k_0b905e5ae3.mp3", "알고있다": "audio/k_3e1c49742a.mp3", "알았어": "audio/k_cbf1da3e80.mp3", "양말": "audio/k_e42c2178e5.mp3", "어디서": "audio/k_156d6410e8.mp3", "어쩔 수 없어": "audio/k_909170bb4d.mp3", "여기": "audio/k_7662dbc69f.mp3", "여름": "audio/k_f3e1045fa4.mp3", "여름에 내린 눈": "audio/k_3acef4d39a.mp3", "영원히": "audio/k_7b12aef683.mp3", "오늘": "audio/k_034614bec0.mp3", "오다": "audio/k_749cc0b8a4.mp3", "왜냐하면": "audio/k_e7fa8faa6e.mp3", "웃다": "audio/k_6c7f2333ca.mp3", "위로": "audio/k_ddf04df698.mp3", "음악": "audio/k_a264ff0725.mp3", "응원하다": "audio/k_a2bc1c7fc4.mp3", "이번 시간": "audio/k_943f85fcf0.mp3", "이상": "audio/k_e145e622d2.mp3", "이해하다": "audio/k_f369b19aa7.mp3", "인연 (운명)": "audio/k_c97a7c6aba.mp3", "일": "audio/k_b3d3139081.mp3", "잊어버리다": "audio/k_033861b76c.mp3", "잊지 마세요": "audio/k_fb87325653.mp3", "작곡·작사하다": "audio/k_cc71cf110e.mp3", "잘 들리다": "audio/k_76870475e1.mp3", "잘 자요": "audio/k_7f7abafd0a.mp3", "잠깐": "audio/k_621e300734.mp3", "잠깐만...": "audio/k_f8f6c5fcf3.mp3", "정말": "audio/k_d64e76a453.mp3", "정말 완벽해요! 발음도 성조도 아주 좋아요.": "audio/k_bef297ff5e.mp3", "정말 잘했어요! 단어는 다 맞혔어요. 성조만 한 번 더 살려 볼게요.": "audio/k_5a55936bc3.mp3", "정말 잘했어요! 한 단어만 더 정확하게 해 볼게요.": "audio/k_2aed8f5002.mp3", "제목": "audio/k_c5e1ff90b1.mp3", "제방으로": "audio/k_86c247fdbf.mp3", "조금": "audio/k_25c94325ce.mp3", "좋아요, 조금씩 들려요! 제가 다시 들려줄게요. 천천히 따라해 보세요.": "audio/k_a715a854e2.mp3", "좋아하다": "audio/k_c51f93762c.mp3", "좋은 아침이에요": "audio/k_82488ee305.mp3", "중간": "audio/k_d6f84565f4.mp3", "중지": "audio/k_e139a1b39c.mp3", "즐겁다": "audio/k_d0950d2c09.mp3", "지금": "audio/k_8a2cb25d51.mp3", "차례. 회전하다": "audio/k_848383c171.mp3", "찾기": "audio/k_d7e3c2e800.mp3", "처음부터": "audio/k_15ab93782e.mp3", "최고예요!": "audio/k_02cfa006ae.mp3", "추억": "audio/k_914bfc31d0.mp3", "축하해요": "audio/k_2981090f0a.mp3", "취한": "audio/k_d4dcb3bd39.mp3", "취했나요?": "audio/k_85e05f294a.mp3", "친구": "audio/k_eed183cfa3.mp3", "크리스마스": "audio/k_ab6de0ccc3.mp3", "크리스마스트리": "audio/k_0d2c701c71.mp3", "팔로우하다": "audio/k_6d6cc14ae9.mp3", "평생 너 때문에 취해": "audio/k_f3b6402f8e.mp3", "평온함": "audio/k_bbd2537fc7.mp3", "피곤하다": "audio/k_05032c36fe.mp3", "하트를 누르다 (좋아요)": "audio/k_df2ae4b1e6.mp3", "할 수 있다": "audio/k_26c088391e.mp3", "항상": "audio/k_ec2fc4f497.mp3", "행복": "audio/k_39dd0af9c3.mp3", "희망": "audio/k_1296c06b67.mp3", "힘내세요!": "audio/k_8b54695f5e.mp3"};
+
 const PHRASES = [
   { id: "p1", cat: "입장/인사", vi: "Xin chào mọi người! Mình là Min, ca sĩ Hàn Quốc.", ko: "씬 짜오 머이 응어이! 밍 라 민, 까 시 한 꾸옥.", mean: "여러분 안녕하세요! 저는 한국 가수 민입니다.",
     tip: "‘Xin chào’는 부드럽게 올려 주고, ‘mọi người(모두)’는 ‘머이 응어이’처럼 아래로 살짝 눌러 발음하세요.",
@@ -3193,14 +3206,16 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
 });
 
 /* ══════════════════════════════════════════════════════════════════
-   vn-linh-voice · 🎀 린 선생님 목소리(10대 여성 톡톡 튀는 톤) 통일 엔진
+   vn-linh-voice · 🎀 린 선생님 목소리(18세 장난기 어린 여성, 톡톡 튀는 귀여운 톤) 통일 엔진
    회화·연습, 오늘의 단어, 곡 트레이닝, 미니게임, 인기차트, AI 프리토킹까지
    앱의 모든 음성은 이 한 곳을 거쳐 같은 '린 선생님 목소리'로 재생된다.
-   · 1순위 서버 신경망 음성(api/tts = 20세 베트남 여성 HoaiMy, pitch +18Hz)
-   · 2순위 구글 음성(여성) — 살짝 올려 같은 톤으로
+   · 1순위 서버 신경망 음성(api/tts = 18세 베트남 여성 HoaiMy, pitch +28Hz / rate +12%,
+            한국어는 SunHi +28Hz / rate +12%)
+   · 2순위 구글 음성(베트남어·영어만 — 여성) — 살짝 올려 같은 톤으로
    · 3순위 기기 음성 — 여성 음성임이 확인될 때만 (남자 목소리로는 읽지 않는다)
+   ⚠ 한국어 구글 번역 음성은 남성(실측 약 118Hz)이라 한국어에는 구글 음성을 절대 쓰지 않는다.
    ══════════════════════════════════════════════════════════════════ */
-window.VN_LINH_VOICE = { pitch: 1.32, rateBoost: 1.05, audioPitch: 1.11, tag: "linh-v2" };
+window.VN_LINH_VOICE = { pitch: 1.24, rateBoost: 1.08, audioPitch: 1.15, tag: "linh-v3" };
 
 /* ══════════════════════════════════════════════════════════════════
    린 선생님 목소리 엔진 v2 — 남자 목소리가 나올 길을 아예 없앤다
@@ -3275,7 +3290,29 @@ window.VN_LINH_VOICE = { pitch: 1.32, rateBoost: 1.05, audioPitch: 1.11, tag: "l
     window.addEventListener("keydown", unlock, true);
   } catch (e) {}
 
-  /* ② 소스 목록: 서버 신경망 음성 → 구글 음성 */
+  /* 정적 웹(GitHub Pages)에 미리 넣어 둔 린 선생님 음성 파일(문장 → 파일) */
+  function clipOf(mapName, text) {
+    try {
+      var m = window[mapName];
+      if (!m) return null;
+      var k = String(text == null ? "" : text).trim();
+      return m[k] || null;
+    } catch (e) { return null; }
+  }
+  function koClip(text) { return clipOf("VN_KO_CLIPS", text); }
+  function viClip(text) { return clipOf("VN_VI_CLIPS", text); }
+
+  /* 정적 웹이라도 백엔드가 신경망 음성(linh-v3 이상)으로 바뀌었으면 그것을 먼저 쓴다.
+     구버전 Vercel 백엔드는 구글 음성을 그대로 전달하는데, 한국어 구글 음성은 남성이다. */
+  function neuralTtsReady() {
+    if (!isStatic()) return true;
+    try { return window.__API_TTS_NEURAL === true && apiOk(); } catch (e) { return false; }
+  }
+
+  /* ② 소스 목록
+     · 한국어(ko) = 구글 번역 음성이 남성(실측 118Hz)이라 구글·구버전 백엔드를 절대 쓰지 않는다.
+       미니앱: 서버 신경망 음성 → (여성) 기기 음성 · 정적 웹: 미리 만든 린 선생님 클립 → (여성) 기기 음성
+     · 베트남어·영어 = 서버 신경망 음성 → 구글 번역 음성(여성, 실측 205Hz) → (여성) 기기 음성 */
   function ttsUrls(text, lang) {
     var t = String(text == null ? "" : text).trim();
     if (!t) return [];
@@ -3283,13 +3320,19 @@ window.VN_LINH_VOICE = { pitch: 1.32, rateBoost: 1.05, audioPitch: 1.11, tag: "l
     var q = encodeURIComponent(t.slice(0, 190));
     var out = [];
     var push = function (u) { if (u && out.indexOf(u) < 0) out.push(u); };
+    var googleUrl = function () { return "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" + code + "&q=" + q; };
     if (!isStatic()) {
       push("api/tts?lang=" + code + "&q=" + q);
-    } else {
-      if (apiOk()) push(apiBase() + "api/tts?lang=" + code + "&q=" + q);
-      push("https://vn-studio-api.vercel.app/api/tts?lang=" + code + "&q=" + q);
+      if (code !== "ko") push(googleUrl());
+      return out;
     }
-    push("https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" + code + "&q=" + q);
+    if (neuralTtsReady()) push(apiBase() + "api/tts?lang=" + code + "&q=" + q);
+    if (code === "ko") {
+      push(koClip(t));
+    } else {
+      push(code === "vi" ? viClip(t) : null);
+      if (!neuralTtsReady()) push(googleUrl());
+    }
     return out;
   }
 
@@ -3328,9 +3371,14 @@ window.VN_LINH_VOICE = { pitch: 1.32, rateBoost: 1.05, audioPitch: 1.11, tag: "l
     else if (code === "ko") { if (lang.indexOf("ko") !== 0) return -1; }
     else if (lang.indexOf("en") !== 0) return -1;
     var name = String(v.name || "").toLowerCase();
-    if (/(^|[^a-z])(an|minh|tuan|nam|huy|male|man|boy|injoon|hyunsu|ksm|gft)([^a-z]|$)/.test(name)) return -1;
+    if (/(^|[^a-z])(an|minh|tuan|nam|huy|male|man|boy|injoon|hyunsu|ksm|gft|seojun|junho|jinwoo|minsu)([^a-z]|$)/.test(name)) return -1;
     if (/\bmale\b/.test(name)) return -1;
     if (/-x-[a-z0-9]*m(-|$)/.test(name)) return -1;
+    /* 구글 한국어 음성은 남성 음색(실측 약 118Hz)이라 기기 음성에서도 쓰지 않는다 */
+    if (code === "ko" && /google 한국|google korean|한국의/.test(name)) return -1;
+    /* 성별 표시가 없는 기본 음성 중 실측으로 여성임을 확인한 것만 이름으로 허용 */
+    if (code === "vi" && /google tiếng việt|google vietnamese|tiếng việt/.test(name)) return 60;
+    if (code === "en" && /google us english|google uk english female|google uk english$/.test(name)) return 60;
     var score = 0;
     if (/hoai\s*my|hoaimy|hoai|linh|thu|female|woman|girl|여성|nữ|heami|sunhi|yuna|jiyu|kyuri|samantha|jenny|aria|ava|zira|sora|nanami|xiaoxiao|tingting|meijia|shelley/.test(name)) score += 50;
     if (/-x-[a-z0-9]*f[a-z0-9]*(-|$)/.test(name) || /\bvif\b/.test(name)) score += 40;
@@ -10621,23 +10669,8 @@ function startAivMic() { if (window.avStart) avStart(); }
     }
     if (!text || !speakable()) { setTimeout(done, 700); return; }
     if (window.vnLinhSynth) { window.vnLinhSynth(text, code, 0.92, done); return; }
-    try {
-      var u = new SpeechSynthesisUtterance(text);
-      u.lang = code === "ko" ? "ko-KR" : "vi-VN";
-      u.rate = 0.92;
-      var voices = [];
-      try { voices = window.speechSynthesis.getVoices() || []; } catch (e) { voices = []; }
-      for (var i = 0; i < voices.length; i++) {
-        var lang = String(voices[i].lang || "").toLowerCase().replace("_", "-");
-        if (lang.indexOf(code) === 0) { u.voice = voices[i]; break; }
-      }
-      u.onend = done;
-      u.onerror = done;
-      window.speechSynthesis.speak(u);
-      setTimeout(done, Math.max(1800, 700 + String(text).length * 120));
-    } catch (e) {
-      setTimeout(done, 700);
-    }
+    /* 린 선생님 엔진이 없는 환경에서는 아무 기기 음성(남자 목소리)이나 골라 읽지 않고 넘어간다 */
+    setTimeout(done, 200);
   }
 
   function googleUrl(text, code) {
@@ -10652,7 +10685,11 @@ function startAivMic() { if (window.avStart) avStart(); }
   }
 
   function srcForKo(w) {
-    if (isStatic) return googleUrl(w[1], "ko");
+    /* 정적 웹: 구글 한국어 음성은 남성(118Hz)이라 쓰지 않는다. 미리 만든 린 선생님 클립이 있을 때만 그것을 쓴다. */
+    if (isStatic) {
+      try { if (window.VN_KO_CLIPS && window.VN_KO_CLIPS[w[1]]) return window.VN_KO_CLIPS[w[1]]; } catch (e) {}
+      return "";
+    }
     return "api/tts?lang=ko&q=" + encodeURIComponent(w[1]);
   }
 
@@ -10673,6 +10710,7 @@ function startAivMic() { if (window.avStart) avStart(); }
       if (next) { try { next(); } catch (e) {} }
     }
     if (!window.vnLinhPlaySrc) { step(); return; }
+    if (!src) { window.vnLinhPlay(text, code, 0.95, step); return; }
     var ok = window.vnLinhPlaySrc(src, 0.95, function () {
       if (mine !== gen) return;
       window.vnLinhPlay(text, code, 0.95, step);
