@@ -5,6 +5,18 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
+    <!-- 📞 린 선생님 1:1 전화 과외 알람 (v1.1.0, 2026-12-27) -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Android 12: 정확한 알람(사용자 허용) / Android 13+: 알람 앱 자동 허용 -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- Android 13+: 알림 권한(런타임 요청) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 전화 수신 화면을 잠금화면 위에 바로 띄우기 -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+
     <!-- 마이크가 없어도 설치·실행은 되게 한다 (발음 채점만 비활성) -->
     <uses-feature
         android:name="android.hardware.microphone"
@@ -33,6 +45,26 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- 📞 전화 과외 알람 수신기 (AlarmManager 전용, 앱 안에서만 쓴다) -->
+        <receiver
+            android:name=".TutorAlarmReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <!-- 재부팅·앱 업데이트·시간 변경 뒤 알람 다시 예약 -->
+        <receiver
+            android:name=".TutorBootReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

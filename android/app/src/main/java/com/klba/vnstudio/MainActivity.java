@@ -7,8 +7,10 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.webkit.DownloadListener;
+import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -37,6 +39,12 @@ public class MainActivity extends Activity {
     private static final String HOST_API = "vn-studio-api.vercel.app";
 
     private static final int REQ_RECORD_AUDIO = 4201;
+    private static final int REQ_POST_NOTIFICATIONS = 4202;
+
+    /** 📞 전화 과외 알람에서 앱을 열 때 쓰는 액션·엑스트라·주소 (2026-12-27 v1.1.0) */
+    static final String ACTION_TUTOR_CALL = "com.klba.vnstudio.action.OPEN_TUTOR_CALL";
+    static final String EXTRA_TUTOR_CALL = "tutor_call";
+    private static final String CALL_URL = HOME_URL + "?call=linh";
 
     private WebView webView;
     /** 마이크 권한을 기다리는 중인 웹 요청 (권한 허용 후 이어서 승인한다) */
@@ -49,19 +57,62 @@ public class MainActivity extends Activity {
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#F6F3ED"));
         configureWebView(webView);
+        // 📞 린 선생님 전화 과외 알람 브리지 (window.VnAlarmBridge)
+        webView.addJavascriptInterface(new TutorAlarmBridge(this), "VnAlarmBridge");
         setContentView(webView);
 
+        boolean fromCall = isTutorCallIntent(getIntent());
+        if (fromCall) {
+            TutorAlarmReceiver.cancelNotification(this);
+        }
         if (savedInstanceState != null) {
             if (webView.restoreState(savedInstanceState) == null) {
-                loadHome();
+                if (fromCall) loadTutorCall(); else loadHome();
             }
         } else {
-            loadHome();
+            if (fromCall) loadTutorCall(); else loadHome();
+        }
+        if (fromCall && savedInstanceState != null && webView.getUrl() != null && !webView.getUrl().contains("call=linh")) {
+            loadTutorCall();
         }
     }
 
     private void loadHome() {
         webView.loadUrl(HOME_URL);
+    }
+
+    /** 📞 전화 과외 수신 화면(?call=linh)을 바로 띄운다. */
+    private void loadTutorCall() {
+        if (webView != null) {
+            webView.loadUrl(CALL_URL);
+        }
+    }
+
+    private boolean isTutorCallIntent(Intent intent) {
+        if (intent == null) return false;
+        if (ACTION_TUTOR_CALL.equals(intent.getAction())) return true;
+        if (intent.getBooleanExtra(EXTRA_TUTOR_CALL, false)) return true;
+        Uri data = intent.getData();
+        return data != null && data.toString() != null && data.toString().contains("call=linh");
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (isTutorCallIntent(intent)) {
+            TutorAlarmReceiver.cancelNotification(this);
+            loadTutorCall();
+        }
+    }
+
+    /** Android 13+ 알림 권한이 없으면 요청한다(전화 알람을 띄우려면 필요). */
+    void ensureTutorAlarmPermissions() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_POST_NOTIFICATIONS);
+            }
+        }
     }
 
     // ---------------------------------------------------------------- WebView 설정
@@ -90,7 +141,7 @@ public class MainActivity extends Activity {
         s.setJavaScriptCanOpenWindowsAutomatically(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
 
-        s.setUserAgentString(s.getUserAgentString() + " VNStudioApp/1.0");
+        s.setUserAgentString(s.getUserAgentString() + " VNStudioApp/1.1");
 
         view.setWebViewClient(new VnWebViewClient());
         view.setWebChromeClient(new VnChromeClient());
@@ -271,7 +322,26 @@ public class MainActivity extends Activity {
             }
             return;
         }
+        if (requestCode == REQ_POST_NOTIFICATIONS) {
+            boolean granted = grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (!granted) {
+                Toast.makeText(this, "알림 권한을 허용해야 전화 과외 알람이 떠요. (설정 → 앱 → 베트남 트레이닝 → 알림)", Toast.LENGTH_LONG).show();
+            }
+            refreshTutorAlarmUi();
+            return;
+        }
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    }
+
+    private void refreshTutorAlarmUi() {
+        if (webView == null) return;
+        try {
+            webView.evaluateJavascript(
+                    "(function(){try{if(window.VnTutor&&window.VnTutor.refreshAlarmUI)window.VnTutor.refreshAlarmUI();}catch(e){}})();",
+                    null);
+        } catch (Exception ignored) {
+        }
     }
 
     // ---------------------------------------------------------------- 뒤로가기 / 생명주기
@@ -309,6 +379,7 @@ public class MainActivity extends Activity {
             webView.resumeTimers();
             webView.onResume();
         }
+        refreshTutorAlarmUi();
     }
 
     @Override
