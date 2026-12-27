@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>베트남 가수 만들기</title>
 <meta name="description" content="베트남 방송 멘트와 회화 문장을 원어민 음성으로 듣고, 마이크로 따라 말해 발음을 채점받고, V-POP 인기곡의 뮤비·가라오케를 바로 보는 트레이닝 웹앱">
-<meta name="theme-color" content="#e3f2ff">
+<meta name="theme-color" content="#eef1ff">
 <meta name="color-scheme" content="light dark">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2570,7 +2570,7 @@
       </button>
       <button class="lht-entry" type="button" style="grid-column:1/-1;margin-bottom:0;" onclick="VnTutor.open()">
         <span class="lht-entry-ico">📞</span>
-        <span class="lht-entry-tx"><b>린 선생님 1:1 전화 과외</b><span>정해 둔 시간에 전화 알람 · 성조·발음 1:1 코칭</span></span>
+        <span class="lht-entry-tx"><b>1:1 전화 과외 · 린 선생님</b><span>정해 둔 시간에 전화 알람 · 성조·발음 1:1 코칭</span></span>
         <span class="lht-entry-go">전화 받기</span>
       </button>
     </div>
@@ -2592,7 +2592,7 @@
 
       <button class="lht-entry" type="button" onclick="VnTutor.open()">
         <span class="lht-entry-ico">📞</span>
-        <span class="lht-entry-tx"><b>📞 린 선생님 1:1 전화 과외</b><span>원하는 요일·시간에 전화가 와요 · 이전 약점 기억 · 성조/발음 코칭</span></span>
+        <span class="lht-entry-tx"><b>1:1 전화 과외 · 린 선생님</b><span>원하는 요일·시간에 전화가 와요 · 이전 약점 기억 · 성조/발음 코칭</span></span>
         <span class="lht-entry-go">시작</span>
       </button>
 
@@ -12508,6 +12508,17 @@ body.vn-aiv-kb-open .aiv-inputbar { flex: 0 0 auto; }
     box-shadow: 0 8px 18px rgba(58, 52, 212, 0.16);
   }
   .quick-tiles .quick-tile[data-sub="aiv"].active {
+    border-color: #5b4ff5;
+    box-shadow: 0 0 0 3px rgba(106, 92, 246, 0.16), 0 8px 18px rgba(58, 52, 212, 0.16);
+  }
+  /* 📞 '1:1 전화 과외 · 린 선생님' 카드도 위 'AI 프리토킹 · 린 선생님' 카드와 같은 인디고 테두리 박스로 통일 */
+  .lht-entry {
+    border: 2px solid rgba(106, 92, 246, 0.72);
+    background: linear-gradient(135deg, #ffffff 0%, #f1efff 55%, #eef5ff 100%);
+    box-shadow: 0 8px 18px rgba(58, 52, 212, 0.16);
+    border-radius: 18px;
+  }
+  .lht-entry.active, .lht-entry:focus-visible {
     border-color: #5b4ff5;
     box-shadow: 0 0 0 3px rgba(106, 92, 246, 0.16), 0 8px 18px rgba(58, 52, 212, 0.16);
   }

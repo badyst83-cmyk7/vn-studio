@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#F6F3ED"));
+        webView.setBackgroundColor(Color.parseColor("#EEF1FF"));
         configureWebView(webView);
         // 📞 린 선생님 전화 과외 알람 브리지 (window.VnAlarmBridge)
         webView.addJavascriptInterface(new TutorAlarmBridge(this), "VnAlarmBridge");

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="brand_red">#991B1B</color>
-    <color name="brand_cream">#F6F3ED</color>
+    <!-- 2026-12-28: 상단 상태바 빨간색 → 앱 테마(인디고 #3A34D4)로 통일 -->
+    <color name="brand_indigo">#3A34D4</color>
+    <color name="brand_sky">#EEF1FF</color>
     <color name="brand_ink">#1C1917</color>
 </resources>

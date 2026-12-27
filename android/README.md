@@ -8,7 +8,7 @@
 |---|---|
 | 패키지 | `com.klba.vnstudio` |
 | 앱 이름 | 베트남 트레이닝 |
-| 버전 | 1.1.0 (versionCode 2) |
+| 버전 | 1.1.1 (versionCode 3) |
 | minSdk / targetSdk | 24 / 34 |
 | 권한 | `INTERNET`, `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `POST_NOTIFICATIONS`, `USE_EXACT_ALARM`/`SCHEDULE_EXACT_ALARM`(≤32), `USE_FULL_SCREEN_INTENT`, `VIBRATE`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED` |
 
