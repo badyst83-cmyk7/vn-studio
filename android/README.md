@@ -8,9 +8,9 @@
 |---|---|
 | 패키지 | `com.klba.vnstudio` |
 | 앱 이름 | 베트남 트레이닝 |
-| 버전 | 1.0.0 (versionCode 1) |
+| 버전 | 1.1.0 (versionCode 2) |
 | minSdk / targetSdk | 24 / 34 |
-| 권한 | `INTERNET`, `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS` |
+| 권한 | `INTERNET`, `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `POST_NOTIFICATIONS`, `USE_EXACT_ALARM`/`SCHEDULE_EXACT_ALARM`(≤32), `USE_FULL_SCREEN_INTENT`, `VIBRATE`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED` |
 
 ## 앱이 하는 일
 - `MainActivity` — WebView 설정(JS·localStorage·DB·음성 자동재생), 마이크 권한 중계, 링크 처리, 뒤로가기
@@ -19,6 +19,12 @@
 - 링크: `badyst83-cmyk7.github.io`·`vn-studio-api.vercel.app` 은 앱 안에서,
   그 밖의 도메인(유튜브·번역·챗지피티 등)은 외부 앱/브라우저로 넘긴다
 - 오프라인: 첫 화면 로드가 실패하면 "인터넷에 연결되어 있지 않아요 / 다시 시도" 화면
+- 📞 전화 과외 알람(v1.1.0): 웹앱이 `window.VnAlarmBridge` 로 알람 스케줄을 넘긴다
+  - `TutorAlarmBridge` — `setTutorAlarmSchedule(json)`, `cancelTutorAlarms()`, `scheduleTestAlarm(seconds)`, `getTutorAlarmStatus()`
+  - `TutorAlarmScheduler` — 요일(0=일~6=토)·시간을 SharedPreferences 에 저장하고 AlarmManager 로 다음 약속 시각 한 번을 예약(정확한 알람이 막혀 있으면 `setAndAllowWhileIdle` 로 대체)
+  - `TutorAlarmReceiver` — 고우선순위 알림 채널 + FullScreenIntent 로 전화 수신 화면을 띄우고 다음 회차를 다시 예약
+  - `TutorBootReceiver` — 재부팅·앱 업데이트·시간대 변경 뒤 알람 복원
+  - 알람·알림을 누르면 `MainActivity` 가 `https://badyst83-cmyk7.github.io/vn-studio/?call=linh` 을 열어 전화 수신 화면을 바로 보여준다
 
 ## 빌드
 ```sh
