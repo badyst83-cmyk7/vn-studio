@@ -2,7 +2,7 @@
    - 페이지: 네트워크 우선, 실패하면 캐시(마지막으로 연 화면)
    - 오디오: 캐시 우선(내장 원어민 MP3 78개를 한 번 들으면 저장)
    - 구글 음성·유튜브는 손대지 않고 그대로 네트워크로 보낸다. */
-const CACHE = "vn-studio-v8";  // 2026-12-28: 📥 요약 카드 이미지 앨범 저장 수정(APK VnAndroid.saveImage 브리지·동기 <a download>) → 옛 캐시 비우기
+const CACHE = "vn-studio-v9";  // 2026-12-29: 📤 요약 카드 '이미지 공유 (카카오톡·다른 앱)' 수정(<a download> 공유 시트·APK VnAndroid.shareImage 브리지, v1.1.3) → 옛 캐시 비우기
 const CORE = [
   "./",
   "./index.html",
