@@ -17,6 +17,9 @@
     <!-- 전화 수신 화면을 잠금화면 위에 바로 띄우기 -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
+    <!-- 🖼️ 이미지 앨범 저장 (v1.1.2, 2026-12-28): Android 9 이하에서 Pictures 폴더에 쓸 때만 필요. 10+ 는 MediaStore 로 권한 없이 저장 -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+
     <!-- 마이크가 없어도 설치·실행은 되게 한다 (발음 채점만 비활성) -->
     <uses-feature
         android:name="android.hardware.microphone"

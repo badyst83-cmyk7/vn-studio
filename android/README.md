@@ -8,9 +8,9 @@
 |---|---|
 | 패키지 | `com.klba.vnstudio` |
 | 앱 이름 | 베트남 트레이닝 |
-| 버전 | 1.1.1 (versionCode 3) |
+| 버전 | 1.1.2 (versionCode 4) |
 | minSdk / targetSdk | 24 / 34 |
-| 권한 | `INTERNET`, `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `POST_NOTIFICATIONS`, `USE_EXACT_ALARM`/`SCHEDULE_EXACT_ALARM`(≤32), `USE_FULL_SCREEN_INTENT`, `VIBRATE`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED` |
+| 권한 | `INTERNET`, `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `POST_NOTIFICATIONS`, `USE_EXACT_ALARM`/`SCHEDULE_EXACT_ALARM`(≤32), `USE_FULL_SCREEN_INTENT`, `VIBRATE`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `WRITE_EXTERNAL_STORAGE`(≤28, 앨범 저장용) |
 
 ## 앱이 하는 일
 - `MainActivity` — WebView 설정(JS·localStorage·DB·음성 자동재생), 마이크 권한 중계, 링크 처리, 뒤로가기
@@ -25,6 +25,10 @@
   - `TutorAlarmReceiver` — 고우선순위 알림 채널 + FullScreenIntent 로 전화 수신 화면을 띄우고 다음 회차를 다시 예약
   - `TutorBootReceiver` — 재부팅·앱 업데이트·시간대 변경 뒤 알람 복원
   - 알람·알림을 누르면 `MainActivity` 가 `https://badyst83-cmyk7.github.io/vn-studio/?call=linh` 을 열어 전화 수신 화면을 바로 보여준다
+- 🖼️ 이미지 앨범 저장(v1.1.2): 웹앱의 `📥 이미지 앨범 저장` 이 `window.VnAndroid.saveImage(dataUrl, fileName)` 를 호출한다
+  - `VnAndroidBridge` — `saveImage(dataUrl, fileName)` (data:image/png;base64 → PNG)
+  - `MainActivity` — Android 10+ 는 `MediaStore.Images.Media` (`Pictures/베트남가수만들기`, `IS_PENDING` 사용), Android 9 이하는 `Pictures/베트남가수만들기` 폴더 + 미디어 스캔(저장 권한 요청)
+  - `DownloadListener` — `data:`/`blob:` URL 로 들어오는 다운로드도 앨범에 저장한다(blob 은 페이지에서 fetch→dataURL 로 바꿔 브리지로 넘김)
 
 ## 빌드
 ```sh

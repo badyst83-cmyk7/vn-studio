@@ -3,14 +3,17 @@ package com.klba.vnstudio;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.webkit.DownloadListener;
-import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -20,6 +23,11 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -40,6 +48,10 @@ public class MainActivity extends Activity {
 
     private static final int REQ_RECORD_AUDIO = 4201;
     private static final int REQ_POST_NOTIFICATIONS = 4202;
+    private static final int REQ_WRITE_STORAGE = 4203;
+
+    /** 🖼️ '📥 이미지 앨범 저장' 사진 폴더 (Pictures/베트남가수만들기) — 2026-12-28 v1.1.2 */
+    private static final String ALBUM_DIR = "베트남가수만들기";
 
     /** 📞 전화 과외 알람에서 앱을 열 때 쓰는 액션·엑스트라·주소 (2026-12-27 v1.1.0) */
     static final String ACTION_TUTOR_CALL = "com.klba.vnstudio.action.OPEN_TUTOR_CALL";
@@ -49,6 +61,11 @@ public class MainActivity extends Activity {
     private WebView webView;
     /** 마이크 권한을 기다리는 중인 웹 요청 (권한 허용 후 이어서 승인한다) */
     private PermissionRequest pendingAudioRequest;
+    /** 🖼️ window.VnAndroid.saveImage 브리지 (2026-12-28 v1.1.2) */
+    private VnAndroidBridge vnAndroidBridge;
+    /** Android 9 이하에서 저장 권한을 기다리는 이미지 */
+    private byte[] pendingSaveBytes;
+    private String pendingSaveName;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -59,6 +76,9 @@ public class MainActivity extends Activity {
         configureWebView(webView);
         // 📞 린 선생님 전화 과외 알람 브리지 (window.VnAlarmBridge)
         webView.addJavascriptInterface(new TutorAlarmBridge(this), "VnAlarmBridge");
+        // 🖼️ 이미지 앨범 저장 브리지 (window.VnAndroid.saveImage) — 2026-12-28 v1.1.2
+        vnAndroidBridge = new VnAndroidBridge(this);
+        webView.addJavascriptInterface(vnAndroidBridge, "VnAndroid");
         setContentView(webView);
 
         boolean fromCall = isTutorCallIntent(getIntent());
@@ -141,7 +161,7 @@ public class MainActivity extends Activity {
         s.setJavaScriptCanOpenWindowsAutomatically(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
 
-        s.setUserAgentString(s.getUserAgentString() + " VNStudioApp/1.1");
+        s.setUserAgentString(s.getUserAgentString() + " VNStudioApp/1.2");
 
         view.setWebViewClient(new VnWebViewClient());
         view.setWebChromeClient(new VnChromeClient());
@@ -149,7 +169,8 @@ public class MainActivity extends Activity {
             @Override
             public void onDownloadStart(String url, String userAgent, String contentDisposition,
                                         String mimeType, long contentLength) {
-                openExternally(Uri.parse(url));
+                // data:/blob: URL(요약 카드 PNG)은 갤러리에 저장, 나머지 링크는 외부 앱으로 (v1.1.2)
+                handleDownload(url, contentDisposition);
             }
         });
 
@@ -331,6 +352,21 @@ public class MainActivity extends Activity {
             refreshTutorAlarmUi();
             return;
         }
+        if (requestCode == REQ_WRITE_STORAGE) {
+            boolean granted = grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            byte[] bytes = pendingSaveBytes;
+            String name = pendingSaveName;
+            pendingSaveBytes = null;
+            pendingSaveName = null;
+            if (granted && bytes != null && name != null) {
+                boolean ok = saveImageLegacy(bytes, name);
+                toastOnUi(ok ? "🖼️ 사진 앨범(Pictures/" + ALBUM_DIR + ")에 저장했어요." : "이미지를 저장하지 못했어요. 다시 시도해 주세요.");
+            } else if (!granted) {
+                Toast.makeText(this, "저장 권한을 허용해야 앨범에 저장할 수 있어요.", Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
     }
 
@@ -342,6 +378,181 @@ public class MainActivity extends Activity {
                     null);
         } catch (Exception ignored) {
         }
+    }
+
+    // ---------------------------------------------------------------- 이미지 앨범 저장 (2026-12-28 v1.1.2)
+
+    /**
+     * window.VnAndroid.saveImage(dataUrl, fileName) 및 DownloadListener 공용.
+     * data:image/png;base64,... 를 디코드해 사진 앨범(Pictures/베트남가수만들기)에 PNG 로 저장한다.
+     */
+    void saveImageDataUrl(final String dataUrl, final String fileName) {
+        if (dataUrl == null || dataUrl.isEmpty()) {
+            toastOnUi("이미지를 저장하지 못했어요.");
+            return;
+        }
+        try {
+            String header = "";
+            String payload = dataUrl;
+            int comma = dataUrl.indexOf(',');
+            if (dataUrl.startsWith("data:") && comma > 0) {
+                header = dataUrl.substring(0, comma);
+                payload = dataUrl.substring(comma + 1);
+            }
+            byte[] bytes;
+            if (header.contains(";base64")) {
+                bytes = android.util.Base64.decode(payload, android.util.Base64.DEFAULT);
+            } else {
+                bytes = Uri.decode(payload).getBytes("UTF-8");
+            }
+            if (bytes == null || bytes.length < 8) {
+                toastOnUi("이미지를 저장하지 못했어요.");
+                return;
+            }
+            final String name = safeImageName(fileName);
+
+            if (Build.VERSION.SDK_INT >= 29) {
+                boolean ok = saveImageToMediaStore(bytes, name);
+                toastOnUi(ok ? "🖼️ 사진 앨범(Pictures/" + ALBUM_DIR + ")에 저장했어요." : "이미지를 저장하지 못했어요. 다시 시도해 주세요.");
+                return;
+            }
+            // Android 9 이하: Pictures 폴더에 쓰려면 저장 권한이 필요하다
+            if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) {
+                boolean ok = saveImageLegacy(bytes, name);
+                toastOnUi(ok ? "🖼️ 사진 앨범(Pictures/" + ALBUM_DIR + ")에 저장했어요." : "이미지를 저장하지 못했어요. 다시 시도해 주세요.");
+                return;
+            }
+            pendingSaveBytes = bytes;
+            pendingSaveName = name;
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_WRITE_STORAGE);
+                }
+            });
+        } catch (Exception e) {
+            toastOnUi("이미지를 저장하지 못했어요.");
+        }
+    }
+
+    /** Android 10+: MediaStore.Images.Media 로 앨범에 저장 (권한 없이 가능) */
+    private boolean saveImageToMediaStore(byte[] bytes, String name) {
+        Uri uri = null;
+        try {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.Images.Media.DISPLAY_NAME, name);
+            values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+            values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/" + ALBUM_DIR);
+            values.put(MediaStore.Images.Media.IS_PENDING, 1);
+            uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+            if (uri == null) return false;
+            OutputStream os = getContentResolver().openOutputStream(uri);
+            if (os == null) {
+                getContentResolver().delete(uri, null, null);
+                return false;
+            }
+            try {
+                os.write(bytes);
+                os.flush();
+            } finally {
+                try { os.close(); } catch (Exception ignored) { }
+            }
+            ContentValues done = new ContentValues();
+            done.put(MediaStore.Images.Media.IS_PENDING, 0);
+            getContentResolver().update(uri, done, null, null);
+            return true;
+        } catch (Exception e) {
+            try { if (uri != null) getContentResolver().delete(uri, null, null); } catch (Exception ignored) { }
+            return false;
+        }
+    }
+
+    /** Android 9 이하: Pictures/베트남가수만들기 폴더에 파일로 저장하고 갤러리 스캔 */
+    private boolean saveImageLegacy(byte[] bytes, String name) {
+        FileOutputStream fos = null;
+        try {
+            File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), ALBUM_DIR);
+            if (!dir.exists() && !dir.mkdirs()) return false;
+            File out = new File(dir, name);
+            fos = new FileOutputStream(out);
+            fos.write(bytes);
+            fos.flush();
+            try { fos.close(); } catch (Exception ignored) { }
+            fos = null;
+            MediaScannerConnection.scanFile(this, new String[]{out.getAbsolutePath()}, new String[]{"image/png"}, null);
+            return true;
+        } catch (Exception e) {
+            try { if (fos != null) fos.close(); } catch (Exception ignored) { }
+            return false;
+        }
+    }
+
+    private static String safeImageName(String fileName) {
+        String name = (fileName == null) ? "" : fileName.replaceAll("[\\\\/:*?\"<>|\r\n\t]+", "_").trim();
+        if (name.isEmpty()) name = "vpop-summary-A4";
+        if (!name.toLowerCase(Locale.ROOT).endsWith(".png")) name = name + ".png";
+        if (name.length() > 80) name = name.substring(0, 76) + ".png";
+        return name;
+    }
+
+    private void toastOnUi(final String msg) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (!isFinishing()) Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    /** DownloadListener: data:/blob: URL 은 앨범에 저장, 나머지는 외부 앱/브라우저로 넘긴다 */
+    private void handleDownload(String url, String contentDisposition) {
+        if (url == null) return;
+        if (url.startsWith("data:")) {
+            saveImageDataUrl(url, fileNameFromDisposition(contentDisposition));
+            return;
+        }
+        if (url.startsWith("blob:")) {
+            fetchBlobAndSave(url, fileNameFromDisposition(contentDisposition));
+            return;
+        }
+        openExternally(Uri.parse(url));
+    }
+
+    /**
+     * blob: URL 은 페이지(WebView) 안에서만 읽을 수 있다 →
+     * 페이지에서 fetch→FileReader 로 dataURL 을 만든 뒤 window.VnAndroid.saveImage 로 넘긴다.
+     */
+    private void fetchBlobAndSave(final String blobUrl, final String fileName) {
+        if (webView == null) return;
+        final String js = "(function(){try{fetch(" + JSONObject.quote(blobUrl) + ")"
+                + ".then(function(r){return r.blob();})"
+                + ".then(function(b){var fr=new FileReader();"
+                + "fr.onload=function(){try{window.VnAndroid&&window.VnAndroid.saveImage(String(fr.result),"
+                + JSONObject.quote(fileName) + ");}catch(e){}};"
+                + "fr.readAsDataURL(b);})"
+                + ".catch(function(){});}catch(e){}})();";
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try { webView.evaluateJavascript(js, null); } catch (Exception ignored) { }
+            }
+        });
+    }
+
+    private static String fileNameFromDisposition(String cd) {
+        String name = null;
+        if (cd != null && !cd.isEmpty()) {
+            try {
+                java.util.regex.Matcher m = java.util.regex.Pattern
+                        .compile("filename\\*=([^']*)''([^;]+)").matcher(cd);
+                if (m.find()) name = Uri.decode(m.group(2)).trim();
+                if (name == null || name.isEmpty()) {
+                    m = java.util.regex.Pattern.compile("filename=\"?([^\";]+)\"?").matcher(cd);
+                    if (m.find()) name = m.group(1).trim();
+                }
+            } catch (Exception ignored) { }
+        }
+        return (name == null || name.isEmpty()) ? "vpop-summary-A4.png" : name;
     }
 
     // ---------------------------------------------------------------- 뒤로가기 / 생명주기
