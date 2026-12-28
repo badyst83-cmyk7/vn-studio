@@ -7115,6 +7115,7 @@ function startAivMic() { if (window.avStart) avStart(); }
   }
   .vn-share-actions { display: grid; gap: 8px; }
   .vn-share-actions .btn { font-size: 13px; padding: 11px; }
+  .vn-share-actions a.btn { justify-content: center; text-align: center; }
   .vn-field {
     width: 100%; padding: 11px 12px; border-radius: 11px;
     border: 1px solid var(--border); background: var(--surface-2);
@@ -8317,7 +8318,7 @@ function startAivMic() { if (window.avStart) avStart(); }
         '<div class="vn-sub" id="vn-img-sub">A4 세로(210×297mm) 인쇄용 한 장 카드 — 중복 단어·숙어, 가사, 가사뮤비·가라오케 QR을 담아요.</div>' +
         '<div class="vn-img-wrap" id="vn-img-wrap"><div style="padding:26px;text-align:center;color:var(--muted);font-size:12.5px;">이미지를 만드는 중...</div></div>' +
         '<div class="vn-share-actions" style="margin-top:12px;">' +
-          '<button class="btn primary" type="button" id="vn-img-save">📥 이미지 앨범 저장</button>' +
+          '<a class="btn primary" id="vn-img-save" role="button" aria-disabled="true">📥 이미지 앨범 저장</a>' +
           '<div class="vn-share-foot">' +
             '<button class="vn-ico vn-ico-share" type="button" id="vn-img-share" aria-label="요약 카드 공유" title="공유 (카카오톡 등)"></button>' +
             '<span class="vn-share-foot-label">이미지 공유 (카카오톡·다른 앱)</span>' +
@@ -8334,10 +8335,12 @@ function startAivMic() { if (window.avStart) avStart(); }
     var meta = saveCardMeta(song.song_key, { count: 0 });
     setTimeout(function () {
       try {
-        var canvas = renderSummary(song);
-        var url = canvas.toDataURL("image/png");
+        /* 캔버스·dataURL·Blob·File 을 지금 미리 만들어 둔다 → 탭하는 순간 동기 저장 */
+        var assets = buildSummaryAssets(song);
+        var canvas = assets.canvas;
+        var url = assets.dataUrl;
+        var fileName = assets.fileName;
         $("#vn-img-wrap", wrap).innerHTML = '<img alt="' + esc(song.title) + ' 요약 카드" src="' + url + '">';
-        var fileName = imageFileName(song);
         var count = (meta.count || 0) + 1;
         meta = saveCardMeta(song.song_key, { count: count, width: canvas.width, height: canvas.height, at: Date.now() });
         pushOverride(song.song_key, { count: count, width: canvas.width, height: canvas.height });
@@ -8345,50 +8348,83 @@ function startAivMic() { if (window.avStart) avStart(); }
           ? "☁️ 이 카드 설정을 <b>계정에 저장</b>했어요. (" + count + "번째 생성) 다시 로그인해도 같은 주소로 다시 만들 수 있어요."
           : "💾 이 기기에 카드 설정을 저장했어요. 로그인하면 계정에도 남아 다른 기기에서도 그대로 나와요.") +
           " · A4 세로 " + canvas.width + "×" + canvas.height + "px (200dpi, 인쇄 시 '용지에 맞춤')";
-        $("#vn-img-save", wrap).onclick = function () { saveImageToAlbum(canvas, fileName); };
-        $("#vn-img-share", wrap).onclick = function () {
-          canvas.toBlob(function (blob) {
-            if (!blob) return;
-            var file = new File([blob], fileName, { type: "image/png" });
-            if (navigator.canShare && navigator.canShare({ files: [file] })) {
-              navigator.share({ files: [file], title: song.title }).catch(function () {});
+
+        /* 📥 이미지 앨범 저장: <a download> + 미리 만든 blob/data URL */
+        var saveBtn = $("#vn-img-save", wrap);
+        saveBtn.href = assets.blobUrl || assets.dataUrl;
+        saveBtn.setAttribute("download", fileName);
+        saveBtn.removeAttribute("aria-disabled");
+        saveBtn.onclick = function (e) {
+          if (vnAndroidBridge()) {
+            /* 안드로이드 APK: VnAndroid.saveImage(dataUrl, fileName) → 갤러리(MediaStore)에 직접 저장 */
+            e.preventDefault();
+            if (vnSaveSummaryByBridge(assets)) {
+              $("#vn-img-hint", wrap).innerHTML = "📥 사진 앨범의 <b>Pictures/베트남가수만들기</b> 폴더에 저장하고 있어요. 저장되면 알림이 떠요.";
             } else {
-              copyText(shareText(song));
-              toast("이 브라우저는 이미지 공유가 안 돼 문구를 복사했어요.");
+              toast("이미지를 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
             }
-          }, "image/png");
+            return;
+          }
+          if (vnCanShareFile(assets.file)) {
+            /* 파일 공유를 지원하는 기기(iOS 등): 미리 만든 File 로 즉시 공유 창 열기 */
+            e.preventDefault();
+            vnShareSummaryFile(song, assets);
+            return;
+          }
+          /* 피클 미니앱 WebView · PC/크롬: <a download href="blob:..."> 기본 동작 그대로 (preventDefault 없음) */
+        };
+
+        /* 공유: 미리 만든 File 로 동기 공유, 미지원이면 문구 공유 시트로 폴백 */
+        $("#vn-img-share", wrap).onclick = function () {
+          if (vnCanShareFile(assets.file)) { vnShareSummaryFile(song, assets); return; }
+          openShareTextModal(song, "이 화면에서는 이미지 공유 창이 열리지 않아요. 위의 <b>📥 이미지 앨범 저장</b>으로 사진을 저장한 뒤 카카오톡에 보내 주세요.");
         };
       } catch (e) {
         $("#vn-img-wrap", wrap).innerHTML = '<div style="padding:26px;text-align:center;color:var(--muted);font-size:12.5px;">이미지를 만들지 못했어요. 잠시 뒤 다시 열어 주세요.</div>';
       }
     }, 30);
   }
-  function saveImageToAlbum(canvas, fileName) {
-    canvas.toBlob(function (blob) {
-      if (!blob) { toast("이미지를 만들지 못했어요."); return; }
-      var file = new File([blob], fileName, { type: "image/png" });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        navigator.share({ files: [file], title: "베트남 가수 만들기 요약 카드" }).then(function () {
-          toast("🖼️ 공유 창에서 '이미지 저장'을 눌러 주세요.");
-        }).catch(function () {});
-        return;
-      }
-      try {
-        var url = URL.createObjectURL(blob);
-        var a = document.createElement("a");
-        a.href = url;
-        a.download = fileName;
-        a.rel = "noopener";
-        document.body.appendChild(a);
-        a.click();
-        setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 5000);
-        toast("🖼️ 앨범(다운로드 폴더)에 저장했어요.");
-      } catch (e) {
-        toast("이 브라우저에서는 자동 저장이 안 돼요. 이미지를 길게 눌러 저장해 주세요.");
-      }
-    }, "image/png");
-  }
 
+  /* ── 요약 카드 저장·공유 도우미 (2026-12-28: 앨범 저장 수정) ──────────────
+     탭 제스처(user activation) 안에서 동기적으로 저장·공유되도록
+     dataURL·Blob·File 을 미리 만들어 둔다. */
+  function buildSummaryAssets(song) {
+    var canvas = renderSummary(song);
+    var dataUrl = canvas.toDataURL("image/png");
+    var fileName = imageFileName(song);
+    var blob = null, blobUrl = "", file = null;
+    try {
+      var bin = atob(dataUrl.slice(dataUrl.indexOf(",") + 1));
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      blob = new Blob([bytes], { type: "image/png" });
+      try { file = new File([blob], fileName, { type: "image/png" }); } catch (e1) { file = null; }
+      try { blobUrl = URL.createObjectURL(blob); } catch (e2) { blobUrl = ""; }
+    } catch (e) {}
+    return { canvas: canvas, dataUrl: dataUrl, blob: blob, blobUrl: blobUrl, file: file, fileName: fileName };
+  }
+  function vnAndroidBridge() {
+    try { return (window.VnAndroid && typeof window.VnAndroid.saveImage === "function") ? window.VnAndroid : null; } catch (e) { return null; }
+  }
+  function vnSaveSummaryByBridge(assets) {
+    var bridge = vnAndroidBridge();
+    if (!bridge) return false;
+    try { bridge.saveImage(assets.dataUrl, assets.fileName); return true; } catch (e) { return false; }
+  }
+  function vnCanShareFile(file) {
+    try { return !!(file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })); } catch (e) { return false; }
+  }
+  function vnShareSummaryFile(song, assets) {
+    try {
+      var p = navigator.share({ files: [assets.file], title: song.title, text: shareText(song) });
+      if (p && p.catch) p.catch(function (err) {
+        if (err && err.name === "AbortError") return;
+        toast("공유 창을 열지 못했어요. '📥 이미지 앨범 저장'을 눌러 저장해 주세요.");
+      });
+    } catch (e) {
+      toast("공유 창을 열지 못했어요. '📥 이미지 앨범 저장'을 눌러 저장해 주세요.");
+    }
+  }
   /* ── 공유·요약이미지·트레이닝 등록 팝업 ────────────────────────────── */
   function imageFileName(song) {
     return (song.title || "vpop").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 40) + "-A4.png";
@@ -8462,51 +8498,35 @@ function startAivMic() { if (window.avStart) avStart(); }
     copyText(text);
     openShareTextModal(song);
   }
-  /* 요약 이미지를 PNG 파일로 바로 저장 */
-  function saveImageDirect(canvas, fileName) {
-    canvas.toBlob(function (blob) {
-      if (!blob) { toast("이미지를 만들지 못했어요."); return; }
-      try {
-        var url = URL.createObjectURL(blob);
-        var a = document.createElement("a");
-        a.href = url; a.download = fileName; a.rel = "noopener";
-        document.body.appendChild(a);
-        a.click();
-        setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 5000);
-        toast("🖼️ 앨범(다운로드 폴더)에 저장했어요. 안 보이면 이미지를 길게 눌러 저장해 주세요.");
-      } catch (e) {
-        toast("이 브라우저에서는 자동 저장이 안 돼요. '이미지보기'에서 길게 눌러 저장해 주세요.");
-      }
-    }, "image/png");
+  /* 요약 이미지를 PNG 파일로 바로 저장 (APK 브리지 → 공유 지원 기기 → blob/data <a download>) */
+  function saveImageDirect(song) {
+    var assets = buildSummaryAssets(song);
+    if (vnAndroidBridge()) {
+      if (vnSaveSummaryByBridge(assets)) { toast("🖼️ 사진 앨범(Pictures/베트남가수만들기)에 저장하고 있어요…"); return; }
+      toast("이미지를 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요."); return;
+    }
+    if (vnCanShareFile(assets.file)) { vnShareSummaryFile(song, assets); return; }
+    try {
+      var a = document.createElement("a");
+      a.href = assets.blobUrl || assets.dataUrl; a.download = assets.fileName; a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { a.remove(); }, 3000);
+      toast("🖼️ 앨범(다운로드 폴더)에 저장했어요. 안 보이면 이미지를 길게 눌러 저장해 주세요.");
+    } catch (e) {
+      toast("이 브라우저에서는 자동 저장이 안 돼요. '이미지보기'에서 길게 눌러 저장해 주세요.");
+    }
   }
   /* 요약 이미지를 이미지 파일로 카카오톡·다른 앱에 공유 */
   function shareSummaryImage(song) {
-    var text = shareText(song);
-    var canvas;
-    try { canvas = renderSummary(song); } catch (e) { canvas = null; }
-    if (!canvas) {
-      if (navigator.share) navigator.share({ title: song.title, text: text, url: APP_URL }).catch(function () {});
-      else openShareTextModal(song, "이 화면에서는 이미지 공유가 안 돼요. 아래 글을 길게 눌러 복사하거나 '이미지저장'으로 사진을 저장해 주세요.");
+    var assets = null;
+    try { assets = buildSummaryAssets(song); } catch (e) { assets = null; }
+    if (assets && vnCanShareFile(assets.file)) { vnShareSummaryFile(song, assets); return; }
+    if (navigator.share) {
+      navigator.share({ title: song.title, text: shareText(song), url: APP_URL }).catch(function () {});
       return;
     }
-    var fileName = imageFileName(song);
-    canvas.toBlob(function (blob) {
-      if (!blob) { openShareTextModal(song); return; }
-      var file = new File([blob], fileName, { type: "image/png" });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        navigator.share({ files: [file], title: song.title, text: text }).catch(function (err) {
-          if (err && err.name === "AbortError") return;
-          if (navigator.share) navigator.share({ title: song.title, text: text, url: APP_URL }).catch(function () {});
-          else openShareTextModal(song, "이 화면에서는 이미지 공유가 안 돼요. '이미지저장'으로 사진을 저장한 뒤 카카오톡에 붙여 주세요.");
-        });
-        return;
-      }
-      if (navigator.share) {
-        navigator.share({ title: song.title, text: text, url: APP_URL }).catch(function () {});
-        return;
-      }
-      openShareTextModal(song, "이 화면에서는 이미지 공유가 안 돼요. '이미지저장'으로 사진을 저장한 뒤 카카오톡에 붙여 주세요.");
-    }, "image/png");
+    openShareTextModal(song, "이 화면에서는 이미지 공유가 안 돼요. '이미지저장'으로 사진을 저장한 뒤 카카오톡에 붙여 주세요.");
   }
   function openImageMenu(card, song) {
     var id = "vn-imgmenu-modal";
@@ -8540,7 +8560,7 @@ function startAivMic() { if (window.avStart) avStart(); }
     };
     $("#vn-im-save", wrap).onclick = function () {
       wrap.remove();
-      try { saveImageDirect(renderSummary(song), imageFileName(song)); }
+      try { saveImageDirect(song); }
       catch (e) { toast("이미지를 만들지 못했어요. 잠시 뒤 다시 눌러 주세요."); }
     };
     $("#vn-im-share", wrap).onclick = function () {
