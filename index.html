@@ -14087,6 +14087,7 @@ window.playVliveSeq = function (sentences, startIdx) {
   cursor: pointer; font-family: inherit;
 }
 .vn3-notice-mini:active { transform: scale(0.94); }
+.vn3-notice-mini.armed { border-color: rgba(225, 29, 72, 0.45); background: #fff1f2; color: #be123c; }
 .vn3-notice-item .vn3-chev { flex: 0 0 auto; font-size: 13px; color: #8c86bb; font-weight: 900; }
 
 /* ── 뒤로가기 칩 + 하위 화면 머리 ─────────────────────────────── */
@@ -14651,7 +14652,7 @@ html.vn3-lock, html.vn3-lock body { overflow: hidden; }
         (admin
           ? '<span class="vn3-notice-acts">' +
               '<button class="vn3-notice-mini" type="button" data-act="edit" aria-label="공지 수정" title="수정">✏️</button>' +
-              '<button class="vn3-notice-mini" type="button" data-act="del" aria-label="공지 삭제" title="삭제">🗑</button>' +
+              '<button class="vn3-notice-mini' + (String(armedDelId) === String(n.id) ? ' armed' : '') + '" type="button" data-act="del" aria-label="공지 삭제" title="삭제">' + (String(armedDelId) === String(n.id) ? '⚠️' : '🗑') + '</button>' +
             '</span>'
           : '<span class="vn3-chev" aria-hidden="true">›</span>') +
       '</div>';
@@ -14696,6 +14697,7 @@ html.vn3-lock, html.vn3-lock body { overflow: hidden; }
     byId("vn3-notice-m-meta").innerHTML = noticeMetaHtml(n);
     byId("vn3-notice-m-body").textContent = n.body;
     byId("vn3-notice-m-acts").style.display = canEditNotices() ? "flex" : "none";
+    syncDelBtn();
     openSheet("vn3-notice-modal");
   };
   window.vnNoticeClose = function () { closeSheet("vn3-notice-modal"); };
@@ -14779,11 +14781,31 @@ html.vn3-lock, html.vn3-lock body { overflow: hidden; }
     pushNoticeRemote(item, isNew);
   };
 
+  /* 미니앱 WebView 는 confirm() 대화상자를 띄우지 않으므로(항상 '아니오'),
+     삭제는 두 번 누르기 방식으로 확인한다: 1차 탭 → 3.5초 안에 한 번 더 탭. */
+  var armedDelId = null, armedDelTimer = null;
+  function armDelete(id) {
+    armedDelId = id;
+    clearTimeout(armedDelTimer);
+    armedDelTimer = setTimeout(function () { armedDelId = null; try { renderNotices(); syncDelBtn(); } catch (e) {} }, 3500);
+  }
+  function syncDelBtn() {
+    var db = byId("vn3-notice-del-btn");
+    if (db) db.textContent = (armedDelId && String(armedDelId) === String(currentNoticeId)) ? "🗑 한 번 더 누르면 삭제" : "🗑 삭제";
+  }
   window.vnNoticeDelete = function (id) {
     if (!canEditNotices()) return;
     var n = findNotice(id);
     if (!n) return;
-    if (!window.confirm("‘" + n.title + "’ 공지를 삭제할까요?")) return;
+    if (String(armedDelId) !== String(n.id)) {
+      armDelete(n.id);
+      renderNotices();
+      syncDelBtn();
+      showToast("한 번 더 누르면 삭제돼요.");
+      return;
+    }
+    armedDelId = null;
+    clearTimeout(armedDelTimer);
     notices = notices.filter(function (x) { return String(x.id) !== String(n.id); });
     saveLocalNotices();
     renderNotices();
