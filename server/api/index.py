@@ -445,6 +445,12 @@ def get_db():
         "id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, token_hash TEXT UNIQUE NOT NULL, "
         "expires_at TEXT NOT NULL, used_at TEXT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP)"
     )
+    # 📞 린 선생님 1:1 전화 과외 상태(진도·약점 성조/단어·코멘트·알람 스케줄)
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS vn_tutor_state ("
+        "user_id INTEGER PRIMARY KEY, state_json TEXT, "
+        "updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)"
+    )
     conn.commit()
     return conn
 
@@ -1202,6 +1208,654 @@ def _me_nickname(user):
     if err or not row:
         return None
     return (row.get("nickname") or "").strip() or (row.get("email") or "").strip() or None
+
+
+# ══════════════════════════════════════════════════════════════════════════
+# 📞 린 선생님 1:1 전화 과외 (2026-12-27)
+#   · 알람 스케줄·진도 단계·약점 성조/단어·수업 코멘트를 계정별로 누적 저장
+#   · 통화에서 한 턴(User 발화)을 분석해 칭찬·성조 지적·발음 지적·다음 안내를 돌려준다
+#   · 저장 위치: Supabase(vn_song_overrides 의 예약 키 TUTOR_ROW_KEY, jsonb) ↔ 로컬 SQLite(vn_tutor_state)
+#     ※ Supabase 관리 API 토큰이 만료돼 새 표(vn_tutor_state)를 만들 수 없어,
+#       기존 jsonb 카드 칸(card_json)을 '한 줄 = 한 계정의 과외 상태'로 쓴다.
+#       화면 쪽 pullOverrides 도 TUTOR_ROW_KEY 를 건너뛰도록 맞춰 두었다.
+# ══════════════════════════════════════════════════════════════════════════
+import difflib as _tutor_difflib
+import unicodedata as _tutor_unicodedata
+
+TUTOR_ROW_KEY = "__linh_tutor__"
+TUTOR_TONES = ["ngang", "sac", "huyen", "hoi", "nga", "nang"]
+TUTOR_TONE_KO = {
+    "ngang": "평성(기호 없음)",
+    "sac": "올림조(ˊ)",
+    "huyen": "내림조(ˋ)",
+    "hoi": "물음조(̉)",
+    "nga": "꺾임조(~)",
+    "nang": "점조(̣)",
+}
+TUTOR_TONE_TIP = {
+    "ngang": "기호가 없으니 높지도 낮지도 않게 평평하게 이어서 말해요.",
+    "sac": "‘á·é·ó’처럼 오른쪽 위 사선(ˊ) — 끝음을 부드럽게 위로 올려요.",
+    "huyen": "‘à·è·ò’처럼 왼쪽 위 사선(ˋ) — 낮게 길게 끌어 내려요.",
+    "hoi": "‘ả·ẻ·ỏ’처럼 위에 물음표(̉) — 살짝 내렸다가 올려 물어보듯 말해요.",
+    "nga": "‘ã·ẽ·õ’처럼 위 물결(~) — 올렸다가 꺾어 내리며 살짝 흔들어요.",
+    "nang": "‘ạ·ẹ·ọ’처럼 아래 점(̣) — 짧고 무겁게 툭 끊어요.",
+}
+_VN_TONE_MARKS = {"\u0301": "sac", "\u0300": "huyen", "\u0309": "hoi", "\u0303": "nga", "\u0323": "nang"}
+_TUTOR_PRAISES = {
+    "perfect": [
+        "정말 완벽해요! 베트남 원어민처럼 자연스러웠어요!",
+        "와, 이번 건 완벽해요! 성조까지 딱 맞았어요!",
+        "대박이에요! 지금 발음 그대로 라이브에서 써도 돼요!",
+    ],
+    "good": [
+        "정말 잘했어요! 단어는 다 맞혔어요. 성조만 조금 더 살려 볼까요?",
+        "좋아요, 거의 다 왔어요! 성조 하나만 잡으면 완벽해요!",
+        "잘 들었어요! 이제 성조에 신경 쓰면 원어민 같아질 거예요!",
+    ],
+    "ok": [
+        "좋아요, 절반 넘게 들렸어요! 조금만 더 다듬어 봐요.",
+        "괜찮아요, 흐름은 잡았어요! 제가 다시 들려줄게요, 천천히 따라 해요.",
+        "아쉽지만 잘하고 있어요! 한 번 더 천천히 말해 볼까요?",
+    ],
+    "low": [
+        "괜찮아요, 처음엔 다 그래요! 제가 정답을 천천히 들려줄게요.",
+        "서두르지 않아도 돼요! 제가 한 번 읽어 줄게요, 그대로 따라 해 봐요.",
+        "조급해하지 마요! 한 음절씩 천천히 따라 해 봐요.",
+    ],
+}
+
+
+def _tutor_vn_tokens(text):
+    """베트남어 음절(글자 덩어리)만 뽑는다. 숫자·기호·공백은 버린다."""
+    try:
+        return re.findall(r"[^\W\d_]+", (text or "").lower(), flags=re.UNICODE)
+    except Exception:
+        return []
+
+
+def _tutor_split_tone(syllable):
+    """음절 → (성조 기호를 뺀 기본 글자, 성조 코드 6종)."""
+    nfd = _tutor_unicodedata.normalize("NFD", (syllable or "").lower())
+    tone = "ngang"
+    out = []
+    for ch in nfd:
+        if ch in _VN_TONE_MARKS:
+            tone = _VN_TONE_MARKS[ch]
+        else:
+            out.append(ch)
+    base = _tutor_unicodedata.normalize("NFC", "".join(out))
+    return base, tone
+
+
+def _tutor_analyze(expected, said, retry=0):
+    """기대 문장과 사용자 발화를 음절 단위로 맞춰 성조·발음·누락을 짚는다."""
+    expected = (expected or "").strip()[:300]
+    said = (said or "").strip()[:300]
+    exp = _tutor_vn_tokens(expected)
+    got = _tutor_vn_tokens(said)
+    e_pairs = [_tutor_split_tone(t) for t in exp]
+    g_pairs = [_tutor_split_tone(t) for t in got]
+    tone_errors, pron_errors, missing = [], [], []
+    tone_counts = {}
+    correct = 0.0
+    if exp:
+        sm = _tutor_difflib.SequenceMatcher(
+            None, [b for b, _ in e_pairs], [b for b, _ in g_pairs], autojunk=False)
+        for tag, i1, i2, j1, j2 in sm.get_opcodes():
+            if tag == "equal":
+                for k in range(i2 - i1):
+                    eb, et = e_pairs[i1 + k]
+                    _, gt = g_pairs[j1 + k]
+                    if et == gt:
+                        correct += 1.0
+                    else:
+                        correct += 0.5
+                        tone_counts[et] = tone_counts.get(et, 0) + 1
+                        tone_errors.append({
+                            "syllable": exp[i1 + k], "base": eb,
+                            "expected_tone": et, "got_tone": gt,
+                            "expected_ko": TUTOR_TONE_KO.get(et, et),
+                            "got_ko": TUTOR_TONE_KO.get(gt, gt),
+                            "tip": TUTOR_TONE_TIP.get(et, ""),
+                        })
+            elif tag == "replace":
+                n = min(i2 - i1, j2 - j1)
+                for k in range(n):
+                    eb, et = e_pairs[i1 + k]
+                    gb, gt = g_pairs[j1 + k]
+                    pron_errors.append({"expected": exp[i1 + k], "got": got[j1 + k], "expected_base": eb, "got_base": gb})
+                    if et != gt and eb == gb:
+                        correct += 0.5
+                        tone_counts[et] = tone_counts.get(et, 0) + 1
+                        tone_errors.append({
+                            "syllable": exp[i1 + k], "base": eb,
+                            "expected_tone": et, "got_tone": gt,
+                            "expected_ko": TUTOR_TONE_KO.get(et, et),
+                            "got_ko": TUTOR_TONE_KO.get(gt, gt),
+                            "tip": TUTOR_TONE_TIP.get(et, ""),
+                        })
+                    else:
+                        correct += 0.25
+                for k in range(i1 + n, i2):
+                    missing.append(exp[k])
+                for k in range(j1 + n, j2):
+                    pron_errors.append({"expected": "", "got": got[k], "expected_base": "", "got_base": g_pairs[k][0]})
+            elif tag == "delete":
+                for k in range(i1, i2):
+                    missing.append(exp[k])
+            elif tag == "insert":
+                for k in range(j1, j2):
+                    pron_errors.append({"expected": "", "got": got[k], "expected_base": "", "got_base": g_pairs[k][0]})
+    total = len(exp)
+    score = int(round(100.0 * correct / total)) if total else 0
+    if score > 100:
+        score = 100
+    passed = bool(total and score >= 70)
+    if score >= 90:
+        bucket, mood = "perfect", "정말 완벽해요!"
+    elif score >= 75:
+        bucket, mood = "good", "정말 잘했어요!"
+    elif score >= 50:
+        bucket, mood = "ok", "조금만 더 다듬어 봐요!"
+    else:
+        bucket, mood = "low", "괜찮아요, 다시 해 봐요!"
+    seed = (len(said) + len(expected) + int(retry or 0) + score) % 3
+    if not said:
+        praise = "마이크가 잘 안 잡혔나 봐요. 제가 다시 들려줄게요, 키보드로 입력해도 돼요!"
+        correction = ""
+        tip = "지금 해야 할 말을 화면에서 확인하고, 한 번 더 말해 보세요."
+    else:
+        praise = _TUTOR_PRAISES[bucket][seed % 3]
+        parts = []
+        for te in tone_errors[:2]:
+            got_t = te["got_tone"]
+            got_txt = "" if got_t == "ngang" else "(%s)" % got_t
+            parts.append("‘%s’ — %s인데 %s로 들렸어요. %s" % (
+                te["syllable"], te["expected_ko"], te["got_ko"], te["tip"]))
+        if pron_errors:
+            for pe in pron_errors[:2]:
+                if pe["expected"]:
+                    parts.append("‘%s’ → ‘%s’처럼 들렸어요. ‘%s’를 또박또박 다시 한 번!" % (
+                        pe["expected"], pe["got"], pe["expected"]))
+                else:
+                    parts.append("‘%s’ 소리는 원래 문장에 없어요. 빼고 말해 봐요." % pe["got"])
+        if missing:
+            parts.append("‘%s’ 소리가 빠졌어요. 끝까지 다 말해 봐요." % ", ".join(missing[:2]))
+        correction = " ".join(parts[:3])
+        if not correction:
+            correction = "성조도 발음도 아주 좋아요. 이 문장 완벽하게 통과예요!"
+        tip = ("지금 이 문장을 한 번 더 또박또박 말해 볼까요?" if not passed
+               else "다음 문장으로 넘어가 볼게요!")
+    return {
+        "ok": True,
+        "expected": expected, "said": said,
+        "score": score, "pass": passed, "matched": int(correct), "total": total,
+        "tone_errors": tone_errors[:4], "pron_errors": pron_errors[:4], "missing": missing[:4],
+        "tone_counts": tone_counts,
+        "mood": mood, "praise": praise, "correction": correction, "tip": tip,
+    }
+
+
+def _tutor_default_state():
+    return {
+        "step": 0,
+        "weak_tones": {t: 0 for t in TUTOR_TONES},
+        "weak_words": [],
+        "comments": [],
+        "sessions": 0,
+        "total_turns": 0,
+        "passes": 0,
+        "last_finished": "",
+        "schedule": {"days": [], "time": "21:00", "enabled": False},
+        "updated_at": "",
+    }
+
+
+def _tutor_norm_state(raw):
+    st = _tutor_default_state()
+    if not isinstance(raw, dict):
+        return st
+    try:
+        st["step"] = max(0, min(5000, int(raw.get("step") or 0)))
+    except Exception:
+        pass
+    wt = raw.get("weak_tones")
+    if isinstance(wt, dict):
+        for t in TUTOR_TONES:
+            try:
+                st["weak_tones"][t] = max(0, min(100000, int(wt.get(t) or 0)))
+            except Exception:
+                pass
+    ww = raw.get("weak_words")
+    if isinstance(ww, list):
+        out = []
+        for it in ww[:40]:
+            if not isinstance(it, dict):
+                continue
+            vi = str(it.get("vi") or "").strip()[:60]
+            if not vi:
+                continue
+            try:
+                cnt = max(1, min(1000, int(it.get("count") or 1)))
+            except Exception:
+                cnt = 1
+            out.append({"vi": vi, "ko": str(it.get("ko") or "")[:80],
+                        "tone": str(it.get("tone") or "")[:10], "count": cnt})
+        st["weak_words"] = out[:30]
+    cm = raw.get("comments")
+    if isinstance(cm, list):
+        out = []
+        for it in cm[:10]:
+            if isinstance(it, dict) and it.get("text"):
+                out.append({"at": str(it.get("at") or "")[:32], "text": str(it.get("text"))[:240]})
+        st["comments"] = out[:8]
+    for k in ("sessions", "total_turns", "passes"):
+        try:
+            st[k] = max(0, min(1000000, int(raw.get(k) or 0)))
+        except Exception:
+            pass
+    st["last_finished"] = str(raw.get("last_finished") or "")[:32]
+    sc = raw.get("schedule")
+    if isinstance(sc, dict):
+        days = []
+        if isinstance(sc.get("days"), list):
+            for d in sc["days"][:7]:
+                try:
+                    d = int(d)
+                except Exception:
+                    continue
+                if 0 <= d <= 6 and d not in days:
+                    days.append(d)
+        t = str(sc.get("time") or "21:00")
+        if not re.match(r"^\d{2}:\d{2}$", t):
+            t = "21:00"
+        hh, mm = t.split(":")
+        hh = min(23, max(0, int(hh)))
+        mm = min(59, max(0, int(mm)))
+        st["schedule"] = {"days": sorted(days), "time": "%02d:%02d" % (hh, mm), "enabled": bool(sc.get("enabled"))}
+    st["updated_at"] = str(raw.get("updated_at") or "")[:32]
+    return st
+
+
+def _tutor_merge_state(cur, patch):
+    st = _tutor_norm_state(cur)
+    if not isinstance(patch, dict):
+        return st
+    for k in ("step", "sessions", "total_turns", "passes", "last_finished"):
+        if k in patch and patch[k] not in (None, ""):
+            try:
+                st[k] = int(patch[k])
+            except Exception:
+                pass
+    if isinstance(patch.get("weak_tones"), dict):
+        for t in TUTOR_TONES:
+            if t in patch["weak_tones"]:
+                try:
+                    st["weak_tones"][t] = int(patch["weak_tones"][t] or 0)
+                except Exception:
+                    pass
+    for k in ("weak_words", "comments", "schedule"):
+        if k in patch:
+            tmp = dict(st)
+            tmp[k] = patch[k]
+            st = _tutor_norm_state(tmp)
+    st["updated_at"] = iso_now()
+    return _tutor_norm_state(st)
+
+
+def store_get_tutor_state(user_id):
+    if USE_SUPABASE:
+        rows, err = sb_request(
+            "GET", "vn_song_overrides",
+            params={"user_id": "eq.%s" % user_id, "song_key": "eq." + TUTOR_ROW_KEY,
+                    "select": "card_json,updated_at", "limit": "1"},
+        )
+        if err:
+            return None, err
+        if rows:
+            card = rows[0].get("card_json")
+            if isinstance(card, str):
+                try:
+                    card = json.loads(card)
+                except Exception:
+                    card = None
+            if isinstance(card, dict):
+                return card, None
+        return None, None
+    conn = get_db()
+    row = conn.execute("SELECT state_json FROM vn_tutor_state WHERE user_id = ?", (user_id,)).fetchone()
+    conn.close()
+    if row and row[0]:
+        try:
+            return json.loads(row[0]), None
+        except Exception:
+            return None, None
+    return None, None
+
+
+def store_save_tutor_state(user_id, state):
+    if USE_SUPABASE:
+        _, err = sb_request(
+            "POST", "vn_song_overrides",
+            params={"on_conflict": "user_id,song_key"},
+            payload={"user_id": user_id, "song_key": TUTOR_ROW_KEY,
+                     "mv_url": "", "kar_url": "", "card_json": state},
+            prefer="resolution=merge-duplicates,return=minimal",
+        )
+        return err
+    conn = get_db()
+    conn.execute(
+        "INSERT INTO vn_tutor_state (user_id, state_json, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) "
+        "ON CONFLICT(user_id) DO UPDATE SET state_json = excluded.state_json, updated_at = CURRENT_TIMESTAMP",
+        (user_id, json.dumps(state, ensure_ascii=False)),
+    )
+    conn.commit()
+    conn.close()
+    return None
+
+
+def _tutor_apply_finish(cur, body):
+    st = _tutor_norm_state(cur)
+    st["sessions"] = int(st.get("sessions") or 0) + 1
+    try:
+        st["total_turns"] = int(st.get("total_turns") or 0) + max(0, min(999, int(body.get("turns") or 0)))
+        st["passes"] = int(st.get("passes") or 0) + max(0, min(999, int(body.get("passed") or 0)))
+    except Exception:
+        pass
+    if body.get("step") is not None:
+        try:
+            st["step"] = max(0, min(5000, int(body.get("step"))))
+        except Exception:
+            pass
+    # 약점 성조 누적
+    wt = body.get("weak_tones")
+    if isinstance(wt, dict):
+        for t in TUTOR_TONES:
+            try:
+                st["weak_tones"][t] = int(st["weak_tones"].get(t) or 0) + max(0, min(999, int(wt.get(t) or 0)))
+            except Exception:
+                pass
+    # 약점 단어 누적(같은 단어는 횟수 합산)
+    ww = body.get("weak_words")
+    if isinstance(ww, list):
+        by_vi = {x["vi"]: x for x in st.get("weak_words") or []}
+        for it in ww[:40]:
+            if not isinstance(it, dict):
+                continue
+            vi = str(it.get("vi") or "").strip()[:60]
+            if not vi:
+                continue
+            cur_it = by_vi.get(vi)
+            try:
+                add = max(1, min(50, int(it.get("count") or 1)))
+            except Exception:
+                add = 1
+            if cur_it:
+                cur_it["count"] = int(cur_it.get("count") or 1) + add
+                if it.get("tone"):
+                    cur_it["tone"] = str(it.get("tone"))[:10]
+            else:
+                cur_it = {"vi": vi, "ko": str(it.get("ko") or "")[:80],
+                          "tone": str(it.get("tone") or "")[:10], "count": add}
+                by_vi[vi] = cur_it
+        st["weak_words"] = sorted(by_vi.values(), key=lambda x: -int(x.get("count") or 0))[:30]
+    # 이번 수업 코멘트
+    comment = str(body.get("comment") or "").strip()[:240]
+    if comment:
+        st["comments"] = ([{"at": iso_now(), "text": comment}] + list(st.get("comments") or []))[:8]
+    st["last_finished"] = iso_now()
+    st["updated_at"] = iso_now()
+    return _tutor_norm_state(st)
+
+
+@app.get("/api/tutor_state")
+def tutor_state_get():
+    """📞 린 선생님 1:1 전화 과외 — 이 계정의 진도·약점·알람 스케줄을 돌려준다."""
+    user = current_user()
+    state = None
+    if user:
+        state, err = store_get_tutor_state(user.get("uid"))
+        if err:
+            return jsonify(ok=False, error="과외 기록을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요."), 502
+    return jsonify(ok=True, logged_in=bool(user), persisted=bool(user),
+                   state=_tutor_norm_state(state), tones=TUTOR_TONES,
+                   tone_ko=TUTOR_TONE_KO, tone_tip=TUTOR_TONE_TIP)
+
+
+@app.post("/api/tutor_state")
+def tutor_state_save():
+    """알람 스케줄·진도 등 과외 상태를 저장한다(로그인 계정이면 서버에 누적)."""
+    body = request.get_json(silent=True) or {}
+    user = current_user()
+    cur = _tutor_default_state()
+    if user:
+        cur0, err = store_get_tutor_state(user.get("uid"))
+        if err:
+            return jsonify(ok=False, error="과외 기록을 확인하지 못했어요."), 502
+        if cur0:
+            cur = cur0
+    patch = body.get("state") if isinstance(body.get("state"), dict) else body
+    merged = _tutor_merge_state(cur, patch)
+    if user:
+        err = store_save_tutor_state(user.get("uid"), merged)
+        if err:
+            return jsonify(ok=False, error="과외 기록을 저장하지 못했어요."), 502
+    return jsonify(ok=True, logged_in=bool(user), persisted=bool(user), state=merged)
+
+
+@app.post("/api/tutor_turn")
+def tutor_turn():
+    """통화 중 한 턴: 수완 님 발화를 기대 문장과 비교해 칭찬·성조/발음 지적을 돌려준다."""
+    body = request.get_json(silent=True) or {}
+    expected = str(body.get("expected") or "").strip()
+    said = str(body.get("said") or "").strip()
+    try:
+        retry = int(body.get("retry") or 0)
+    except Exception:
+        retry = 0
+    if not expected:
+        return jsonify(ok=False, error="지금 해야 할 문장이 없어요."), 400
+    return jsonify(_tutor_analyze(expected, said, retry))
+
+
+@app.post("/api/tutor_finish")
+def tutor_finish():
+    """통화 종료: 이번 수업의 약점·코멘트·다음 단계를 계정에 누적 저장한다."""
+    body = request.get_json(silent=True) or {}
+    user = current_user()
+    cur = _tutor_default_state()
+    if user:
+        cur0, err = store_get_tutor_state(user.get("uid"))
+        if err:
+            return jsonify(ok=False, error="과외 기록을 확인하지 못했어요."), 502
+        if cur0:
+            cur = cur0
+    merged = _tutor_apply_finish(cur, body)
+    if user:
+        err = store_save_tutor_state(user.get("uid"), merged)
+        if err:
+            return jsonify(ok=False, error="과외 기록을 저장하지 못했어요."), 502
+    return jsonify(ok=True, logged_in=bool(user), persisted=bool(user), state=merged)
+
+
+# ══════════════════════════════════════════════════════════════════════════
+# 📢 공지사항 (2026-12-28) — 관리자만 작성·수정·삭제, 누구나 읽는다
+#   · 저장 위치: Supabase(vn_song_overrides 의 예약 키 NOTICE_ROW_KEY, user_id=NOTICE_OWNER_UID)
+#                ↔ 로컬 SQLite(vn_song_overrides, user_id=NOTICE_OWNER_UID)
+#   · card_json = {"notices": [ {id,title,body,date,ts,pinned,author}, ... ]}
+#   · 관리자: 계정 id 가 VN_ADMIN_UIDS(기본 9 = 수완 님 '미래' 계정) 이거나
+#            닉네임·아이디·이메일이 VN_ADMIN_IDENTS / VN_ADMIN_NICKS 에 있는 계정
+# ══════════════════════════════════════════════════════════════════════════
+NOTICE_ROW_KEY = "__vn_notices__"
+# Supabase 는 vn_song_overrides.user_id 가 vn_users 를 참조(FK)하므로, 수완 님 계정
+# (Supabase id 9 · 닉네임 '미래')의 행에 예약 키로 공지 목록을 보관한다. 로컬 SQLite 엔 FK 가 없어도 그대로 동작.
+NOTICE_OWNER_UID = int(os.environ.get("VN_NOTICE_OWNER_UID") or 9)
+VN_ADMIN_NICKS = {"미래", "케이", "김수완"}
+VN_ADMIN_IDENTS = {"badyst83@gmail.com", "badyst", "미래"}
+
+
+def _vn_admin_uids():
+    raw = os.environ.get("VN_ADMIN_UIDS") or "9"
+    out = set()
+    for x in str(raw).split(","):
+        x = x.strip()
+        if x.isdigit():
+            out.add(int(x))
+    return out
+
+
+def _vn_is_admin(user_row=None, token_user=None):
+    uids = _vn_admin_uids()
+    env_ids = {x.strip().lower() for x in (os.environ.get("VN_ADMIN_IDENTS") or "").split(",") if x.strip()}
+    allow = {x.lower() for x in VN_ADMIN_IDENTS} | env_ids
+    nicks = VN_ADMIN_NICKS | {x.strip() for x in (os.environ.get("VN_ADMIN_NICKS") or "").split(",") if x.strip()}
+    for src in (user_row or {}, token_user or {}):
+        try:
+            uid = int(src.get("id") if src.get("id") is not None else src.get("uid"))
+            if uid in uids:
+                return True
+        except Exception:
+            pass
+        nk = str(src.get("nickname") or "").strip()
+        em = str(src.get("email") or "").strip().lower()
+        if nk and (nk in nicks or nk.lower() in allow):
+            return True
+        if em and em in allow:
+            return True
+    return False
+
+
+def _notice_norm(n):
+    n = n if isinstance(n, dict) else {}
+    try:
+        ts = int(float(n.get("ts") or 0))
+    except Exception:
+        ts = 0
+    return {
+        "id": str(n.get("id") or ("n-%d" % int(time.time() * 1000)))[:60],
+        "title": str(n.get("title") or "").strip()[:120],
+        "body": str(n.get("body") or "").strip()[:8000],
+        "date": str(n.get("date") or "")[:20],
+        "ts": ts,
+        "pinned": bool(n.get("pinned")),
+        "author": str(n.get("author") or "운영자")[:30],
+    }
+
+
+def _notice_sort(items):
+    return sorted(items, key=lambda x: (0 if x.get("pinned") else 1, -(x.get("ts") or 0)))
+
+
+def store_get_notices():
+    if USE_SUPABASE:
+        rows, err = sb_request(
+            "GET", "vn_song_overrides",
+            params={"user_id": "eq.%s" % NOTICE_OWNER_UID, "song_key": "eq." + NOTICE_ROW_KEY,
+                    "select": "card_json,updated_at", "limit": "1"},
+        )
+        if err:
+            return None, err
+        if rows:
+            card = rows[0].get("card_json")
+            if isinstance(card, str):
+                try:
+                    card = json.loads(card)
+                except Exception:
+                    card = None
+            if isinstance(card, dict) and isinstance(card.get("notices"), list):
+                return [_notice_norm(x) for x in card.get("notices")], None
+        return [], None
+    conn = get_db()
+    row = conn.execute(
+        "SELECT card_json FROM vn_song_overrides WHERE user_id = ? AND song_key = ?",
+        (NOTICE_OWNER_UID, NOTICE_ROW_KEY),
+    ).fetchone()
+    conn.close()
+    if row and row[0]:
+        try:
+            card = json.loads(row[0])
+            if isinstance(card, dict) and isinstance(card.get("notices"), list):
+                return [_notice_norm(x) for x in card.get("notices")], None
+        except Exception:
+            pass
+    return [], None
+
+
+def store_save_notices(items):
+    card = {"notices": _notice_sort([_notice_norm(x) for x in (items or [])])}
+    if USE_SUPABASE:
+        _, err = sb_request(
+            "POST", "vn_song_overrides",
+            params={"on_conflict": "user_id,song_key"},
+            payload={"user_id": NOTICE_OWNER_UID, "song_key": NOTICE_ROW_KEY,
+                     "mv_url": "", "kar_url": "", "card_json": card},
+            prefer="resolution=merge-duplicates,return=minimal",
+        )
+        return err
+    conn = get_db()
+    conn.execute(
+        "INSERT INTO vn_song_overrides (user_id, song_key, mv_url, kar_url, card_json, updated_at) "
+        "VALUES (?, ?, '', '', ?, CURRENT_TIMESTAMP) "
+        "ON CONFLICT(user_id, song_key) DO UPDATE SET card_json = excluded.card_json, updated_at = CURRENT_TIMESTAMP",
+        (NOTICE_OWNER_UID, NOTICE_ROW_KEY, json.dumps(card, ensure_ascii=False)),
+    )
+    conn.commit()
+    conn.close()
+    return None
+
+
+@app.get("/api/notices")
+def notices_get():
+    """공지사항 목록 — 누구나 읽고, can_edit 은 관리자만 true."""
+    user = current_user()
+    can_edit = False
+    if user:
+        row, _err = store_get_user(user.get("uid"))
+        can_edit = _vn_is_admin(row, user)
+    items, err = store_get_notices()
+    if err:
+        return jsonify(ok=False, error="공지사항을 불러오지 못했어요."), 502
+    return jsonify(ok=True, notices=_notice_sort(items or []), can_edit=can_edit)
+
+
+@app.post("/api/notices/save")
+def notices_save():
+    """관리자만: notice 하나를 추가/수정하거나 notices 전체를 저장한다."""
+    user = current_user()
+    if not user:
+        return jsonify(ok=False, login_required=True, error="관리자만 공지를 작성할 수 있어요."), 401
+    row, _err = store_get_user(user.get("uid"))
+    if not _vn_is_admin(row, user):
+        return jsonify(ok=False, forbidden=True, error="관리자만 공지를 작성·수정할 수 있어요."), 403
+    body = request.get_json(silent=True) or {}
+    items, err = store_get_notices()
+    if err:
+        return jsonify(ok=False, error="공지사항을 확인하지 못했어요."), 502
+    items = list(items or [])
+    one = body.get("notice")
+    if isinstance(one, dict):
+        n = _notice_norm(one)
+        if not n["title"] or not n["body"]:
+            return jsonify(ok=False, error="제목과 본문을 입력해 주세요."), 400
+        if not n["ts"]:
+            n["ts"] = int(time.time() * 1000)
+        found = False
+        for i, x in enumerate(items):
+            if str(x.get("id")) == n["id"]:
+                items[i] = n
+                found = True
+                break
+        if not found:
+            items.append(n)
+    elif isinstance(body.get("notices"), list):
+        items = [_notice_norm(x) for x in body.get("notices")
+                 if isinstance(x, dict) and str(x.get("title") or "").strip()]
+    else:
+        return jsonify(ok=False, error="저장할 공지가 없어요."), 400
+    err = store_save_notices(items)
+    if err:
+        return jsonify(ok=False, error="공지사항을 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요."), 502
+    return jsonify(ok=True, notices=_notice_sort(items), can_edit=True)
 
 
 @app.get("/api/overrides")
