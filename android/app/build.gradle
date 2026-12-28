@@ -19,8 +19,8 @@ android {
         applicationId 'com.klba.vnstudio'
         minSdk 24
         targetSdk 34
-        versionCode 4
-        versionName '1.1.2'
+        versionCode 5
+        versionName '1.1.3'
         // 한국어 앱. 기기 언어와 무관하게 한국어 리소스를 쓴다.
         resourceConfigurations += ['ko', 'en']
     }
@@ -76,5 +76,6 @@ android {
 }
 
 dependencies {
-    // 프레임워크 API만 사용한다 (androidx 의존성 없음) - 빌드가 가볍고 빠르다.
+    // 2026-12-29 v1.1.3: 이미지 공유용 FileProvider (androidx.core.content.FileProvider)
+    implementation 'androidx.core:core:1.13.1'
 }

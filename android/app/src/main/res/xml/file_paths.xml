@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 이미지 공유(FileProvider)가 열어 주는 폴더 — getCacheDir()/shared_images/ (2026-12-29 v1.1.3) -->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="shared_images" path="shared_images/" />
+</paths>

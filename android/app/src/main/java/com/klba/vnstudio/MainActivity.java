@@ -3,6 +3,7 @@ package com.klba.vnstudio;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -22,6 +23,8 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
+
+import androidx.core.content.FileProvider;
 
 import org.json.JSONObject;
 
@@ -161,7 +164,7 @@ public class MainActivity extends Activity {
         s.setJavaScriptCanOpenWindowsAutomatically(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
 
-        s.setUserAgentString(s.getUserAgentString() + " VNStudioApp/1.2");
+        s.setUserAgentString(s.getUserAgentString() + " VNStudioApp/1.3");
 
         view.setWebViewClient(new VnWebViewClient());
         view.setWebChromeClient(new VnChromeClient());
@@ -433,6 +436,87 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             toastOnUi("이미지를 저장하지 못했어요.");
         }
+    }
+
+    /**
+     * window.VnAndroid.shareImage(dataUrl, fileName) — 2026-12-29 v1.1.3.
+     * base64 PNG 를 getCacheDir()/shared_images/ 에 저장하고 FileProvider(content://) URI 로
+     * 안드로이드 공유 시트(카카오톡·다른 앱)를 연다.
+     */
+    boolean shareImageDataUrl(final String dataUrl, final String fileName) {
+        if (dataUrl == null || dataUrl.isEmpty()) {
+            toastOnUi("이미지를 공유하지 못했어요.");
+            return false;
+        }
+        try {
+            byte[] bytes = decodeImageDataUrl(dataUrl);
+            if (bytes == null || bytes.length < 8) {
+                toastOnUi("이미지를 공유하지 못했어요.");
+                return false;
+            }
+            final String name = safeImageName(fileName);
+            File dir = new File(getCacheDir(), "shared_images");
+            if (!dir.exists() && !dir.mkdirs()) {
+                toastOnUi("이미지를 공유하지 못했어요.");
+                return false;
+            }
+            // 이전에 공유한 이미지는 지운다 (캐시가 쌓이지 않게)
+            File[] olds = dir.listFiles();
+            if (olds != null) {
+                for (File f : olds) {
+                    if (f.isFile() && !f.getName().equals(name)) {
+                        try { f.delete(); } catch (Exception ignored) { }
+                    }
+                }
+            }
+            File out = new File(dir, name);
+            FileOutputStream fos = new FileOutputStream(out);
+            try {
+                fos.write(bytes);
+                fos.flush();
+            } finally {
+                try { fos.close(); } catch (Exception ignored) { }
+            }
+            final Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", out);
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        Intent send = new Intent(Intent.ACTION_SEND);
+                        send.setType("image/png");
+                        send.putExtra(Intent.EXTRA_STREAM, uri);
+                        send.setClipData(ClipData.newRawUri("image", uri));
+                        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        Intent chooser = Intent.createChooser(send, "이미지 공유 (카카오톡·다른 앱)");
+                        chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(chooser);
+                    } catch (ActivityNotFoundException e) {
+                        Toast.makeText(MainActivity.this, "공유할 수 있는 앱이 없어요.", Toast.LENGTH_LONG).show();
+                    } catch (Exception e) {
+                        Toast.makeText(MainActivity.this, "공유 창을 열지 못했어요.", Toast.LENGTH_LONG).show();
+                    }
+                }
+            });
+            return true;
+        } catch (Exception e) {
+            toastOnUi("이미지를 공유하지 못했어요.");
+            return false;
+        }
+    }
+
+    /** data:image/png;base64,... 문자열을 PNG 바이트로 디코드한다 */
+    private static byte[] decodeImageDataUrl(String dataUrl) throws Exception {
+        String header = "";
+        String payload = dataUrl;
+        int comma = dataUrl.indexOf(',');
+        if (dataUrl.startsWith("data:") && comma > 0) {
+            header = dataUrl.substring(0, comma);
+            payload = dataUrl.substring(comma + 1);
+        }
+        if (header.contains(";base64")) {
+            return android.util.Base64.decode(payload, android.util.Base64.DEFAULT);
+        }
+        return Uri.decode(payload).getBytes("UTF-8");
     }
 
     /** Android 10+: MediaStore.Images.Media 로 앨범에 저장 (권한 없이 가능) */
